@@ -9,6 +9,8 @@
 import { mesmaCategoria, nomeCategoria, norm } from './categorias.js';
 import { dolarizacao, listaAtivos, nomeAtivo, planoDoMes } from './investimentos.js';
 import { posicao, reserva } from './carteira.js';
+import { emTransito } from './liquidez.js';
+import { brl0 } from './graficos.js';
 
 const centavos = v => Math.round(v * 100) / 100;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -335,7 +337,9 @@ export function ritmoLivre(c, limite, ctx) {
 export function revisaoDoMes(m, dados, cart, ctx) {
   const c = m?.c || {}, limite = dados?.regras?.limiteSaudavelItau || 0, out = [];
   if (c.receitas > 0) { const p = (c.saldoProj ?? c.saldo ?? 0) / c.receitas; out.push({ id: 'poup', rotulo: 'Poupança', pct: p, sub: 'do que entrou', tom: p >= 0.2 ? 'bom' : p >= 0 ? 'atencao' : 'ruim' }); }
-  if (Number.isFinite(c.patTotal)) out.push({ id: 'pl', rotulo: 'Patrimônio', valor: c.patTotal, sub: 'líquido (investido + conta − fatura)', tom: 'bom' });
+  // v11.8: o resgate que saiu da carteira e ainda não caiu na conta continua sendo da família
+  const res = ctx?.ano ? emTransito(dados, cart, `${ctx.ano}-${String(ctx.mes).padStart(2, '0')}-${String(Math.max(1, ctx.diaHoje)).padStart(2, '0')}`).resgate : 0;
+  if (Number.isFinite(c.patTotal)) out.push({ id: 'pl', rotulo: 'Patrimônio', valor: Math.round((c.patTotal + res) * 100) / 100, sub: res ? `líquido, com ${brl0(res)} de resgate a caminho` : 'líquido (investido + conta − fatura)', tom: 'bom' });
   const r = cart ? reserva(cart) : null;
   if (r && c.fixas > 0) { const meses = r.atual / c.fixas; out.push({ id: 'res', rotulo: 'Reserva', meses, sub: 'das contas fixas', atual: r.atual, alvo: r.alvo, tom: meses >= 3 ? 'bom' : 'atencao' }); }
   if (limite) { const p = (c.itau || 0) / limite; out.push({ id: 'cart', rotulo: 'Cartão', pct: p, sub: 'do limite', tom: p > 1 ? 'ruim' : p > 0.8 ? 'atencao' : 'bom' }); }

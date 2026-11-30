@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.8.0': [
+    ['O dinheiro a caminho igual em todo o app', 'O aporte que o banco ainda não tirou da conta continua em "Na conta hoje" (no Mês e no Hoje), com o dia em que sai. O "Conferir com o saldo do banco" também conta com ele, então não lança mais um ajuste errado. E o resgate que ainda não caiu na conta continua no patrimônio líquido.', 'correcao'],
+    ['Hoje com o principal de cada aba', 'Logo abaixo da frase do dia: quanto está na conta, a fatura do cartão e quanto ainda cabe, o investido e os passos do plano. Toque em um para ir à aba.', 'nova'],
+    ['Duas colunas alinhadas', 'No computador, as duas colunas começam na mesma altura, os títulos têm o mesmo tamanho e os próximos dias usam a linha toda.', 'melhoria'],
+  ],
   '11.7.0': [
     ['A liquidar, como no banco', 'No Patrimônio, o que você comprou e o banco ainda não mostra aparece em "A liquidar", com o dia em que entra (Tesouro 1 dia útil, ETF e FII 2). Resgate que ainda não caiu na conta também aparece, com o dia do crédito. O total do patrimônio continua contando tudo.', 'nova'],
     ['Duas colunas no computador', 'Em tela larga (notebook), as telas usam duas colunas: no Hoje a lista ao lado do ritmo do gasto, no Mês o calendário ao lado dos três baldes, no Patrimônio o mapa ao lado do futuro. No celular nada muda.', 'nova'],

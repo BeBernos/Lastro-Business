@@ -10,7 +10,7 @@ import { agendaClaude, aportePlanejado, definirOrcamentos, excluirMeta, pacoteIR
 import { icTom, ligarDicas } from './graficos.js';
 import { juntarParcial, lerParcial } from './conciliar.js';
 import { alertasPlano, rendimentoRendaFixa, textoEstrategia, textoPesquisa } from './estrategia.js';
-import { creditoResgate, linhasFicha, prazoResgate, textoFichas } from './liquidez.js';
+import { creditoResgate, emTransito, linhasFicha, prazoResgate, textoFichas } from './liquidez.js';
 import { cdiAnualDe, simularTroca } from './rendafixa.js';
 import { traduzirFragmento } from './traduzir.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
@@ -33,7 +33,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.7.0';
+const VERSAO_APP = '11.8.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -3338,7 +3338,7 @@ function extrasDaTela(r) {
   if (!saldo || !estado.github || !estado.dados || !saldo.value.trim()) return; // campo vazio não é "saldo zero"
   const v = lerValor(saldo.value);
   if (!Number.isFinite(v)) return;
-  const dif = Math.round((v - caixaHoje(estado.dados, hojeBrasil())) * 100) / 100;
+  const dif = Math.round((v - naContaHoje().valor) * 100) / 100;
   if (Math.abs(dif) < 0.05) return;
   caixa.insertAdjacentHTML('beforeend', `<div class="acertar-banco"><button type="button" class="btn prim" data-ajustar-caixa="${v}">Ajustar o caixa: ${dif > 0 ? 'entrada' : 'saída'} de ${brlTexto(Math.abs(dif))} hoje</button>
     <p class="nota">Lança a diferença para o caixa bater com o banco agora. No fechamento, o Claude acha a origem.</p></div>`);
@@ -3382,14 +3382,19 @@ function explicarCalculado(nome) {
     <p class="texto">Para mudar ou tirar, peça ao Claude no próximo fechamento do mês (menu → Levar para o Claude).</p>`);
 }
 
+// v11.8: o que está na conta como o banco mostra — o caixa do app mais o aporte que o banco ainda não tirou
+function naContaHoje() {
+  const hoje = hojeBrasil(), t = emTransito(estado.dados, estado.cart?.dados, hoje);
+  return { valor: Math.round((caixaHoje(estado.dados, hoje) + t.aporte) * 100) / 100, aLiquidar: t.aporte };
+}
+
 // v9.5: no destaque do Caixa — digita o saldo do app do Itaú e, se não bater, lança a diferença hoje
 function abrirConferirBanco() {
   if (!podeLancar()) return;
-  const hoje = hojeBrasil();
-  const app = caixaHoje(estado.dados, hoje);
+  const { valor: app, aLiquidar } = naContaHoje();
   const folha = abrirFolha(`
     <h2>Conferir com o banco</h2>
-    <p class="meta">Abra o app do Itaú e digite o saldo da conta agora. Pelo app, o caixa hoje é <b>${esc(brlTexto(app))}</b>.</p>
+    <p class="meta">Abra o app do Itaú e digite o saldo da conta agora. Pelo app, o caixa hoje é <b>${esc(brlTexto(app))}</b>${aLiquidar ? ` (conta ${esc(brlTexto(aLiquidar))} de aporte que o banco ainda não tirou)` : ''}.</p>
     <form id="formLanc">
       <label for="lValor">Saldo no Itaú agora (R$)</label>
       <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" required>
@@ -3406,7 +3411,7 @@ function abrirConferirBanco() {
   });
   ligarFormLanc(folha, () => {
     const saldo = lerValor(campo.value);
-    return [x => acertarComBanco(x, { saldo }, hojeBrasil()), `Caixa ajustado ao saldo do banco (${brlTexto(saldo)})`];
+    return [x => acertarComBanco(x, { saldo, aLiquidar }, hojeBrasil()), `Caixa ajustado ao saldo do banco (${brlTexto(saldo)})`];
   });
 }
 
@@ -3414,7 +3419,7 @@ async function ajustarCaixa(el) {
   const saldo = Number(el.dataset.ajustarCaixa);
   el.disabled = true;
   try {
-    await aplicarLancamento(x => acertarComBanco(x, { saldo }, hojeBrasil()), `Caixa ajustado ao saldo do banco (${brlTexto(saldo)})`);
+    await aplicarLancamento(x => acertarComBanco(x, { saldo, aLiquidar: naContaHoje().aLiquidar }, hojeBrasil()), `Caixa ajustado ao saldo do banco (${brlTexto(saldo)})`);
   } catch (e) {
     aviso(e.message, { erro: true, fixo: true });
   } finally {

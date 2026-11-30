@@ -2345,9 +2345,33 @@ html.esconder body > .dica{display:none}
 @media (min-width: 1200px) {
   html.lastro .app-conteudo.v10 { max-width: 1180px; }
   html.lastro .app-aba { columns: 2; column-gap: 32px; }
+  /* alinhamento (v11.8): o navegador corta a margem de cima no começo de cada coluna — com espaço interno (que não é
+     cortado) as duas colunas começam na mesma altura; e todo título tem a mesma altura, com ou sem link ao lado */
+  html.lastro .app-aba > .secao-cv { margin-top: 0; padding-top: 24px; min-height: 28px; align-items: center; box-sizing: content-box; }
+  html.lastro .app-aba > .mes11-vista { padding-top: 24px; }
   html.lastro .app-aba > * { break-inside: avoid; }
   html.lastro .app-aba > :is(.secao-cv, span[id], .gr11, .prog11), html.lastro .app-aba > :has(+ .cv-legenda) { break-after: avoid; }
   html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros)) { column-span: all; }
   html.lastro .hoje-cv.hj11 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; }
-  html.lastro .hj11 > :is(.hj11-frase, .hj11-sub), html.lastro .hj11 > .hj11-sec:has(.hj11-prox) { grid-column: 1 / -1; }
+  html.lastro .hj11 > :is(.hj11-frase, .hj11-sub, .rl11), html.lastro .hj11 > .hj11-sec:has(.hj11-prox) { grid-column: 1 / -1; }
+  html.lastro .hj11-prox { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; margin: 12px 0 0; padding: 0; }
+}
+
+/* v11.8: a faixa "num relance" do Hoje — o número de cima de cada aba, num bloco só com divisórias (não um cartão por
+   assunto); 2 por linha no celular, 4 lado a lado a partir de 720 px */
+html.lastro .rl11 { display: grid; grid-template-columns: 1fr 1fr; background: var(--cv-bloco); border: 1px solid var(--v10-linha); border-radius: 22px; overflow: hidden; }
+html.lastro .rl11-item { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; }
+html.lastro .rl11-item:nth-child(even) { border-left: 1px solid var(--v10-linha); }
+html.lastro .rl11-item:nth-child(n+3) { border-top: 1px solid var(--v10-linha); }
+html.lastro .rl11-item small { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cv-mut); }
+html.lastro .rl11-item b { font: 750 19px/1.15 var(--display); letter-spacing: -.02em; color: var(--cv-tx); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.lastro .rl11-item span { font-size: 12.5px; line-height: 1.35; color: var(--cv-tx2); }
+html.lastro .rl11-item span.tom-ruim { color: var(--cv-cai); }
+html.lastro .rl11-item span.tom-atencao { color: var(--cv-coral); }
+html.lastro .rl11-item:focus-visible { outline: 2px solid var(--cv-brasa-tx); outline-offset: -4px; }
+@media (hover: hover) { html.lastro .rl11-item:hover { background: rgba(var(--cv-creme-rgb), .04); } }
+@media (min-width: 720px) {
+  html.lastro .rl11 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html.lastro .rl11-item:nth-child(n) { border-top: 0; border-left: 1px solid var(--v10-linha); }
+  html.lastro .rl11-item:first-child { border-left: 0; }
 }

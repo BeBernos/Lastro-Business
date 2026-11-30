@@ -774,11 +774,12 @@ export function caixaHoje(d, hoje) {
 }
 
 // Saldo do app do banco ≠ caixa do painel: lança a diferença (entrada ou saída de hoje) e registra a conferência
-export function acertarComBanco(dados, { saldo }, hoje, agora = Date.now()) {
+// aLiquidar (v11.8): aporte lançado que o banco ainda não tirou da conta — ainda está lá, não é diferença
+export function acertarComBanco(dados, { saldo, aLiquidar = 0 }, hoje, agora = Date.now()) {
   const d0 = structuredClone(dados);
   validar(d0, hoje);
   if (!Number.isFinite(saldo) || Math.abs(saldo) >= 1e7) throw new Error('Confira o saldo.');
-  const caixa = caixaHoje(d0, hoje);
+  const caixa = centavos(caixaHoje(d0, hoje) + (Number(aLiquidar) || 0));
   const dif = centavos(saldo - caixa);
   if (Math.abs(dif) < 0.05) throw new Error('O caixa já bate com o banco.');
   const d = novoItem(d0, { tipo: dif > 0 ? 'receita' : 'despesa', descricao: 'Ajuste com o saldo do banco', valor: Math.abs(dif), dia: diaDe(hoje), pago: true, categoria: dif > 0 ? 'extraordinaria' : 'Others', nota: `Banco ${brl(saldo)} × painel ${brl(caixa)}.` }, hoje, agora);

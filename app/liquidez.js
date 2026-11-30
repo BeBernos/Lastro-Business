@@ -1,3 +1,4 @@
+import { listaAtivos } from './investimentos.js';
 // v9.7 — Em quanto tempo o dinheiro de um resgate cai na conta, e a "ficha" de cada ativo (pedido do Bruno, 05/11/2026:
 // "se eu sacar de um ativo, quanto tempo demora para cair na conta… tem fundo D+6").
 // De onde vem o prazo, do mais confiável para o menos:
@@ -113,4 +114,11 @@ export function aLiquidar(cf, cart, ativos, hoje) {
   const soma = t => Math.round(itens.filter(i => i.tipo === t).reduce((s, i) => s + i.valor, 0) * 100) / 100;
   itens.sort((a, b) => a.ate.localeCompare(b.ate));
   return { itens, aporte: soma('aporte'), resgate: soma('resgate') };
+}
+
+// v11.8 (o Bruno: "o app é integrado, visão sistêmica"): a mesma conta para todas as telas — o aporte que o banco ainda não
+// tirou da conta continua "na conta" (Mês, Hoje, Conferir com o banco) e o resgate que ainda não caiu continua no
+// patrimônio líquido. Nunca falha: sem carteira ou sem fluxos, zero.
+export function emTransito(cf, cart, hoje) {
+  try { return aLiquidar(cf, cart, cart ? listaAtivos(cart) : [], hoje) || { itens: [], aporte: 0, resgate: 0 }; } catch { return { itens: [], aporte: 0, resgate: 0 }; }
 }

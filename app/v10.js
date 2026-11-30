@@ -3,8 +3,8 @@
 import { brl, esc } from './graficos.js';
 import { posicao, reserva } from './carteira.js';
 import { alocacaoVsAlvo } from './estrategia.js';
-import { listaAtivos, resultadoDoMes, valorPorFonte } from './investimentos.js';
-import { aLiquidar } from './liquidez.js';
+import { resultadoDoMes, valorPorFonte } from './investimentos.js';
+import { emTransito } from './liquidez.js';
 import { contexto } from './resumo.js';
 import { livreDeVerdade } from './indicadores.js';
 import { caixaHoje } from './lancamentos.js';
@@ -54,12 +54,11 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     const tom = { Saudável: 'bom', Atenção: 'atencao', 'Fora do plano': 'ruim' }[s.estado];
     // v10.0.1: a data dos valores (as atualizações automáticas), não a última data oficial do Claude — "posição de 13/11"
     // com valores de 19/11 confundia
-    let liq = null; // v11.7: compras que o banco ainda não mostra (já contam aqui)
-    try { liq = aLiquidar(dados, cart, listaAtivos(cart), `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`); } catch { /* sem fluxos */ }
+    const liq = emTransito(dados, cart, `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`); // v11.7: compras que o banco ainda não mostra (já contam aqui)
     const dv = [p.data, ...Object.values(p.h?.ativos_atualizado_em || {})].filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '')).sort().pop() || p.data;
     return { ...base, titulo: 'Patrimônio', sub: `valores de ${dv.slice(8, 10)}/${dv.slice(5, 7)}`, eyebrow: 'Patrimônio investido', valor: p.total,
       fontes: valorPorFonte(cart), // v9.30: Itaú e Binance logo embaixo do total
-      pilulas: [...(s.estado ? [{ texto: { Saudável: 'Carteira saudável', Atenção: 'Carteira pede atenção' }[s.estado] || s.estado, tom }] : []), { texto: `${brl(Math.abs(mercado))} no mês`, seta: mercado < 0 ? 'cai' : 'sobe' }, ...(s.fiel != null ? [`${s.fiel}% fiel ao alvo`] : []), ...(liq?.aporte ? [`${brl(liq.aporte)} a liquidar`] : [])] }; // v11.6.2: rótulos que dizem de quê
+      pilulas: [...(s.estado ? [{ texto: { Saudável: 'Carteira saudável', Atenção: 'Carteira pede atenção' }[s.estado] || s.estado, tom }] : []), { texto: `${brl(Math.abs(mercado))} no mês`, seta: mercado < 0 ? 'cai' : 'sobe' }, ...(s.fiel != null ? [`${s.fiel}% fiel ao alvo`] : []), ...(liq.aporte ? [`${brl(liq.aporte)} a liquidar`] : [])] }; // v11.6.2: rótulos que dizem de quê
   }
   if (aba === 'cartao') {
     const limite = dados.regras?.limiteSaudavelItau || 0;
@@ -75,9 +74,12 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     const fim = m.tl.porDia[m.tl.porDia.length - 1];
     // v11.6.3 (bug do Bruno): na conta = só o confirmado até hoje, como o banco e o "Conferir com o saldo do banco". A
     // v11.1 usava a agenda do dia, que soma também o "a receber": voltar uma entrada para "a receber" não mudava nada
-    const valor = ctx.mesPassou ? c.caixa : caixaHoje(dados, `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`);
+    // v11.8: mais o aporte que o banco ainda não tirou da conta (o mesmo número do Conferir com o banco)
+    const hj = `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`, tr = emTransito(dados, cart, hj);
+    const valor = ctx.mesPassou ? c.caixa : Math.round((caixaHoje(dados, hj) + tr.aporte) * 100) / 100;
+    const sai = tr.itens.filter(i => i.tipo === 'aporte').map(i => i.ate).sort()[0];
     return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor,
-      pilulas: [`${min.saldo < 0 ? 'Pior momento' : 'Mínimo'} ${brl(min.saldo)} · dia ${min.dia}`, `Fecha com ${brl(fim.saldo)}`] };
+      pilulas: [...(tr.aporte && !ctx.mesPassou ? [`${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}`] : []), `${min.saldo < 0 ? 'Pior momento' : 'Mínimo'} ${brl(min.saldo)} · dia ${min.dia}`, `Fecha com ${brl(fim.saldo)}`] };
   }
   if (aba === 'analises') {
     // v11.3: o Plano responde no topo com os passos feitos do plano; a nota de saúde saiu
