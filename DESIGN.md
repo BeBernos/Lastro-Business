@@ -214,7 +214,7 @@ Ritmo: seções a 24 px umas das outras; blocos a 10 px; linhas de 11 px de altu
 carrossel saindo da margem (`margin: 0 -16px`) com encaixe por cartão (`scroll-snap`) e 10 px entre cartões.
 
 **Computador (≥ 960 px):** a barra vira uma coluna fixa à esquerda (232 px, raio 24) com a marca "Lastro", o **Lançar**
-(o ＋ em brasa, com nome) e os quatro destinos em linhas de 48 px; topo e conteúdo ficam numa **coluna de leitura de 880 px**
+(o ＋ em brasa, com nome) e os quatro destinos em linhas de 48 px; topo e conteúdo ficam numa **coluna de leitura de 880 px** (a partir de 1200 px de tela, desde a v11.7: 1.180 px em **duas colunas** que leem de cima para baixo — título preso ao bloco, avisos, calendário, os 5 números e o "Tudo do painel" na largura toda; no Hoje a frase em cima e as partes lado a lado)
 no centro (o topo vira um bloco de raio 28 com contorno de brasa); gráficos até 640 px de largura (crescem junto com o
 texto); folhas viram um painel à direita. Nada de colunas de jornal: no Carvão título e bloco são irmãos e não podem se
 separar.

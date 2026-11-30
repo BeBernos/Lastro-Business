@@ -2338,3 +2338,16 @@ html.esconder body > .dica{display:none}
   .subabas button:not(.on):hover{color:var(--ink)}
   .link:hover{text-decoration:underline}
 }
+
+/* v11.7 (pedido do Bruno, que usa o notebook): no computador largo, duas colunas que leem de cima para baixo (a da esquerda,
+   depois a da direita). Título de seção não se separa do bloco dele; bloco não se parte. O que é largo (avisos, o calendário
+   do mês, a revisão de 5 números, o "Tudo do painel") ocupa as duas. O Hoje: a frase em cima e as partes lado a lado. */
+@media (min-width: 1200px) {
+  html.lastro .app-conteudo.v10 { max-width: 1180px; }
+  html.lastro .app-aba { columns: 2; column-gap: 32px; }
+  html.lastro .app-aba > * { break-inside: avoid; }
+  html.lastro .app-aba > :is(.secao-cv, span[id], .gr11, .prog11), html.lastro .app-aba > :has(+ .cv-legenda) { break-after: avoid; }
+  html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros)) { column-span: all; }
+  html.lastro .hoje-cv.hj11 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; }
+  html.lastro .hj11 > :is(.hj11-frase, .hj11-sub), html.lastro .hj11 > .hj11-sec:has(.hj11-prox) { grid-column: 1 / -1; }
+}

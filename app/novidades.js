@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.7.0': [
+    ['A liquidar, como no banco', 'No Patrimônio, o que você comprou e o banco ainda não mostra aparece em "A liquidar", com o dia em que entra (Tesouro 1 dia útil, ETF e FII 2). Resgate que ainda não caiu na conta também aparece, com o dia do crédito. O total do patrimônio continua contando tudo.', 'nova'],
+    ['Duas colunas no computador', 'Em tela larga (notebook), as telas usam duas colunas: no Hoje a lista ao lado do ritmo do gasto, no Mês o calendário ao lado dos três baldes, no Patrimônio o mapa ao lado do futuro. No celular nada muda.', 'nova'],
+  ],
   '11.6.6': [
     ['O Claude deixa o ajuste pronto', 'Quando o Claude vê algo para corrigir (uma data, um valor, uma conta paga ou não), ele mesmo deixa pronto, em vez de pedir para você mudar à mão. No Hoje aparece "Mudanças do Claude prontas": confira e toque em Aplicar. Nada vai para a família antes disso.', 'nova'],
     ['Sem escolher modo', 'Você não precisa mais dizer o modo (caixa, carteira, plano) para o Claude: é só pedir o que quer, que ele descobre.', 'melhoria'],

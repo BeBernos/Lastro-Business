@@ -78,3 +78,39 @@ export function textoFichas(ativos, nomeArquivo) {
     'Devolva só um JSON PEQUENO: {"lastro_parcial": "carteira", "data": "AAAA-MM-DD", "fichas_ativos": {"<chave>": {…}}} — o Lastro junta à carteira e usa o prazo para dizer quando cada resgate cai na conta.',
   ].join('\n');
 }
+
+// ---------- v11.7: o que está a liquidar (pedido do Bruno: "o app tem que seguir a ordem do banco") ----------
+// Os dados não mudam: o aporte já entra na carteira no dia do lançamento e o resgate já cai no caixa no dia do crédito.
+// Esta conta só diz, para a tela, o que o banco ainda não mostra: compra que não liquidou e resgate que não caiu na conta.
+// Prazo da compra: a ficha (cotizacao_aplicacao/liquidacao) → B3 (FII, ETF, GLDI11) D+2 → Tesouro D+1 → sem prazo, nada.
+// shortcut: Tesouro sem o prazo de compra na ficha conta D+1; o Claude completa cotizacao_aplicacao na ficha (PESQUISA).
+export function prazoAplicacao(cart, chave, classe = '') {
+  const f = cart?.fichas_ativos?.[chave];
+  const d = lerD(f?.cotizacao_aplicacao ?? f?.liquidacao);
+  if (d != null) return d;
+  if (B3.has(classe) || /^gldi11$/i.test(chave) || /B3/.test(f?.liquidez_resgate || '')) return 2;
+  if (/^tesouro_/.test(chave)) return 1;
+  return null;
+}
+// cf = caixa, cart = carteira, ativos = [{ chave, nome, classe }] (listaAtivos), hoje 'AAAA-MM-DD'.
+// → { itens: [{ tipo: 'aporte'|'resgate', chave, nome, valor, ate }], aporte, resgate } (somas), ou null se nada.
+export function aLiquidar(cf, cart, ativos, hoje) {
+  const feriados = cf?.feriados?.datas || {}, info = Object.fromEntries((ativos || []).map(a => [a.chave, a]));
+  const itens = [];
+  for (const f of cart?.historico_mensal?.[hoje.slice(0, 7)]?.fluxos || []) {
+    if (f.tipo !== 'aporte' || !/^\d{4}-\d{2}-\d{2}$/.test(f.data || '') || !(f.valor > 0)) continue;
+    const du = prazoAplicacao(cart, f.ativo, info[f.ativo]?.classe);
+    const ate = du ? somarDiasUteis(f.data, du, feriados) : null;
+    if (ate && ate > hoje) itens.push({ tipo: 'aporte', chave: f.ativo, nome: info[f.ativo]?.nome || f.ativo, valor: f.valor, ate });
+  }
+  if (cf?.periodo === hoje.slice(0, 7)) {
+    for (const r of cf.resgates || []) {
+      const ate = `${cf.periodo}-${String(r.dia).padStart(2, '0')}`;
+      if (r.status === 'confirmado' && r.dia && ate > hoje && r.valor > 0) itens.push({ tipo: 'resgate', chave: r.ativo || '', nome: info[r.ativo]?.nome || String(r.descricao || '').replace(/^Resgate\s*—\s*/, ''), valor: r.valor, ate });
+    }
+  }
+  if (!itens.length) return null;
+  const soma = t => Math.round(itens.filter(i => i.tipo === t).reduce((s, i) => s + i.valor, 0) * 100) / 100;
+  itens.sort((a, b) => a.ate.localeCompare(b.ate));
+  return { itens, aporte: soma('aporte'), resgate: soma('resgate') };
+}

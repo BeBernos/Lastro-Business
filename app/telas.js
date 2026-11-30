@@ -16,7 +16,7 @@ import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from '.
 import { composicaoFatura, resumoSemana } from './extrato.js';
 import { alertasPlano, alocacaoVsAlvo, rendimentoRendaFixa } from './estrategia.js';
 import { gatilhos, INDICADORES, pausa, textoItem } from './ficha.js';
-import { prazoResgate } from './liquidez.js';
+import { aLiquidar, prazoResgate } from './liquidez.js';
 import { escada } from './rendafixa.js';
 import { agendaClaude, aportePlanejado, comeCotas, descasamento, dolarMesAMes, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
 
@@ -2217,6 +2217,14 @@ function patrimonioCv(m, dados, ctx, o) {
   // 0. v11.6 (pedido do Bruno): quanto a carteira vale hoje pelas cotações (o topo é o valor da última atualização)
   const est = secao(() => estimativaCv(o.estimativa, o, cart, modelos));
   if (est) partes.push(est);
+  // 0b. v11.7 (pedido do Bruno: seguir a ordem do banco): compra que ainda não liquidou e resgate que ainda não caiu na conta
+  const liq = secao(() => {
+    const a = o.hoje && aLiquidar(dados, cart, listaAtivos(cart), o.hoje);
+    if (!a) return '';
+    const nota = [a.aporte ? 'As compras já contam no patrimônio daqui; o banco só mostra depois de liquidar.' : '', a.resgate ? 'O resgate já saiu da carteira e entra no caixa no dia do crédito.' : ''].filter(Boolean).join(' ');
+    return secaoCv('A liquidar', { contagem: a.itens.length }) + blocoCv(`<ul class="linhas">${a.itens.map(i => linha(`${esc(i.nome)} <small class="suave">${i.tipo === 'aporte' ? 'compra · entra no banco' : 'resgate · cai na conta'} ${i.ate.slice(8, 10)}/${i.ate.slice(5, 7)}</small>`, esc(brl(i.valor)))).join('')}</ul><p class="cv-legenda">${nota}</p>`);
+  });
+  if (liq) partes.push(liq);
   // 1. o mapa
   let aloc = null;
   try { aloc = alocacaoVsAlvo(cart); } catch { /* carteira sem estratégia */ }
