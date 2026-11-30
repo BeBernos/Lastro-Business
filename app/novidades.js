@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.6.4': [
+    ['Fechar sem sair do lugar', 'Abrir uma compra, uma conta ou qualquer janelinha e fechar sem salvar (tocando fora, no X ou no voltar) agora deixa você na mesma tela e no mesmo ponto da rolagem. Antes, vindo do "Tudo do painel" do Cartão, fechar levava para o Mês.', 'correcao'],
+  ],
   '11.6.3': [
     ['Na conta hoje = o que está no banco', 'No Mês, o número de cima agora conta só o que já foi pago ou recebido. Antes ele somava também o que estava "a receber" até hoje, então marcar uma entrada como recebida e depois voltar para "a receber" não mudava nada — e não batia com o banco.', 'correcao'],
   ],

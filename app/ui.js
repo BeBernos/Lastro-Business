@@ -189,5 +189,9 @@ export function fecharFolha() {
   }
   $('veu').classList.remove('saindo');
   $('veu').hidden = true;
-  if (history.state?.folha) history.back();
+  if (history.state?.folha) { fechandoFolha = true; history.back(); }
 }
+// v11.6.4 (o Bruno: fechar a compra da fatura o levava para outra tela): o "voltar" de fechar uma folha não redesenha a
+// tela de baixo — ela é a mesma de antes de abrir. O popstate pergunta aqui se foi isso.
+let fechandoFolha = false;
+export const voltouDaFolha = () => { const f = fechandoFolha; fechandoFolha = false; return f; };

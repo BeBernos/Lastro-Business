@@ -27,13 +27,13 @@ import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem }
 import { NOVIDADES } from './novidades.js';
 import { htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo } from './v10.js';
 import { ligarCarrosseis } from './carvao.js';
-import { $, esc, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
+import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, mesSeguinte, etapaAberta, marcarEtapa, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.6.3';
+const VERSAO_APP = '11.6.4';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -3019,11 +3019,7 @@ function abrirItemExtrato(i) {
   if ('compraFatura' in i.abrir) return abrirCompraFatura(i.abrir.compraFatura);
   if ('parcelamento' in i.abrir) return abrirParcelamento(i.abrir.parcelamento);
   if ('assinatura' in i.abrir) return abrirAssinatura(i.abrir.assinatura);
-  if (!i.abrir.aba) return;
-  fecharFolha();
-  const [aba, sub] = i.abrir.aba.split('/');
-  estado.sub[aba] = sub;
-  irParaAba(aba);
+  if (i.abrir.aba) irDaFolha(i.abrir.aba); // v11.6.4: o mesmo caminho da busca (fechar e trocar de aba juntos)
 }
 
 // ---------- v8.7: busca rápida (lupa no topo) ----------
@@ -4480,8 +4476,10 @@ function prepararAmbiente() {
     }
   });
   addEventListener('popstate', e => {
+    // fechou uma folha (toque fora, botão ou o "voltar" do Android): a tela de baixo fica como estava
+    const daFolha = voltouDaFolha() || !$('veu').hidden;
     $('veu').hidden = true;
-    if (!estado.conteudo) return;
+    if (daFolha || !estado.conteudo) return;
     aplicarVista(e.state?.vista || base());
     const aba = e.state?.aba || 'inicio';
     if (e.state?.sub) estado.sub = { ...e.state.sub };
