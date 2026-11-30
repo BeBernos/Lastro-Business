@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.6.5': [
+    ['Valor de um mês futuro na projeção', 'O valor que você informa para uma conta fixa num mês que vem (ex.: IOF e Internet de dezembro) agora aparece na hora na projeção. Antes ficava guardado, mas a projeção só usava depois do fechamento.', 'correcao'],
+    ['Mudar para os próximos meses', 'Mudar o valor de uma conta fixa "neste e nos próximos" ou "só nos próximos" agora muda também os meses que vêm na projeção.', 'correcao'],
+    ['Média de 3 meses', 'Nas contas que variam (luz, gás, internet, IOF), os meses que vêm passam a usar a média dos últimos 3 meses pagos. Ela começa a contar a partir deste fechamento (novembro é o primeiro mês). Você continua podendo mudar qualquer mês à mão.', 'nova'],
+  ],
   '11.6.4': [
     ['Fechar sem sair do lugar', 'Abrir uma compra, uma conta ou qualquer janelinha e fechar sem salvar (tocando fora, no X ou no voltar) agora deixa você na mesma tela e no mesmo ponto da rolagem. Antes, vindo do "Tudo do painel" do Cartão, fechar levava para o Mês.', 'correcao'],
   ],

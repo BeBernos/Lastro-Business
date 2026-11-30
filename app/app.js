@@ -14,7 +14,7 @@ import { creditoResgate, linhasFicha, prazoResgate, textoFichas } from './liquid
 import { cdiAnualDe, simularTroca } from './rendafixa.js';
 import { traduzirFragmento } from './traduzir.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
-import { editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, comprasApp, excluirCompra, editarParcelaCompra, categoriasCartao, categoriasConta, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, excluirCategoria, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, validar } from './lancamentos.js';
+import { conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, comprasApp, excluirCompra, editarParcelaCompra, categoriasCartao, categoriasConta, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, excluirCategoria, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
 import { chaveLoja, lerSms, marcaSms, separarSms } from './sms.js';
 import { acharCategoria, adivinharCategoria, categoriasAtivas, CORES, definirCategorias, GRUPOS, ICONES as ICONES_CAT, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, norm } from './categorias.js';
@@ -33,7 +33,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.6.4';
+const VERSAO_APP = '11.6.5';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -315,6 +315,8 @@ const SONDA = '<script>window.__errosPainel=[];'
   + 'addEventListener("unhandledrejection",function(e){__errosPainel.push("promise: "+((e.reason&&e.reason.message)||e.reason))});'
   + '<\/script>';
 const comSonda = html => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + SONDA) : SONDA + html);
+// v11.6.5: o valor de um mês que vem informado no app entra na projeção do painel (só no cálculo; lancamentos.js)
+const comConhecidos = html => { try { const d = extrairDados(html), d2 = conhecidosNaProjecao(d); return d2 === d ? html : aplicarDados(html, d2); } catch { return html; } };
 
 // Categorias editadas (v6.3) ficam no painel (categoriasApp); a cópia no aparelho cobre um painel novo do agente
 // que venha sem elas: o app continua mostrando a lista do Bruno e a devolve ao painel no próximo lançamento.
@@ -360,7 +362,7 @@ function mostrarPainel(conteudo, { recarga = false, suave = false } = {}) {
   const frame = document.createElement('iframe');
   frame.title = 'Painel financeiro';
   frame.addEventListener('load', () => prepararPainel(frame), { once: true });
-  frame.srcdoc = comSonda(conteudo.html);
+  frame.srcdoc = comSonda(comConhecidos(conteudo.html));
   moldura.replaceChildren(frame);
 }
 
@@ -929,6 +931,8 @@ async function importar(arquivo) {
   } catch (e) {
     return aviso(e.message, { erro: true, fixo: true });
   }
+  // v11.6.5: chegou o mês seguinte — o pago de cada conta que varia entra no histórico e os próximos meses usam a média de 3
+  if (estado.dados) { try { const novo = extrairDados(html), d2 = mediaDasContas(estado.dados, novo); if (d2 !== novo) html = aplicarDados(html, d2); } catch { /* fica o arquivo como veio */ } }
   const conteudo = { html: estado.cofre ? patrimonioDaCarteira(html) : html, arquivo: arquivo.name || null, importadoEm: new Date().toISOString() };
   if (!estado.cofre) {
     if (estado.remoto === undefined) await consultarRemoto();
@@ -3903,7 +3907,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '9.17.0';
+const VERSAO_PROJETO = '11.6.5';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';

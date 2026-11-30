@@ -122,7 +122,7 @@ function textoCaixa(d, nome, hoje, fecharModo) {
     'Por favor:',
     '1. Confira os itens com origem "app" ou "sms" (e var-itau.lancamentosApp) contra a fatura e o extrato reais — se precisar, eu mando a fatura ou os prints.',
     fechar ? `2. Feche ${mes} e gere o painel do mês seguinte. Se eu mandar a fatura do Itaú (PDF), grave em var-itau.compras ([{"data": "AAAA-MM-DD", "loja", "valor", "cat"}]) as compras à vista e os estornos (valor negativo) que NÃO estão em var-itau.lancamentosApp — as parcelas continuam em parcelamentos. O app mostra a fatura item a item com isso.` : '2. Gere o painel atualizado (sem fechar o mês).',
-    '3. Mantenha os campos do app: categoriasApp, lancamentosApp, faturaProximoCiclo, valoresConhecidos, orcamentos, capacidadeAporte, cat/nota nas assinaturas e nos parcelamentos, origem, editadoApp e o "ativo" nos aportes (ajustesCaixa) e resgates. Pix/débito do app: despesasFixas com recorrenteApp se repetem todo mês; parcelamentosExternos com origem "app" entram como despesa no "dia" de cada mês de primeiraParcela a ultimaParcela.',
+    '3. Mantenha os campos do app: categoriasApp, lancamentosApp, faturaProximoCiclo, valoresConhecidos, valoresPagos nas contas fixas, orcamentos, capacidadeAporte, cat/nota nas assinaturas e nos parcelamentos, origem, editadoApp e o "ativo" nos aportes (ajustesCaixa) e resgates. Pix/débito do app: despesasFixas com recorrenteApp se repetem todo mês; parcelamentosExternos com origem "app" entram como despesa no "dia" de cada mês de primeiraParcela a ultimaParcela.',
     `4. ${fechar ? (painelSemForaDoMes(estado.conteudo?.html) ? HTML_FORA_DO_MES('cashflow_dados') : SO_JSON('cashflow_dados')) : SO_PARCIAL('caixa', 'cashflow_dados')}`,
   ].join('\n');
 }

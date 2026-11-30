@@ -76,7 +76,7 @@ Se perceber que o outro lado precisa de atualização, diga em uma linha qual mo
   imposto, câmbio e liquidez.
 
 **Campos do Lastro que não podem sumir.** No cashflow: `categoriasApp`, `lancamentosApp`, `faturaProximoCiclo`,
-`valoresConhecidos`, `capacidadeAporte`, `orcamentos`, `var-itau.compras`, `origem`, `editadoApp`, `cat`, `nota` e `foraDoMes` nas assinaturas, `cat` nos parcelamentos, `parcelamentosExternos` (Pix/débito parcelado pelo app: uma despesa por mês, no `dia`, de
+`valoresConhecidos`, `valoresPagos` nas contas fixas (histórico do que foi pago, para a média de 3 meses), `capacidadeAporte`, `orcamentos`, `var-itau.compras`, `origem`, `editadoApp`, `cat`, `nota` e `foraDoMes` nas assinaturas, `cat` nos parcelamentos, `parcelamentosExternos` (Pix/débito parcelado pelo app: uma despesa por mês, no `dia`, de
 `primeiraParcela` a `ultimaParcela`; a 1ª já está nas despesas do mês do lançamento), `recorrenteApp` nas `despesasFixas`
 (Pix/débito recorrente: repete todo mês), `ativo` nos aportes
 (`ajustesCaixa`) e resgates. Na carteira: `atualizacoesApp`, `fluxos` com `idCaixa`, `fontes_app` (no mês da posição), `meta_dolarizacao`, `plano_aportes`, `metas`, `fichas_ativos`, `projecao_ativos`.

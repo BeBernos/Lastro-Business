@@ -576,12 +576,15 @@ export function editarItem(dados, { lista, id, descricao, valor, dia, pago, cate
   }
   const mexeNoMes = !(futuras.length && alcance === 'proximos');
   if (mexeNoMes && Math.abs(novoValor - it.valor) > 0.004) {
+    // v11.6.5: nas contas fixas a projeção do painel usa valorBaseFuturo antes do valor (valorFixaNoMes) — sem isto, mudar
+    // "este e os próximos" ou "só os próximos" não mexia nos meses que vêm
     if (repete && alcance === 'proximos') {
       it.valorProximos = centavos(valor);
+      if (lista === 'despesasFixas') it.valorBaseFuturo = centavos(valor);
       mud.push(`do mês que vem em diante: ${brl(Math.abs(it.valor))} → ${brl(valor)}`);
     } else {
       if (repete && alcance === 'mes') { it.valorBase ??= centavos(Math.abs(it.valor)); mud.push(`só neste mês: ${brl(Math.abs(it.valor))} → ${brl(valor)} (depois volta a ${brl(it.valorBase)})`); }
-      else { delete it.valorBase; delete it.valorProximos; mud.push(`${brl(Math.abs(it.valor))} → ${brl(valor)}`); }
+      else { delete it.valorBase; delete it.valorProximos; delete it.valorBaseFuturo; mud.push(`${brl(Math.abs(it.valor))} → ${brl(valor)}`); }
       it.valor = novoValor;
     }
   }
@@ -893,6 +896,44 @@ export function valorConhecido(dados, { lista, id, mes, valor }, hoje) {
   else lista2.push(novo);
   lista2.sort((x, y) => x.mes.localeCompare(y.mes));
   return registrar(d, hoje, `${rotulo} já conhecido: ${brl(valor)} (previsto ${brl(Math.abs(it.valor))}).`);
+}
+
+// v11.6.5 (o Bruno: "editei IOF e internet de dezembro e a projeção não mudou"): o painel do agente não lê
+// valoresConhecidos, mas já lê `valoresPorMes[AAAA-MM]` nas contas fixas (valorFixaNoMes). Só para o cálculo (o iframe):
+// o que o Bruno informou para um mês que vem entra ali, por cima do que houver; o que fica salvo não muda.
+export function conhecidosNaProjecao(dados) {
+  const l = (dados.valoresConhecidos || []).filter(v => v.lista === 'despesasFixas' && v.mes > dados.periodo);
+  if (!l.length) return dados;
+  const d = structuredClone(dados);
+  for (const v of l) {
+    const it = (d.despesasFixas || []).find(x => x.id === v.id);
+    if (it) (it.valoresPorMes ||= {})[v.mes] = v.valor;
+  }
+  return d;
+}
+
+// v11.6.5 (pedido do Bruno): nas contas fixas que variam (consumo: luz, gás, internet, água; e o IOF), os meses que vêm
+// usam a média dos últimos 3 meses pagos. Roda quando chega o painel de um mês novo (importar/Aplicar o fechamento): o
+// valor pago no mês que fechou entra em `valoresPagos` {AAAA-MM: valor} e a média vira `valorBaseFuturo`, que o painel
+// usa nos meses futuros. O que o Bruno informa para um mês (valoresConhecidos) continua valendo por cima.
+const VARIA = ['contas', 'financeiro'];
+export function mediaDasContas(antigo, novo) {
+  if (!antigo?.periodo || !(novo?.periodo > antigo.periodo)) return novo;
+  const d = structuredClone(novo);
+  let mudou = false;
+  for (const it of d.despesasFixas || []) {
+    const velho = (antigo.despesasFixas || []).find(x => x.id === it.id);
+    if (!velho || !VARIA.includes(it.categoria) || velho.valorProximos !== undefined) continue; // "só os próximos": escolha do Bruno
+    const hist = { ...(velho.valoresPagos || {}), ...(it.valoresPagos || {}) };
+    if (velho.status === 'confirmado' && Math.abs(Number(velho.valor)) > 0) hist[antigo.periodo] = centavos(Math.abs(velho.valor));
+    const meses = Object.keys(hist).sort().slice(-6);
+    if (!meses.length) continue;
+    it.valoresPagos = Object.fromEntries(meses.map(k => [k, hist[k]]));
+    const ult = meses.slice(-3).map(k => hist[k]);
+    it.valorBaseFuturo = centavos(ult.reduce((s, v) => s + v, 0) / ult.length);
+    mudou = true;
+  }
+  return mudou ? d : novo;
 }
 
 // ---------- v9.5: parcelamentos do agente e compras da fatura do Itaú, editáveis ----------
