@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.6.6': [
+    ['O Claude deixa o ajuste pronto', 'Quando o Claude vê algo para corrigir (uma data, um valor, uma conta paga ou não), ele mesmo deixa pronto, em vez de pedir para você mudar à mão. No Hoje aparece "Mudanças do Claude prontas": confira e toque em Aplicar. Nada vai para a família antes disso.', 'nova'],
+    ['Sem escolher modo', 'Você não precisa mais dizer o modo (caixa, carteira, plano) para o Claude: é só pedir o que quer, que ele descobre.', 'melhoria'],
+  ],
   '11.6.5': [
     ['Valor de um mês futuro na projeção', 'O valor que você informa para uma conta fixa num mês que vem (ex.: IOF e Internet de dezembro) agora aparece na hora na projeção. Antes ficava guardado, mas a projeção só usava depois do fechamento.', 'correcao'],
     ['Mudar para os próximos meses', 'Mudar o valor de uma conta fixa "neste e nos próximos" ou "só nos próximos" agora muda também os meses que vêm na projeção.', 'correcao'],

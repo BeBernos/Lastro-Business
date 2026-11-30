@@ -1546,6 +1546,11 @@ function entenda(lista, abertos = new Set()) {
 
 // v9.17: o Claude deixou o fechamento pronto pelo conector (rascunho); nada foi para a família até o Bruno aplicar.
 // Depois de aplicar, o mesmo lugar mostra "Fechamento aplicado · Desfazer" por 2 dias (`aplicado` = IDB antesDoFechamento).
+// v11.6.6: o mesmo rascunho serve para um ajuste no meio do mês (o Claude não troca de mês) — aí não é "fechamento"
+// fechamento = o caixa troca de mês, ou o resumo do Claude diz "fechado/fechamento" (a carteira fecha o mês sem trocar de mês)
+const ehFechamento = x => { const p = x?.conferencia?.periodo; return (p && p[0] !== p[1]) || /fech/i.test(x?.resumo || ''); };
+export const soAjuste = rascunhos => !Object.values(rascunhos || {}).some(ehFechamento);
+export const nomeRascunho = rascunhos => (soAjuste(rascunhos) ? 'Mudanças do Claude prontas' : 'Fechamento pronto');
 export function fechamentoPronto(rascunhos, aplicado = null) {
   const r = rascunhos || {};
   const partes = [['carteira', 'Carteira'], ['caixa', 'Caixa']].filter(([k]) => r[k]);
@@ -1559,10 +1564,10 @@ export function fechamentoPronto(rascunhos, aplicado = null) {
     ? `${c.periodo?.[0] ? mesCurto(c.periodo[0]) : '?'} → ${c.periodo?.[1] ? mesCurto(c.periodo[1]) : '?'} · meses fechados ${(c.mesesFechados || []).join(' → ')}`
     : `${c.mes?.[1] ? mesCurto(c.mes[1]) : ''} · patrimônio ${brl0(c.patrimonio?.[0] || 0)} → ${brl0(c.patrimonio?.[1] || 0)}`);
   return `<section class="cartao fech-pronto">
-    <div class="cartao-topo"><h2>Fechamento pronto</h2></div>
+    <div class="cartao-topo"><h2>${nomeRascunho(r)}</h2></div>
     <p class="cartao-sub">O Claude deixou ${partes.length === 2 ? 'a carteira e o caixa' : partes[0][0] === 'caixa' ? 'o caixa' : 'a carteira'} prontos. Nada foi para a família ainda.</p>
     <ul class="linhas">${partes.map(([k, nome]) => linha(`${nome} <small class="suave">${esc(det(k, r[k].conferencia))}</small>`, '')).join('')}</ul>
-    ${!r.caixa ? '<p class="nota">Falta o caixa: quando o Claude gravar, ele aparece aqui também.</p>' : ''}
+    ${!r.caixa && !soAjuste(r) ? '<p class="nota">Falta o caixa: quando o Claude gravar, ele aparece aqui também.</p>' : ''}
     <button type="button" class="btn prim" data-fech-pronto>Ver e aplicar</button>
   </section>`;
 }
@@ -1607,7 +1612,7 @@ export function resumoSemanaHtml(m, dados, cart, ctx, opcoes = {}) {
 // O Hoje: as linhas de sempre (linhasDoHoje) mais o fechamento pronto, a hora de fechar o mês e o resumo da semana (domingo)
 function hojeV10(m, dados, cart, ctx, opcoes) {
   const extras = [];
-  if (opcoes.github && opcoes.rascunhos && Object.keys(opcoes.rascunhos).length) extras.push({ tom: 'atencao', texto: 'Fechamento pronto: ver e aplicar', attr: 'data-fech-pronto' });
+  if (opcoes.github && opcoes.rascunhos && Object.keys(opcoes.rascunhos).length) extras.push({ tom: 'atencao', texto: `${nomeRascunho(opcoes.rascunhos)}: ver e aplicar`, attr: 'data-fech-pronto' });
   if (opcoes.github && (ctx.mesPassou || ctx.diaHoje === ctx.dias)) extras.push({ tom: 'atencao', texto: `Hora de fechar ${MESES[ctx.mes - 1]} com o Claude`, attr: 'data-levar-claude' });
   if (ehDomingo(opcoes.hoje) && !ctx.mesPassou) extras.push({ tom: 'info', texto: 'Resumo da semana', attr: 'data-semana' });
   let linhas = [];

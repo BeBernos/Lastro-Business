@@ -131,8 +131,8 @@ Use-o no lugar dos arquivos anexados: nos modos PLANO, PESQUISA e na análise do
 1. ler_resumo dá o mês, as contas, a fatura, o patrimônio e o plano; ler_dados traz campos inteiros (caixa ou carteira).
 2. formato_escrita diz o que dá para gravar e como.
 3. gravar com so_validar=true; mostre ao Bruno o que vai mudar e só grave (so_validar=false) depois do "pode gravar" dele.
-No fechamento do mês (modos CAIXA e CARTEIRA), grave com fechamento: fica como rascunho até o Bruno tocar em Aplicar no app (mudança no desenho do painel continua com arquivo).
-Valores, posições e o mês nunca são gravados por aqui: são do app e do fechamento.`;
+4. No fechamento do mês E em qualquer ajuste que gravar não aceita (valor, data ou status de uma conta, conta nova ou tirada, posição de um ativo), use fechamento com mudancas só no que muda: fica como rascunho até o Bruno tocar em Aplicar no app. Nunca peça para ele mudar à mão no app o que você pode deixar pronto assim (mudança no desenho do painel continua com arquivo).
+5. O Bruno não precisa dizer o modo (CAIXA, CARTEIRA, PLANO, PESQUISA): descubra pelo que ele pede e siga as regras daquele modo.`;
 
 const FERRAMENTAS = [
   {
@@ -171,7 +171,7 @@ const FERRAMENTAS = [
   },
   {
     name: 'fechamento',
-    description: 'Fechamento do mês (modos CAIXA e CARTEIRA): grava o JSON do mês novo como RASCUNHO — nada vai para a família até o Bruno tocar em Aplicar no app. O JSON do caixa é grande: mande só o que muda (mudancas e acrescentar, em quantas chamadas precisar; cada uma soma ao rascunho) ou o JSON inteiro em dados. Use so_validar=true primeiro, mostre o resumo ao Bruno e grave com so_validar=false depois do "pode gravar". O conector recusa o que perde meses, volta o período ou apaga campos do Lastro.',
+    description: 'Fechamento do mês (modos CAIXA e CARTEIRA) ou ajuste no meio do mês que gravar não aceita (valor, data ou status de conta, posição): grava como RASCUNHO — nada vai para a família até o Bruno tocar em Aplicar no app. O JSON do caixa é grande: mande só o que muda (mudancas e acrescentar, em quantas chamadas precisar; cada uma soma ao rascunho) ou o JSON inteiro em dados. Use so_validar=true primeiro, mostre o resumo ao Bruno e grave com so_validar=false depois do "pode gravar". O conector recusa o que perde meses, volta o período ou apaga campos do Lastro.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -179,7 +179,7 @@ const FERRAMENTAS = [
         dados: { description: 'O JSON inteiro (objeto ou texto), como no painel. Troca o rascunho todo.' },
         mudancas: { type: 'object', description: 'Caminho → valor novo, com "/" entre as partes (ex.: {"periodo": "2026-12", "receitas": [...], "historico_mensal/2026-12": {...}}).' },
         acrescentar: { type: 'object', description: 'Caminho de uma lista → itens a somar no fim (ex.: {"mesesFechados": [{...novembro...}]}).' },
-        resumo: { type: 'string', description: 'Uma linha para o Bruno ver no app (ex.: "novembro fechado, dezembro aberto").' },
+        resumo: { type: 'string', description: 'Uma linha para o Bruno ver no app. Fechamento: diga "fechado" (ex.: "novembro fechado, dezembro aberto"); ajuste: o que muda (ex.: "IR 7/8 passa para 20/12").' },
         so_validar: { type: 'boolean' },
       },
       required: ['arquivo', 'so_validar'],
@@ -270,7 +270,7 @@ async function fechamento(cfg, armazem, { arquivo, dados, mudancas, acrescentar,
   if (so_validar) return { valido: true, vai_mudar: c.resumo, ...(guardado ? { soma_ao_rascunho_de: guardado.em } : {}), proximo_passo: 'Mostre ao Bruno e chame de novo com so_validar=false depois do "pode gravar".' };
   const envelope = await cifrar({ dados: novo, arquivo, gravadoEm: new Date().toISOString() }, atual.chave, salDo(atual.envelope), atual.envelope.kdf.iteracoes);
   await armazem.gravarRascunho(arquivo, { envelope, em: new Date().toISOString(), resumo: String(resumo || guardado?.resumo || '').slice(0, 200), conferencia: c.resumo, base: guardado?.base || atual.envelope.publicadoEm });
-  return { guardado: true, vai_mudar: c.resumo, proximo_passo: 'Pronto. O Bruno aplica no app: Início → Fechamento pronto → Aplicar (é aí que vai para a família).' };
+  return { guardado: true, vai_mudar: c.resumo, proximo_passo: 'Pronto. O Bruno aplica no app: no Hoje, "ver e aplicar" → Aplicar (é aí que vai para a família).' };
 }
 
 // carteira do rascunho do fechamento (para a etapa Caixa ver a carteira já fechada)

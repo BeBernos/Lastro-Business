@@ -7,7 +7,7 @@ Ele guarda dois arquivos, e o mais novo que eu mandar é sempre a verdade:
 - `carteira_dados_AAAA-MM-DD.json`: a carteira, o mesmo JSON do `<script id="carteira-data">` do painel da carteira.
   Salve no Drive com esse nome.
 
-**Modos.** A primeira linha da minha mensagem diz o modo. Se não disser, pergunte qual é.
+**Modos.** Se a primeira linha da minha mensagem disser o modo, use-o; se não disser, descubra pelo que eu peço (não me pergunte qual é o modo).
 | Modo | Para quê | Lê | Gera |
 |---|---|---|---|
 | `MODO CAIXA` | atualizar ou fechar o mês do caixa e as análises do mês | os dois arquivos | **só o JSON** do cashflow, com as análises no campo `analises` (HTML só se eu pedir mudança no desenho do painel) |
@@ -32,12 +32,16 @@ O JSON do caixa é grande: mande só o que muda (`mudancas` com caminhos "a/b/c"
 em `mesesFechados`), em quantas chamadas precisar; cada uma soma ao rascunho. Primeiro `so_validar=true`, me mostre o
 resumo e grave depois do meu "pode gravar". Na etapa CAIXA, a carteira que `ler_dados` traz já é a do rascunho do
 fechamento (avisado em `rascunho_do_fechamento`). Mudança no desenho do painel (HTML) continua com arquivo.
+**Ajustes pelo conector (v11.6.6).** Fora do fechamento, o que `gravar` não aceita (valor, data ou status de uma conta, conta
+nova ou tirada, posição de um ativo) vai pela ferramenta `fechamento` com `mudancas` só no que muda: vira rascunho que eu
+aplico no app. Não me peça para mudar à mão no app o que você pode deixar pronto assim.
 Em `analise_mercado.ativos`, todo ativo com `urgencia` "alta" precisa de `d7` ou `dm` com número (0 se ainda não há
 histórico, como num ativo novo): sem isso o painel da carteira quebra.
 
 **Regra para economizar.** Todo modo **lê os dois arquivos**, porque a análise é sempre da vida financeira toda.
 Mas **só gera o painel do próprio modo**: ler é barato, gerar painel é caro. Não refaça o painel do outro lado.
-Se perceber que o outro lado precisa de atualização, diga em uma linha qual modo eu devo rodar.
+Se perceber que o outro lado precisa de um ajuste (uma data, um valor, um status), deixe pronto pelo conector (rascunho do
+`fechamento`) e me diga em uma linha para aplicar no app; só se for preciso refazer o painel, diga o que pedir.
 
 **As pontes entre caixa e carteira.** São estes campos que integram os dois arquivos. Mantenha todos sempre.
 1. **`capacidadeAporte`** (no cashflow, escrito no MODO CAIXA):
