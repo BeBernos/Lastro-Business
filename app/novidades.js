@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.6.3': [
+    ['Na conta hoje = o que está no banco', 'No Mês, o número de cima agora conta só o que já foi pago ou recebido. Antes ele somava também o que estava "a receber" até hoje, então marcar uma entrada como recebida e depois voltar para "a receber" não mudava nada — e não batia com o banco.', 'correcao'],
+  ],
   '11.6.2': [
     ['Itaú e Binance', 'No Patrimônio, embaixo do total, agora só as duas corretoras: o Tesouro Direto entra no Itaú, que é onde ele está.', 'correcao'],
     ['Hoje sem conselho contraditório', 'Quando os aportes do plano deixam o mês que vem negativo, o Hoje pede para rever os aportes e não manda mais investir o aporte do mês ao mesmo tempo.', 'correcao'],

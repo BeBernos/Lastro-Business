@@ -6,6 +6,7 @@ import { alocacaoVsAlvo } from './estrategia.js';
 import { resultadoDoMes, valorPorFonte } from './investimentos.js';
 import { contexto } from './resumo.js';
 import { livreDeVerdade } from './indicadores.js';
+import { caixaHoje } from './lancamentos.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = n => String(n).padStart(2, '0');
@@ -69,9 +70,10 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     const futuro = m.tl.porDia.filter(p => p.dia >= ctx.diaHoje);
     const min = (futuro.length ? futuro : m.tl.porDia).reduce((a, p) => (p.saldo < a.saldo ? p : a));
     const fim = m.tl.porDia[m.tl.porDia.length - 1];
-    // v11.1: o saldo de hoje pela agenda do mês (c.caixa é o último saldo lançado, que pode ser de dias atrás)
-    const hojeTl = m.tl.porDia[Math.min(Math.max(1, ctx.diaHoje), m.tl.porDia.length) - 1];
-    return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor: !ctx.mesPassou && hojeTl ? hojeTl.saldo : c.caixa,
+    // v11.6.3 (bug do Bruno): na conta = só o confirmado até hoje, como o banco e o "Conferir com o saldo do banco". A
+    // v11.1 usava a agenda do dia, que soma também o "a receber": voltar uma entrada para "a receber" não mudava nada
+    const valor = ctx.mesPassou ? c.caixa : caixaHoje(dados, `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`);
+    return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor,
       pilulas: [`${min.saldo < 0 ? 'Pior momento' : 'Mínimo'} ${brl(min.saldo)} · dia ${min.dia}`, `Fecha com ${brl(fim.saldo)}`] };
   }
   if (aba === 'analises') {
