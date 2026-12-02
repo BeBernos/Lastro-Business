@@ -2412,3 +2412,23 @@ html.lastro .hj11-desde b.sobe { color: var(--cv-sobe); } html.lastro .hj11-desd
 html.lastro .hj11-fica { display: block; margin-top: 2px; font-size: 12px; color: var(--cv-mut); white-space: nowrap; }
 html.lastro .hj11-fica.cai { color: var(--cv-cai); }
 @media (min-width: 1200px) { html.lastro .hj11 > .hj11-desde { grid-column: 1 / -1; } }
+
+/* v11.12: a categoria tocável (abre as compras dela) */
+html.lastro .barras-cv li.ba-toca { cursor: pointer; border-radius: 12px; }
+html.lastro .barras-cv li.ba-toca:focus-visible { outline: 2px solid var(--cv-brasa-tx); outline-offset: 2px; }
+@media (hover: hover) { html.lastro .barras-cv li.ba-toca:hover { background: rgba(var(--cv-creme-rgb), .04); } }
+html.lastro .barras-cv li.ba-toca .ba-val::after { content: ' ›'; color: var(--cv-mut); font-weight: 600; }
+
+/* v11.12 (T3): a revisão das assinaturas no visual do app */
+.rev11{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column}
+.rev11 li{display:flex;flex-direction:column;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.rev11 li:first-child{border-top:0}
+.rev11-topo{display:flex;gap:10px;align-items:flex-start}
+.rev11-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rev11-txt b{font-size:15px;color:var(--ink)}
+.rev11-txt small{font-size:12.5px;color:var(--muted)}
+.rev11-subiu{color:var(--atencao-txt)!important;display:flex;gap:4px;align-items:center}
+.rev11-acoes{display:flex;gap:8px;flex-wrap:wrap;padding-left:42px}
+.rev11-bt{font:600 13.5px var(--sans);min-height:38px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card-2);color:var(--ink);cursor:pointer}
+.rev11-bt.on{background:rgba(124,156,255,.16);border-color:rgba(124,156,255,.5);color:#C9D5FF}
+.rev11-bt:focus-visible{outline:2px solid #9DB4FF;outline-offset:2px}

@@ -68,7 +68,8 @@ export function barrasAlvoCv(linhas, { porLinha = false, compacto = false } = {}
   if (!linhas.length) return '';
   const max = Math.max(...linhas.map(l => Math.max(l.atual || 0, l.alvo || 0)), 1) / 0.9;
   const w = (v, l) => Math.max(0, Math.min(100, porLinha ? ((v || 0) / (l.alvo || 1)) * 100 : ((v || 0) / max) * 100)).toFixed(1);
-  return `<ul class="barras-cv${compacto ? ' compacto' : ''}">${linhas.map(l => `<li class="${l.tom ? `tom-${l.tom}` : ''}">
+  // v11.12: com `detalhe`, a linha inteira abre a gaveta (role=button; Enter e espaço também — app.js)
+  return `<ul class="barras-cv${compacto ? ' compacto' : ''}">${linhas.map(l => `<li class="${l.tom ? `tom-${l.tom}` : ''}${l.detalhe ? ' ba-toca' : ''}"${l.detalhe ? ` role="button" tabindex="0" data-detalhe="${esc(l.detalhe)}" aria-label="${esc(`${l.rotulo}: ${l.valor} — ver as compras`)}"` : ''}>
       <span class="ba-rot">${l.icone || ''}<span>${esc(l.rotulo)}</span></span>
       <b class="ba-val num">${esc(l.valor)}</b>
       <i class="ba-trilho"><i style="width:${w(l.atual, l)}%"></i>${l.alvo != null && !porLinha ? `<em style="left:${w(l.alvo, l)}%" title="alvo"></em>` : ''}</i>

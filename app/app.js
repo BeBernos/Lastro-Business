@@ -34,7 +34,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.12.0';
+const VERSAO_APP = '11.13.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -697,8 +697,10 @@ function ligarApp(r) {
   ligarArrastarFolha($('folha'), fecharFolha);
   // v11.1: a vista e o filtro do Mês (rádios, sem JS para trocar) ficam guardados para o redesenho depois de um lançamento
   r.addEventListener('change', e => { const n = e.target?.name; if (n === 'mes-vista' || n === 'mes-filtro') estado.mesSel = { ...estado.mesSel, [n]: e.target.value }; });
+  // v11.12: a linha que abre gaveta (role=button) também responde ao Enter e ao espaço
+  r.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][data-detalhe]')) { e.preventDefault(); e.target.click(); } });
   r.addEventListener('click', e => {
-    const el = e.target.closest('button, [data-expandir]');
+    const el = e.target.closest('button, [data-expandir], [role="button"][data-detalhe]');
     if (!el || !r.contains(el)) return;
     if (el.id === 'appMenu') { abrirFolha().scrollTop = 0; return; }
     if (el.dataset.mesVer !== undefined) { estado.mesVer = el.dataset.mesVer || null; return renderizarApp(estado.aba); }
@@ -754,7 +756,7 @@ function ligarApp(r) {
     }
     if (el.dataset.detalhe) { // v9.26: a folha de detalhe de um cartão (só leitura; o conteúdo vem num <template> ao lado)
       const t = document.getElementById(el.dataset.detalhe);
-      if (t) { abrirFolha(`<div class="detalhe-cv">${t.innerHTML}</div>`); mascarar($('folha')); }
+      if (t) { abrirFolha(`<div class="detalhe-cv">${t.innerHTML}</div>`); mascarar($('folha')); ligarDetalhe($('folha')); }
       return;
     }
     if (el.dataset.tudo !== undefined) { // v9.26: "Tudo do painel" de cada tela (a leitura de antes) e a volta
@@ -1962,6 +1964,17 @@ function abrirProtecao() {
 // Apaga tudo o que foi decifrado: painéis, telas, números e a chave (os arquivos cifrados ficam).
 const fotoAgora = () => fotoDaVisita({ investido: posicao(estado.cart.dados).total, conta: naContaHoje().valor, atualizacoes: (estado.dados?.atualizacoes || []).length });
 function guardarFoto() { try { if (estado.dados && estado.cart.dados) localStorage.setItem('lastro-visita', JSON.stringify(fotoAgora())); } catch { /* sem armazenamento */ } }
+// v11.12: dentro de uma gaveta (ex.: a categoria), compra, parcela e recorrente abrem o editor como nas telas
+function ligarDetalhe(f) {
+  f.querySelector('.detalhe-cv')?.addEventListener('click', ev => {
+    const d = ev.target.closest('button')?.dataset;
+    if (!d) return;
+    if (d.compraFatura !== undefined) return abrirCompraFatura(Number(d.compraFatura));
+    if (d.compra) return abrirCompra(Number(d.compra));
+    if (d.parcelamento !== undefined) return abrirParcelamento(Number(d.parcelamento));
+    if (d.assinatura !== undefined) return abrirAssinatura(Number(d.assinatura));
+  });
+}
 function apagarDaMemoria() {
   guardarFoto(); // v11.11: a próxima visita compara com como estava ao sair
   estado.desde = null;
@@ -2706,20 +2719,19 @@ function abrirRevisarAssinaturas() {
   const lista = estado.assinaturas || [];
   const folha = abrirFolha(`
     <h2>Revisar assinaturas</h2>
-    <p class="meta">${lista.length} cobranças · ${esc(brlTexto(lista.reduce((s, a) => s + a.porAno, 0)))} por ano. Marque "Uso" no que vale a pena; o que ninguém usa, cancele no app da empresa e depois aqui.</p>
-    <ul class="lote">${lista.map(a => `<li>
-      <span>${iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq')}</span>
-      <div class="lote-txt"><b>${esc(a.nome)}</b>
-        <small>${esc(brlTexto(a.valor))} por mês · ${esc(brlTexto(a.porAno))} por ano</small>
-        ${a.subiu ? `<small class="lote-motivo">${IC_ATENCAO}subiu ${esc(brlTexto(a.subiu.diferenca))} desde ${esc(mesCurtoIR(a.subiu.mes))}</small>` : ''}
-        <small>${a.revisada ? `revisada em ${esc(dataCurta(a.revisada))}` : 'nunca revisada'}</small>
-        <div class="lote-acoes">
-          <button type="button" class="cat-rapida" data-rev-uso="${esc(a.chave)}">Uso</button>
-          ${estado.github ? `<button type="button" class="cat-rapida" data-rev-cancelar="${a.indice}">Cancelar</button>` : ''}
-        </div>
+    <p class="meta">${lista.length} cobranças · ${esc(brlTexto(lista.reduce((s, a) => s + a.porAno, 0)))} por ano. Toque em <b>Usamos</b> no que vale a pena; o que ninguém usa, cancele no app da empresa e depois aqui.</p>
+    <ul class="rev11">${[...lista].sort((x, y) => (y.dia ?? 0) - (x.dia ?? 0)).map(a => {
+      const recente = a.revisada && (Date.parse(hojeBrasil()) - Date.parse(a.revisada)) / 864e5 <= 90;
+      return `<li>
+      <div class="rev11-topo">${iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq')}<div class="rev11-txt"><b>${esc(a.nome)}</b>
+        <small>${esc(brlTexto(a.valor))} por mês · ${esc(brlTexto(a.porAno))} por ano${a.dia ? ` · dia ${esc(a.dia)}` : ''}</small>
+        ${a.subiu ? `<small class="rev11-subiu">${IC_ATENCAO}subiu ${esc(brlTexto(a.subiu.diferenca))} desde ${esc(mesCurtoIR(a.subiu.mes))}</small>` : ''}
+        <small>${a.revisada ? `revisada em ${esc(dataCurta(a.revisada))}` : 'nunca revisada'}</small></div></div>
+      <div class="rev11-acoes">
+        <button type="button" class="rev11-bt${recente ? ' on' : ''}" data-rev-uso="${esc(a.chave)}" aria-pressed="${recente ? 'true' : 'false'}">${recente ? '✓ Usamos' : 'Usamos'}</button>
+        ${estado.github ? `<button type="button" class="rev11-bt" data-rev-cancelar="${a.indice}">Mudar ou cancelar</button>` : ''}
       </div>
-      <b class="lote-valor">${esc(brlTexto(a.valor))}</b>
-    </li>`).join('')}</ul>`);
+    </li>`; }).join('')}</ul>`);
   folha.querySelectorAll('[data-rev-uso]').forEach(b => {
     b.onclick = async () => {
       const rev = (await banco.ler('assinaturasRevisao').catch(() => null)) || {};

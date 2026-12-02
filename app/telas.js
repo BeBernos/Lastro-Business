@@ -2090,9 +2090,10 @@ function cartaoTelaCv(m, dados, ctx, o) {
   if (cats.length) {
     let orc = [];
     try { orc = orcamentoDoMes(dados, ctx); } catch { /* sem orçamento */ }
-    const linhas = cats.slice(0, 5).map(x => {
+    const linhas = cats.slice(0, 5).map((x, i) => {
       const ob = orc.find(z => z.cat === x.cat || z.nome === nomeCategoria(x.cat));
-      return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null,
+      modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-catc-${i}`, gh));
+      return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, detalhe: `det-catc-${i}`,
         tom: ob ? (ob.pct >= 1 ? 'ruim' : ob.pct >= 0.8 ? 'atencao' : '') : '',
         nota: ob ? (ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}` : `orçamento ${brl(ob.limite)} · sobram ${brl(ob.sobra)}`) : '' };
     });
@@ -2100,13 +2101,14 @@ function cartaoTelaCv(m, dados, ctx, o) {
       blocoCv(`${barrasAlvoCv(linhas)}${cats.length > 5 ? linkCv(`Ver todas (${cats.length})`, 'data-tudo="cartao" data-tudo-secao="cartao-gastos"') : ''}${orc.length ? '<p class="cv-legenda"><i></i>gasto<em></em>orçamento</p>' : ''}`));
   }
   // recorrentes
-  const rec = (it?.assinaturas || []).map((a, i) => ({ ...a, i })).sort((x, y) => (x.dia ?? 99) - (y.dia ?? 99));
+  // v11.12 (T3): todas aqui, editáveis (antes só 3, e o "ver todas" ia para o Tudo do painel, onde não dava para mudar o valor)
+  const rec = (it?.assinaturas || []).map((a, i) => ({ ...a, i })).sort((x, y) => (y.dia ?? 0) - (x.dia ?? 0));
   if (rec.length || gh) {
     const total = rec.reduce((s, a) => s + a.valor, 0);
-    partes.push(secaoCv('Recorrentes', { id: 'v10-cartao-parcelas', contagem: rec.length || null, link: gh ? linkCv('Adicionar', 'data-nova-recorrente') : '' }),
+    partes.push(secaoCv('Recorrentes', { id: 'v10-cartao-parcelas', contagem: rec.length || null, link: rec.length ? linkCv('Revisar', 'data-revisar-assinaturas') : gh ? linkCv('Adicionar', 'data-nova-recorrente') : '' }),
       blocoCv(`${rec.length ? `<p class="cv-resumo"><b>${esc(brl(total))}</b> por mês · ${esc(brl(total * 12))} por ano</p>` : '<p class="cv-nota">Nenhuma cobrança recorrente.</p>'}
-        ${listaCv(rec.slice(0, 3).map(a => linhaCv({ icone: iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq'), titulo: a.nome, sub: `dia ${esc(a.dia ?? '?')}${a.foraDoMes === dados.periodo ? ' · fora deste mês' : ''}`, valor: esc(brl(a.valor)), attr: gh ? `data-assinatura="${a.i}"` : '' })))}
-        ${rec.length > 3 ? linkCv(`Ver todas (${rec.length})`, 'data-tudo="cartao" data-tudo-secao="cartao-parcelas"') : ''}`));
+        ${listaCv(rec.map(a => linhaCv({ icone: iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq'), titulo: a.nome, sub: `dia ${esc(a.dia ?? '?')}${a.foraDoMes === dados.periodo ? ' · fora deste mês' : ''}`, valor: esc(brl(a.valor)), attr: gh ? `data-assinatura="${a.i}"` : '' })))}
+        ${gh ? `<p class="cv-nota">Toque numa recorrente para mudar o valor ou cancelar. ${linkCv('+ Nova recorrente', 'data-nova-recorrente')}</p>` : ''}`));
   }
   partes.push(tudoDoPainelCv('cartao', 'Parcelas mês a mês, onde cortar, histórico e mais'), ...modelos);
   return partes.join('');
@@ -2212,10 +2214,11 @@ function mesCv(m, dados, ctx, o) {
   try { orc = orcamentoDoMes(dados, ctx); } catch { /* sem orçamento */ }
   const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
   const cats = (it?.categorias || []).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
-  const linhasCat = cats.map(x => {
+  const linhasCat = cats.map((x, i) => {
     const ob = orc.find(z => z.cat === x.cat || z.nome === nomeCategoria(x.cat));
     const tom = !ob ? '' : ob.pct >= 1 ? 'ruim' : ob.ritmo > ob.limite ? 'atencao' : '';
-    return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, tom,
+    modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-cat-${i}`, !!o.github));
+    return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, tom, detalhe: `det-cat-${i}`,
       nota: !ob ? '' : ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}` : ob.ritmo > ob.limite ? `vai passar: no ritmo fecha em ${brl(ob.ritmo)} (orçamento ${brl(ob.limite)})` : `no ritmo · sobram ${brl(ob.sobra)}` };
   });
   const limite = dados.regras?.limiteSaudavelItau || 0;
@@ -2603,6 +2606,18 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
     <p class="cartao-sub">${gh ? 'Contas que se repetem: toque para mudar o valor só deste mês.' : 'Previsto para o mês.'}</p>
     <ul class="recorrentes lista-rec">${evs}${entradasApp.map(e => `<li class="rec-linha"><span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>lançada no app · fora da projeção até o mês abrir</small></span><b class="bom">+${brl(e.valor)}</b></li>`).join('')}</ul>
   </section>${cartaoDoMesFuturo(m, dados, mes, nome, gh)}`;
+}
+
+// v11.12 (o Bruno: "gastei ~R$ 1.250 de supermercado: tocar na categoria e ver exatamente onde"): a gaveta de uma
+// categoria do cartão com cada compra, parcela e recorrente dela; o que o Claude registrou só como total fecha a conta
+function detalheCategoria(dados, cat, total, id, gh) {
+  const nome = nomeCategoria(cat);
+  const itens = composicaoFatura(dados).grupos.flatMap(g => g.itens).filter(i => i.categoria === nome).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  const soma = itens.reduce((s, i) => s - i.valor, 0), resto = Math.round((total - soma) * 100) / 100;
+  const linhas = itens.map(i => { const [k, v] = Object.entries(i.abrir || {})[0] || []; return linhaCv({ titulo: i.descricao, sub: esc([i.data ? `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}` : '', i.detalhe].filter(Boolean).join(' · ')),
+    valor: `${i.valor > 0 ? '−' : ''}${esc(brl(Math.abs(i.valor)))}`, attr: gh && ABRIR_FATURA[k] ? `${ABRIR_FATURA[k]}="${esc(v)}"` : '' }); });
+  return detalheCv(id, nome, `<p class="cv-resumo"><b>${esc(brl(total))}</b> no cartão este mês${itens.length ? ` · ${itens.length} ${itens.length === 1 ? 'lançamento' : 'lançamentos'}` : ''}</p>
+    ${linhas.length ? listaCv(linhas) : ''}${resto > 0.01 ? `<p class="cv-nota">${esc(brl(resto))} o Claude registrou só como total, sem cada compra (vem assim da fatura do Itaú).</p>` : ''}${!linhas.length && resto <= 0.01 ? '<p class="cv-nota">Nenhuma compra nesta categoria.</p>' : ''}${gh && linhas.length ? '<p class="cv-nota">Toque numa compra para corrigir.</p>' : ''}`);
 }
 
 // a data da compra de uma parcela do painel (o nome dela é o começo do texto do parcelamento guardado)
