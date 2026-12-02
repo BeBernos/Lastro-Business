@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.10.0': [
+    ['Carteira × CDI', 'No Patrimônio, quando o Claude gravar a rentabilidade do app do Itaú (mande os prints da tela Rentabilidade no Projeto Vida financeira), aparece quanto a carteira rendeu, quanto o CDI rendeu e a porcentagem do CDI, com o gráfico mês a mês.', 'nova'],
+  ],
   '11.9.0': [
     ['Investimentos na ordem do Itaú', 'Em Atualizar valores (e na tela do Itaú automático), os investimentos vêm em grupos como no app do banco: investimentos alternativos, fundos, ações e Tesouro Direto, do grupo que mais vale para o que menos vale, e a Binance no fim. Segure a alça ⋮⋮ e arraste para pôr na ordem que quiser.', 'nova'],
     ['Onde está o dinheiro mais legível', 'Os quadros continuam, com letras menores, e embaixo deles uma legenda com a cor, a porcentagem e o valor de cada classe — inclusive as pequenas, como ouro e cripto.', 'melhoria'],

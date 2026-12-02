@@ -5,10 +5,10 @@
 import { conferirAlvos, derivarTarget, mudancasEstrategia } from './ficha.js';
 export const CAMPOS_PARCIAIS = {
   // v9.10: meta de alocação e análise de mercado também (o PLANO não conseguia corrigi-las fora do fechamento)
-  carteira: { plano_aportes: 'lista', meta_dolarizacao: 'objeto', estrategia: 'objeto', analises: 'lista', metas: 'lista', fichas_ativos: 'objeto', plano_acao: 'objeto', projecao_ativos: 'objeto', target_allocation: 'objeto', analise_mercado: 'objeto' },
+  carteira: { plano_aportes: 'lista', meta_dolarizacao: 'objeto', estrategia: 'objeto', analises: 'lista', metas: 'lista', fichas_ativos: 'objeto', plano_acao: 'objeto', projecao_ativos: 'objeto', target_allocation: 'objeto', analise_mercado: 'objeto', rentabilidade_banco: 'objeto' },
   caixa: { analises: 'lista', orcamentos: 'lista', capacidadeAporte: 'objeto', valoresConhecidos: 'lista' },
 };
-export const NOME_CAMPO = { projecao_ativos: 'projeção de cada ativo', fichas_ativos: 'fichas dos ativos', plano_aportes: 'plano de aportes', meta_dolarizacao: 'meta de dólar', estrategia: 'estratégia', analises: 'análises', metas: 'metas', orcamentos: 'orçamentos', capacidadeAporte: 'capacidade de aporte', valoresConhecidos: 'valores conhecidos', plano_acao: 'plano de ação', target_allocation: 'meta de alocação', analise_mercado: 'análise de mercado' };
+export const NOME_CAMPO = { rentabilidade_banco: 'rentabilidade do Itaú', projecao_ativos: 'projeção de cada ativo', fichas_ativos: 'fichas dos ativos', plano_aportes: 'plano de aportes', meta_dolarizacao: 'meta de dólar', estrategia: 'estratégia', analises: 'análises', metas: 'metas', orcamentos: 'orçamentos', capacidadeAporte: 'capacidade de aporte', valoresConhecidos: 'valores conhecidos', plano_acao: 'plano de ação', target_allocation: 'meta de alocação', analise_mercado: 'análise de mercado' };
 
 export function lerParcial(texto) {
   if (!/^\s*\{/.test(texto)) return null;
@@ -36,6 +36,7 @@ export function juntarParcial(base, parcial) {
       if (sem.length) throw new Error(`Na análise de mercado, ativo com urgência "alta" precisa de "d7" ou "dm" com número (use 0 se ainda não há histórico): ${sem.join(', ')}.`);
     }
     if (k === 'estrategia') conferirAlvos(v.alvos); // v9.13: alvos que não somam 100% quebrariam a meta do painel
+    if (k === 'rentabilidade_banco') { dados.rentabilidade_banco = juntarRentabilidade(base.rentabilidade_banco, v); mudou.push(k); continue; }
     if (k === 'fichas_ativos') dados.fichas_ativos = { ...(base.fichas_ativos || {}), ...v }; // ficha nova troca só a daquele ativo
     else if (k === 'analises') {
       const titulos = new Set(v.map(a => a?.titulo));
@@ -61,6 +62,30 @@ export function juntarParcial(base, parcial) {
   return { dados, mudou, ignorados, estrategia };
 }
 
+// ---------- v11.10: rentabilidade da carteira no app do Itaú × CDI (pedido do Bruno, 02/12/2026) ----------
+// { modalidade: 'ajustada', fonte, atualizado_em, meses: [{ mes: 'AAAA-MM', carteira_pct, cdi_pct }],
+//   acumulado: { de, ate, carteira_pct, cdi_pct, pct_do_cdi, rendimento } }. Os % são do mês (não acumulados), em pontos
+// (3,89% = 3.89). O Bruno manda o histórico em partes: mês novo soma, mês repetido troca; o acumulado é o mais novo.
+const PCT = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 100;
+export function juntarRentabilidade(base, novo) {
+  const meses = Array.isArray(novo?.meses) ? novo.meses : [];
+  for (const m of meses) {
+    if (!/^\d{4}-\d{2}$/.test(m?.mes || '') || !PCT(m.carteira_pct) || !PCT(m.cdi_pct)) {
+      throw new Error(`Em rentabilidade_banco.meses, cada mês precisa de "mes" (AAAA-MM), "carteira_pct" e "cdi_pct" com número — veio ${JSON.stringify(m)}.`);
+    }
+  }
+  const a = novo?.acumulado;
+  if (a && (!PCT(a.carteira_pct) || !PCT(a.cdi_pct))) throw new Error('Em rentabilidade_banco.acumulado, "carteira_pct" e "cdi_pct" precisam de número.');
+  if (!meses.length && !a) throw new Error('rentabilidade_banco veio sem meses e sem acumulado.');
+  const porMes = new Map((base?.meses || []).map(m => [m.mes, m]));
+  for (const m of meses) porMes.set(m.mes, { mes: m.mes, carteira_pct: m.carteira_pct, cdi_pct: m.cdi_pct });
+  return {
+    ...(base || {}), ...novo,
+    meses: [...porMes.values()].sort((x, y) => x.mes.localeCompare(y.mes)),
+    ...(a || base?.acumulado ? { acumulado: a || base.acumulado } : {}),
+  };
+}
+
 // ---------- v9.17: fechamento pelo conector ----------
 // O Claude grava o fechamento como rascunho (worker/mcp.js) e o Bruno aplica no app. Antes de guardar, o conector confere
 // que o JSON novo não perde nada do publicado: meses fechados, histórico da carteira, aportes ligados ao caixa e os campos
@@ -68,7 +93,7 @@ export function juntarParcial(base, parcial) {
 // recomeçar ao abrir o mês novo).
 export const CAMPOS_PROTEGIDOS = {
   caixa: ['categoriasApp', 'orcamentos', 'capacidadeAporte', 'valoresConhecidos'],
-  carteira: ['meta_dolarizacao', 'plano_aportes', 'metas', 'fichas_ativos', 'estrategia'],
+  carteira: ['meta_dolarizacao', 'plano_aportes', 'metas', 'fichas_ativos', 'estrategia', 'rentabilidade_banco'],
 };
 
 export function conferirFechamento(atual, novo, arquivo) {

@@ -217,6 +217,7 @@ function resumoCarteira(c) {
 }
 
 const REGRAS = {
+  rentabilidade_banco: 'Objeto {modalidade:"ajustada", fonte, atualizado_em:"AAAA-MM-DD", meses:[{mes:"AAAA-MM", carteira_pct, cdi_pct}], acumulado:{de, ate, carteira_pct, cdi_pct, pct_do_cdi, rendimento}}. Dos prints da tela Rentabilidade do app do Itaú (modalidade ajustada). Os % são do MÊS (não acumulados), em pontos (3,89% = 3.89). Mês novo soma, mês repetido troca: dá para mandar o histórico em partes.',
   analises: 'Lista [{data:"AAAA-MM-DD", tipo, titulo, texto, acao}]. Soma às que já existem; mesmo título troca a antiga.',
   plano_acao: 'Objeto {atualizado_em, concluidos, total, passos:[{n, titulo, status:"pendente"|"CONCLUIDO"|"CANCELADO", quando:"AAAA-MM-DD", valor, valor_ref, nota}], anteriores}. Troca o plano inteiro; mantenha os passos que o Bruno já marcou como feitos ou descartados. valor_ref = chave do ativo; ativo novo = nome em minúsculas com _ (ex.: tesouro_prefixado_2029, vwra11), que é a chave que o app cria em "+ Investimento novo".',
   plano_aportes: 'Lista [{mes:"AAAA-MM", ativo, valor, motivo}]. Troca a lista inteira.',

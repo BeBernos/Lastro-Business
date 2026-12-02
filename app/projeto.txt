@@ -35,6 +35,11 @@ fechamento (avisado em `rascunho_do_fechamento`). Mudança no desenho do painel 
 **Ajustes pelo conector (v11.6.6).** Fora do fechamento, o que `gravar` não aceita (valor, data ou status de uma conta, conta
 nova ou tirada, posição de um ativo) vai pela ferramenta `fechamento` com `mudancas` só no que muda: vira rascunho que eu
 aplico no app. Não me peça para mudar à mão no app o que você pode deixar pronto assim.
+**Rentabilidade do Itaú (v11.10).** Quando eu mandar prints da tela Rentabilidade da carteira no app do Itaú (modalidade
+ajustada), leia mês a mês a rentabilidade da carteira e a do CDI (% do mês, não o acumulado) e o acumulado do período
+(de, até, carteira, CDI, % do CDI e o rendimento em R$). Grave pelo conector com `gravar`, carteira, campo
+`rentabilidade_banco` (`formato_escrita` mostra o formato); mês novo soma, mês repetido troca. Me mostre a tabela antes
+de gravar. Se um print só tiver o acumulado, grave só o `acumulado`.
 Em `analise_mercado.ativos`, todo ativo com `urgencia` "alta" precisa de `d7` ou `dm` com número (0 se ainda não há
 histórico, como num ativo novo): sem isso o painel da carteira quebra.
 

@@ -361,3 +361,19 @@ export function sobraComDestino(m, dados, cart, ctx) {
   }
   return { destinos, total: l.aportes, piso: l.piso, mesProx: l.mesProx, planoPassa: l.planoPassa, divisao };
 }
+
+// ---------- v11.10: carteira × CDI pela rentabilidade do Itaú (cart.rentabilidade_banco) ----------
+// Os % de cada mês viram o acumulado (juros sobre juros: Π(1 + r) − 1). O acumulado do banco, quando veio, vale para o
+// destaque (é o número que o Bruno vê no Itaú); sem ele, o destaque é o acumulado dos meses. → null sem dados.
+export function rentabilidadeVsCdi(cart) {
+  const rb = cart?.rentabilidade_banco;
+  const ms = (rb?.meses || []).filter(m => Number.isFinite(m.carteira_pct) && Number.isFinite(m.cdi_pct));
+  if (!ms.length && !rb?.acumulado) return null;
+  let c = 1, d = 1;
+  const meses = ms.map(m => { c *= 1 + m.carteira_pct / 100; d *= 1 + m.cdi_pct / 100; return { mes: m.mes, carteira: m.carteira_pct, cdi: m.cdi_pct, acumCarteira: (c - 1) * 100, acumCdi: (d - 1) * 100 }; });
+  const a = rb.acumulado || {}, ult = meses.at(-1);
+  const carteira = Number.isFinite(a.carteira_pct) ? a.carteira_pct : ult?.acumCarteira;
+  const cdi = Number.isFinite(a.cdi_pct) ? a.cdi_pct : ult?.acumCdi;
+  const pctDoCdi = Number.isFinite(a.pct_do_cdi) ? a.pct_do_cdi : cdi ? (carteira / cdi) * 100 : null;
+  return { meses, carteira, cdi, pctDoCdi, de: a.de || meses[0]?.mes, ate: a.ate || ult?.mes, rendimento: Number.isFinite(a.rendimento) ? a.rendimento : null, modalidade: rb.modalidade || 'ajustada', fonte: rb.fonte || '' };
+}

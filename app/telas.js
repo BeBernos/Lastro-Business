@@ -18,7 +18,7 @@ import { alertasPlano, alocacaoVsAlvo, rendimentoRendaFixa } from './estrategia.
 import { gatilhos, INDICADORES, pausa, textoItem } from './ficha.js';
 import { aLiquidar, prazoResgate } from './liquidez.js';
 import { escada } from './rendafixa.js';
-import { agendaClaude, aportePlanejado, comeCotas, descasamento, dolarMesAMes, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
+import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, dolarMesAMes, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -2265,6 +2265,25 @@ function patrimonioCv(m, dados, ctx, o) {
       `<div class="mapa11">${tiles}</div><ul class="mapa11-lista">${linhas.map((l, i) => `<li><button type="button" data-detalhe="det-classe-${i}"><i class="tm11-${i % 7}"></i><span>${esc(l.nome)}</span><b class="num">${pct1v(l.pct)}</b><small class="num">${esc(brl0(l.atual))}</small></button></li>`).join('')}</ul><p class="cv-legenda mapa11-leg">cada retângulo do tamanho do que vale · toque para ver os ativos e o alvo</p>`,
       gh ? acoesCv([{ rotulo: 'Revisar estratégia', attr: 'data-revisar-estrategia' }, { rotulo: 'Pesquisar ativo', attr: 'data-pesquisar=""' }]) : '');
   }
+  // 1b. v11.10 (A4): a carteira contra o CDI, pela rentabilidade do app do Itaú (o Claude grava dos prints)
+  const rc = secao(() => {
+    const r = rentabilidadeVsCdi(cart);
+    if (!r || !Number.isFinite(r.carteira) || !Number.isFinite(r.cdi)) return '';
+    const pc = v => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    const dm = s => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)}` : /^\d{4}-\d{2}$/.test(s || '') ? `${MESES[Number(s.slice(5)) - 1].slice(0, 3)}/${s.slice(2, 4)}` : '');
+    const abaixo = r.carteira < r.cdi;
+    const grafico = r.meses.length >= 2 ? `${linhas([
+        { nome: 'Carteira', classe: 's1', valores: r.meses.map(m => m.acumCarteira) },
+        { nome: 'CDI', classe: 's2', valores: r.meses.map(m => m.acumCdi) },
+      ], { formatoY: v => `${Math.round(v)}%`, dicas: r.meses.map(m => `${dm(m.mes)}: carteira ${pc(m.carteira)} no mês (${pc(m.acumCarteira)} no ano) · CDI ${pc(m.cdi)} (${pc(m.acumCdi)})`),
+        rotulosX: r.meses.map((m, i) => ({ i, texto: dm(m.mes) })).filter((_, i, l) => i === 0 || i === l.length - 1 || i % 3 === 0) })}
+      <ul class="legenda horizontal"><li><i class="s1"></i>Carteira (acumulado)</li><li><i class="s2"></i>CDI (acumulado)</li></ul>` : '';
+    return secaoCv('Carteira × CDI', { link: `<span class="cv-nota">rentabilidade ${esc(r.modalidade)} · Itaú</span>` }) + blocoCv(`
+      <div class="cdi11"><div><small>Carteira</small><b class="num">${pc(r.carteira)}</b></div><div><small>CDI</small><b class="num">${pc(r.cdi)}</b></div><div><small>da carteira sobre o CDI</small><b class="num ${abaixo ? 'ruim' : 'bom'}">${r.pctDoCdi != null ? pc(r.pctDoCdi) : '—'}</b></div></div>
+      <p class="cv-legenda">${r.de ? `de ${dm(r.de)} ` : ''}${r.ate ? `a ${dm(r.ate)}` : ''}${r.rendimento != null ? ` · ${esc(brl(r.rendimento))} de rendimento` : ''}. ${abaixo ? 'A carteira rendeu menos que o CDI no período: a renda fixa sozinha teria rendido mais.' : 'A carteira rendeu mais que o CDI no período.'}</p>
+      ${grafico}`);
+  });
+  if (rc) partes.push(rc);
   // 2. o que mudou no mês, em degraus: o mês anterior → resgates → aportes → mercado → agora
   const r = resultadoDoMes(cart);
   if (r.base != null && r.patrimonio != null) {
