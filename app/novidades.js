@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.14.0': [
+    ['Trava mais longa no computador', 'No computador, o Lastro tranca depois de 15 minutos com a janela escondida (no celular continua 1 minuto) e também depois de 30 minutos sem mexer no mouse ou no teclado com ele aberto.', 'melhoria'],
+    ['Plano com as análises abertas', 'O Plano mostra só as análises do Claude dos últimos 30 dias. As antigas e as resolvidas ficam em Anteriores.', 'melhoria'],
+    ['Nomes iguais em todo o app', 'Os textos de ajuda e avisos agora falam em Hoje, Mês, Patrimônio e Plano, como as abas.', 'correcao'],
+  ],
   '11.13.0': [
     ['Toque na categoria e veja as compras', 'No Mês (Categorias e Cartão › Por categoria), toque numa categoria — como Mercado — e aparecem as compras, parcelas e recorrentes dela, da mais recente para a mais antiga. Toque numa compra para corrigir.', 'nova'],
     ['Recorrentes do cartão editáveis', 'No Mês › Cartão aparecem todas as recorrentes (antes só 3), do dia mais recente para o mais antigo. Toque para mudar o valor ou cancelar.', 'melhoria'],

@@ -2447,8 +2447,15 @@ function analisesCv(m, dados, ctx, o) {
   const tons = { alerta: 'ruim', atencao: 'atencao', dica: 'ideia', conquista: 'bom', info: 'info' };
   const validas = (l, de) => (Array.isArray(l) ? l.filter(a => a && (a.titulo || a.texto)).map(a => ({ ...a, de })) : []);
   const lista = [...validas(dados.analises, 'caixa'), ...validas(cart?.analises, 'carteira')].sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
+  // v11.14 (A2): só as abertas no carrossel — as dos últimos 30 dias que o Claude não marcou como resolvidas; as outras
+  // (eram 46) numa dobra "Anteriores", com título e data
+  const desde = new Date(Date.parse(`${o.hoje || hojeBrasil()}T12:00:00Z`) - 30 * 864e5).toISOString().slice(0, 10);
+  const abertas = lista.filter(a => !a.resolvida && String(a.data || '') >= desde), anteriores = lista.filter(a => !abertas.includes(a));
+  if (anteriores.length) modelos.push(detalheCv('det-analises-anteriores', `Análises anteriores (${anteriores.length})`, listaCv(anteriores.map(a => linhaCv({ icone: tomTile(tons[a.tipo] || 'info'), titulo: a.titulo || '', sub: esc([a.data ? ddmm(a.data) : '', a.de === 'carteira' ? 'carteira' : 'caixa', a.resolvida ? 'resolvida' : ''].filter(Boolean).join(' · ')) })))));
   if (lista.length) {
-    partes.push(secaoCv('Do Claude', { contagem: lista.length }), carrosselCv(lista.map(a => `<article class="analise-cv tom-${tons[a.tipo] || 'info'}">
+    partes.push(secaoCv('Do Claude', { contagem: abertas.length || null, link: anteriores.length ? linkCv(`Anteriores (${anteriores.length})`, 'data-detalhe="det-analises-anteriores"') : '' }),
+      abertas.length ? '' : blocoCv('<p class="cv-nota">Nenhuma análise nova nos últimos 30 dias.</p>'));
+    if (abertas.length) partes.push(carrosselCv(abertas.map(a => `<article class="analise-cv tom-${tons[a.tipo] || 'info'}">
         <span class="an-topo">${tomTile(tons[a.tipo] || 'info')}<small>${a.de === 'carteira' ? 'Carteira · ' : ''}${a.data ? esc(ddmm(a.data)) : ''}</small></span>
         <b>${esc(a.titulo || '')}</b>${a.texto ? `<p>${esc(a.texto)}</p>` : ''}${a.acao ? `<p class="an-acao"><b>O que fazer:</b> ${esc(a.acao)}</p>` : ''}
       </article>`), 'Análises do Claude'));

@@ -34,7 +34,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.13.0';
+const VERSAO_APP = '11.14.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -1546,7 +1546,7 @@ function menuHtml() {
       <p class="menu-selo">${local ? `${icTom('atencao')}Só neste celular — ainda não foi para a família` : `${icTom('bom')}Versão da família · publicada ${esc(quando)}`}</p>
       <div class="menu-acoes"><button type="button" class="botao-sec" data-acao="atualizar">Buscar atualização</button>${gh && local ? '<button type="button" class="botao-sec" data-acao="publicar">Publicar agora</button>' : ''}</div>
     </section>
-    ${estado.resumoOk && estado.vista === 'painel' ? itemMenu('resumo', 'resumo', 'Voltar ao app', 'Início, caixa, cartão, carteira e análises') : ''}
+    ${estado.resumoOk && estado.vista === 'painel' ? itemMenu('resumo', 'resumo', 'Voltar ao app', 'Hoje, Mês, Patrimônio e Plano') : ''}
     ${d ? grupoCaixaV10() : ''}
     ${d ? `<p class="grupo">Do dia a dia</p>
     ${itemMenu('extrato', 'lupa', 'Extrato do mês', 'Busca em tudo: contas, cartão e investimentos')}
@@ -1681,7 +1681,7 @@ async function abrirLembretes() {
   const suporta = !!(reg && 'periodicSync' in reg && 'Notification' in window);
   const folha = abrirFolha(`
     <h2>Lembretes de contas</h2>
-    <p class="meta">Avisa <b>na véspera e no dia</b> de cada conta do mês (aluguel, condomínio, energia, mesadas…), conforme o último painel. O Android decide a hora da verificação — em geral uma vez por dia — então use como um lembrete extra. As próximas contas também aparecem no Início do app.</p>
+    <p class="meta">Avisa <b>na véspera e no dia</b> de cada conta do mês (aluguel, condomínio, energia, mesadas…), conforme o último painel. O Android decide a hora da verificação — em geral uma vez por dia — então use como um lembrete extra. As próximas contas também aparecem no Hoje do app.</p>
     ${suporta ? '' : '<p class="meta erro-txt">Este navegador não permite lembretes em segundo plano. Use o Chrome com o app instalado na tela inicial.</p>'}
     ${estado.lembretes
       ? '<button type="button" class="btn" id="testar">Enviar uma notificação de teste</button><button type="button" class="btn" id="desligar">Desligar lembretes</button>'
@@ -1830,7 +1830,12 @@ function abrirAvisos() {
 }
 
 // ---------- proteção: o app sempre abre trancado (fase B, protecao.js) ----------
-const TEMPO_FORA = 60 * 1000; // fora do app por mais que isso: tranca e apaga da memória
+const TEMPO_FORA = 60 * 1000; // fora do app por mais que isso: tranca e apaga da memória (celular)
+// v11.14 (o Bruno: "1 minuto é pouco no computador"): no computador (mouse e tela grande), 15 min com a janela escondida;
+// e, de um jeito mais esperto, 30 min sem mexer no mouse ou no teclado com ela aberta (notebook esquecido aberto)
+const ehComputador = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+const tempoFora = () => (ehComputador() ? 15 * 60 * 1000 : TEMPO_FORA);
+const TEMPO_PARADO = 30 * 60 * 1000;
 const MODOS = {
   digital: 'a digital guarda a chave dos dados',
   porta: 'a digital tranca o app',
@@ -1945,7 +1950,7 @@ async function migrar(antigo) {
 function abrirProtecao() {
   const folha = abrirFolha(`
     <h2>Proteção do app</h2>
-    <p class="meta">O Lastro sempre abre trancado e tranca de novo depois de 1 minuto fora dele — o que foi decifrado sai da memória. Neste celular: <b>${MODOS[estado.salvo?.modo] || '—'}</b>${esc(ondeSalvou(estado.salvo))}.</p>
+    <p class="meta">O Lastro sempre abre trancado e tranca de novo depois de ${ehComputador() ? '15 minutos fora dele, ou 30 minutos sem uso com ele aberto (no computador)' : '1 minuto fora dele'} — o que foi decifrado sai da memória. Neste celular: <b>${MODOS[estado.salvo?.modo] || '—'}</b>${esc(ondeSalvou(estado.salvo))}.</p>
     ${estado.salvo?.modo === 'porta' ? `<p class="meta">Sem a digital ou a senha da família ninguém abre o Lastro. A diferença para o modo completo: ${estado.salvo.provedor === 'Samsung Pass' ? 'o Samsung Pass' : 'o gerenciador onde a chave de acesso ficou'} não guarda a chave dos dados, então ela fica no armazenamento do app, como até a v4 — só alguém com acesso técnico ao celular (cabo e modo desenvolvedor) chegaria a ela. Para o modo completo, refaça a proteção salvando a chave de acesso no <b>Google</b>.</p>` : ''}
     <button type="button" class="btn prim" id="trancarJa">Trancar agora</button>
     <details class="refazer">
@@ -2007,7 +2012,7 @@ async function guardarSessao() {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const segredos = { bruta: c.bruta ? b64.de(c.bruta) : null, senha: c.senha ?? null, token: c.token };
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(segredos)));
-  await banco.gravar('sessao', { ate: Date.now() + TEMPO_FORA, marca, k, iv, ct, chave: c.chave, embrulho: c.embrulho || null, sal: c.sal, iteracoes: c.iteracoes });
+  await banco.gravar('sessao', { ate: Date.now() + tempoFora(), marca, k, iv, ct, chave: c.chave, embrulho: c.embrulho || null, sal: c.sal, iteracoes: c.iteracoes });
 }
 const esquecerSessao = () => banco.gravar('sessao', null).catch(() => {});
 async function retomarSessao() {
@@ -2017,7 +2022,7 @@ async function retomarSessao() {
   let marca = null;
   try { marca = sessionStorage.getItem(MARCA_SESSAO); sessionStorage.removeItem(MARCA_SESSAO); } catch { /* sem sessionStorage */ }
   const agora = Date.now();
-  if (!marca || marca !== s.marca || !(agora < s.ate && s.ate - agora <= TEMPO_FORA) || s.sal !== estado.salvo?.sal) return null;
+  if (!marca || marca !== s.marca || !(agora < s.ate && s.ate - agora <= Math.max(TEMPO_FORA, tempoFora())) || s.sal !== estado.salvo?.sal) return null;
   const x = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: s.iv }, s.k, s.ct)));
   // token ausente no JSON = undefined (destrancou pela senha no modo digital), como no cofre original
   return { chave: s.chave, ...(x.bruta ? { bruta: b64.para(x.bruta) } : {}), sal: s.sal, iteracoes: s.iteracoes, senha: x.senha, token: x.token, ...(s.embrulho ? { embrulho: s.embrulho } : {}) };
@@ -2398,7 +2403,7 @@ function notaAgendamento(data, hoje, entrada = false) {
   const mes = data.slice(0, 7);
   if (mes === estado.dados.periodo) return `Agendado: entra como a pagar no dia ${data.slice(8, 10)} e aparece nas Próximas contas.`;
   if (entrada) return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: o Claude inclui quando o mês abrir. Aviso: a projeção de 12 meses do painel ainda não soma entradas avulsas.`;
-  return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: nada sai neste mês. Aparece em Caixa › Contas › Agendado nos próximos meses e na projeção.`;
+  return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: nada sai neste mês. Aparece no Mês, ao escolher o mês dela, e na projeção.`;
 }
 
 // "Paguei" / "Recebi" nas próximas contas
@@ -3088,12 +3093,12 @@ function abrirBusca() {
 function passosTour() {
   const publica = !!estado.github;
   return [
-    ['Dá para gastar', 'O número grande do Início é quanto ainda cabe no mês, já descontando contas e cartão. Ele muda na hora a cada lançamento.'],
+    ['Livre para gastar', 'O número grande do Hoje é quanto ainda dá para gastar até a fatura fechar, já descontando contas e cartão. Ele muda na hora a cada lançamento.'],
     publica
       ? ['O "+" do meio', 'Compras no cartão, Pix, entradas e investimentos. Copie um ou vários SMS do Itaú e use "Colar SMS do Itaú": o app lê tudo e você só confere.']
       : ['Tudo atualizado sozinho', 'Quando o Bruno lança alguma coisa, o seu celular recebe o painel novo. Puxe a tela para baixo para buscar na hora.'],
-    ['Agenda e Contas', publica ? 'Caixa › Agenda mostra o mês numa linha do tempo. Toque num item para editar, marcar como pago ou excluir.' : 'Caixa › Agenda mostra o mês numa linha do tempo: o que já foi pago e o que ainda vem.'],
-    ['Lupa, Análises e menu', `A lupa acha qualquer conta, loja ou ativo. ${publica ? 'O ✦ abre as Análises.' : 'As Análises ficam na última aba.'} No menu ⋮ ficam Ideias e feedback e "Como usar o Lastro".`],
+    ['O Mês', publica ? 'O Mês mostra o calendário, a conta e o cartão. Toque num dia ou numa conta para editar, marcar como pago ou excluir.' : 'O Mês mostra o calendário, a conta e o cartão: o que já foi pago e o que ainda vem.'],
+    ['Lupa, Plano e menu', 'A lupa acha qualquer conta, loja ou ativo. O Plano (última aba) traz a revisão do mês, para onde vai a sobra e as análises do Claude. No menu ⋮ ficam Ideias e feedback e "Como usar o Lastro".'],
   ];
 }
 function abrirTour(i = 0) {
@@ -4092,7 +4097,7 @@ function htmlResgateAtivo(cart, a) {
   return `<div class="resgate-prazo">
       <span class="etapa-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8.5"/></svg></span>
       <div><b>${r.data ? `Resgate pedido agora cai ${r.du === 0 ? 'hoje' : `${diaSemana(r.data)}, ${dataCurta(r.data)}`}` : 'Prazo de resgate desconhecido'}</b>
-      <small>${r.data ? `${esc(r.texto)}${r.du ? ' úteis' : ''} · ${esc(FONTE_PRAZO[r.fonte] || '')}${r.depoisDoHorario ? ` · depois das ${esc(r.horario)} conta a partir de amanhã` : ''}` : 'Peça a ficha dos seus ativos ao Claude (Carteira › Alocação).'}</small></div>
+      <small>${r.data ? `${esc(r.texto)}${r.du ? ' úteis' : ''} · ${esc(FONTE_PRAZO[r.fonte] || '')}${r.depoisDoHorario ? ` · depois das ${esc(r.horario)} conta a partir de amanhã` : ''}` : 'Peça a ficha dos seus ativos ao Claude (Patrimônio › Onde está o dinheiro).'}</small></div>
     </div>
     ${linhas.length ? `<details class="dobra"><summary><span>Ficha do ativo</span></summary>
       <ul class="linhas">${linhas.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join('')}</ul>
@@ -4523,6 +4528,13 @@ function prepararAmbiente() {
   // deixar o timer rodar em segundo plano). Ao voltar depois de um tempo, confere se há versão nova.
   let saiuEm = 0;
   let timerTrava;
+  // v11.14: no computador, tranca depois de TEMPO_PARADO sem mouse nem teclado (a janela aberta e ninguém na frente)
+  let ultimoUso = Date.now();
+  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { ultimoUso = Date.now(); }, { passive: true });
+  setInterval(() => {
+    if (DEMO || verificando || !ehComputador() || document.hidden || !estado.cofre || estado.travado) return;
+    if (Date.now() - ultimoUso > TEMPO_PARADO) trancarEVoltar();
+  }, 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (verificando || DEMO) return;
     if (document.hidden) {
@@ -4531,7 +4543,7 @@ function prepararAmbiente() {
         cobrir();
         guardarSessao().catch(() => {});
         clearTimeout(timerTrava);
-        timerTrava = setTimeout(() => { if (document.hidden) trancarEVoltar(); }, TEMPO_FORA);
+        timerTrava = setTimeout(() => { if (document.hidden) trancarEVoltar(); }, tempoFora());
       }
       return;
     }
@@ -4539,7 +4551,7 @@ function prepararAmbiente() {
     esquecerSessao(); // o app não foi recarregado: a cópia guardada ao sair não serve mais
     const fora = Date.now() - saiuEm;
     if (estado.travado) return; // trancou em segundo plano: a digital só ao tocar na tela (v9.27)
-    if (estado.cofre && fora > TEMPO_FORA) return trancarEVoltar();
+    if (estado.cofre && fora > tempoFora()) return trancarEVoltar();
     descobrir();
     if (estado.painelPendente && estado.conteudo) mostrarPainel(estado.conteudo);
     if (estado.cart.pendente && estado.cart.conteudo) mostrarCarteira(estado.cart.conteudo);
