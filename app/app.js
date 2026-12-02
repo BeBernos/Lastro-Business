@@ -1,6 +1,7 @@
 import { b64, cifrar, decifrar, derivarBruta, gerarSenha, importarChave, novoSal, ITERACOES } from './cofre.js';
 import { banco } from './banco.js';
 import { aplicarDados, extrairDados, lerArquivo, mesBonito, resumo } from './painel.js';
+import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
 import { aplicarCarteira, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
 import { contexto, lerMotor, proximasContas } from './resumo.js';
 import { ABAS, htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, situacoesMais, SUBABAS, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
@@ -33,7 +34,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.10.0';
+const VERSAO_APP = '11.11.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -509,6 +510,10 @@ function montarResumo(frame) {
     return;
   }
   estado.resumoOk = true;
+  // v11.11 (H2): o que mudou desde a última visita neste aparelho (a foto é guardada ao abrir e ao trancar)
+  if (!estado.desde && estado.cart.dados) {
+    try { estado.desde = desdeUltimaVez(JSON.parse(localStorage.getItem('lastro-visita') || 'null'), fotoAgora()) || { linhas: [] }; guardarFoto(); } catch { estado.desde = { linhas: [] }; }
+  }
   medidas.tela ??= Math.round(performance.now());
   if (medidas.destrancou && medidas.aposDestrancar == null) medidas.aposDestrancar = Math.round(performance.now() - medidas.destrancou);
   aplicarVista(history.state?.vista || base());
@@ -568,6 +573,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
     <main class="app-aba">${outroMes ? telaDoMes(estado.aba, outroMes, estado.motor, estado.dados, { github: estado.github, hoje: hojeBrasil() }) : htmlAba(estado.aba, estado.motor, estado.dados, {
       github: estado.github, sub, abertos: estado.abertos, doc: estado.frame?.contentDocument, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesSel: estado.mesSel, tudo: estado.tudo === estado.aba,
       docCarteira: estado.cart.frame?.contentDocument, carteira: estado.cart.dados, estimativa: estimativaAtual(), cdiHist: estado.cdiHist?.cdi, gatilhos: valoresGatilhos(),
+      desde: estado.desde, ligados: { itau: !!estado.pluggy, binance: !!estado.binance },
     })}</main></section></div>
     ${htmlNavV10(estado.aba, { lancar: !!estado.github })}`;
   // redesenho no lugar (depois de lançar, simulador): sem a animação de entrada — senão a tela pisca
@@ -1954,7 +1960,11 @@ function abrirProtecao() {
 }
 
 // Apaga tudo o que foi decifrado: painéis, telas, números e a chave (os arquivos cifrados ficam).
+const fotoAgora = () => fotoDaVisita({ investido: posicao(estado.cart.dados).total, conta: naContaHoje().valor, atualizacoes: (estado.dados?.atualizacoes || []).length });
+function guardarFoto() { try { if (estado.dados && estado.cart.dados) localStorage.setItem('lastro-visita', JSON.stringify(fotoAgora())); } catch { /* sem armazenamento */ } }
 function apagarDaMemoria() {
+  guardarFoto(); // v11.11: a próxima visita compara com como estava ao sair
+  estado.desde = null;
   fecharFolha();
   $('aviso').hidden = true;
   $('moldura').replaceChildren();

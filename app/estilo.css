@@ -2401,3 +2401,14 @@ html.lastro .rl11-item:focus-visible { outline: 2px solid var(--cv-brasa-tx); ou
 .valor-linha[data-ordem] .valor-dif{grid-column:2 / -1}
 .grupo-ordem .sub-titulo{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .grupo-ordem .sub-titulo small{font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+
+/* v11.11 (H2, H4): "Desde a última vez" no Hoje e o saldo depois de cada um dos próximos dias */
+html.lastro .hj11-desde { background: var(--cv-bloco); border: 1px solid var(--v10-linha); border-radius: 18px; padding: 12px 16px; }
+html.lastro .hj11-desde .rotulo { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cv-mut); }
+html.lastro .hj11-desde ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+html.lastro .hj11-desde li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--cv-tx2); }
+html.lastro .hj11-desde b { font-weight: 700; color: var(--cv-tx); }
+html.lastro .hj11-desde b.sobe { color: var(--cv-sobe); } html.lastro .hj11-desde b.cai { color: var(--cv-cai); }
+html.lastro .hj11-fica { display: block; margin-top: 2px; font-size: 12px; color: var(--cv-mut); white-space: nowrap; }
+html.lastro .hj11-fica.cai { color: var(--cv-cai); }
+@media (min-width: 1200px) { html.lastro .hj11 > .hj11-desde { grid-column: 1 / -1; } }

@@ -5,7 +5,7 @@
 import { anel, barrasH, brl, brl0, colunas, compacto, empilhada, esc, icTom, linhaSaldo, linhas, medidor, svgIcone } from './graficos.js';
 import { contexto, proximasContas } from './resumo.js';
 import { htmlComposicaoV10, numerosDoTopo, saudeCarteira } from './v10.js';
-import { htmlHojeV11, resumoHoje } from './hoje.js';
+import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
 import { treemap, acoesCv, areaCv, barrasAlvoCv, blocoCv, carrosselCv, CHECK, colunasCv, cartaoCv, codigoAtivo, diaCv, linhaCv, linkCv, listaCv, secaoCv, tudoDoPainelCv, variacaoCv } from './carvao.js';
 import { blocosDoPainel } from './traduzir.js';
 import { mesBonito } from './painel.js';
@@ -1615,12 +1615,14 @@ function hojeV10(m, dados, cart, ctx, opcoes) {
   if (opcoes.github && opcoes.rascunhos && Object.keys(opcoes.rascunhos).length) extras.push({ tom: 'atencao', texto: `${nomeRascunho(opcoes.rascunhos)}: ver e aplicar`, attr: 'data-fech-pronto' });
   if (opcoes.github && (ctx.mesPassou || ctx.diaHoje === ctx.dias)) extras.push({ tom: 'atencao', texto: `Hora de fechar ${MESES[ctx.mes - 1]} com o Claude`, attr: 'data-levar-claude' });
   if (ehDomingo(opcoes.hoje) && !ctx.mesPassou) extras.push({ tom: 'info', texto: 'Resumo da semana', attr: 'data-semana' });
+  // v11.11 (H3): o Itaú ou a Binance parados há mais de 3 dias (os automáticos ficaram 11 dias parados sem aviso)
+  try { for (const a of automaticosParados(cart, opcoes.hoje || hojeBrasil(), opcoes.ligados || {})) extras.push({ tom: 'atencao', texto: a.texto, sub: a.sub, attr: opcoes.github ? 'data-investir="valores"' : 'data-aba="carteira"' }); } catch { /* sem carteira */ }
   let linhas = [];
   try { linhas = linhasDoHoje(m, dados, cart, ctx, opcoes); } catch { /* sem linhas */ }
   // v11.0: o Hoje é um briefing (o número de cima é o "Livre de verdade")
   try {
     const r = resumoHoje(m, dados, cart, ctx, { linhas, extras, hoje: opcoes.hoje || hojeBrasil(), github: !!opcoes.github });
-    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora) });
+    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), desde: opcoes.desde || null });
   } catch (e) {
     console.warn('Hoje indisponível:', e);
     return blocoCv('<p class="cv-nota">Não deu para montar o Hoje com estes dados. O Mês, o Patrimônio e o Plano continuam abertos.</p>');
@@ -1640,7 +1642,7 @@ function relanceHoje(m, dados, cart, agora = new Date()) {
   };
   return [
     um('mes', 'Na conta'),
-    um('cartao', 'Cartão'),
+    um('cartao', 'Cartão', () => { const proj = m?.c?.itauProjetado, lim = dados.regras?.limiteSaudavelItau || 0; return Number.isFinite(proj) && proj > 0 ? { texto: `fecha em ${brl(proj)}`, tom: lim && proj > lim ? 'ruim' : '' } : null; }),
     um('carteira', 'Investido', ps => ps.find(p => /a liquidar/.test(txt(p).texto)) || ps.find(p => / no mês/.test(txt(p).texto)) || ps[0]),
     um('analises', 'Plano', ps => ps.find(p => /Próximo/.test(txt(p).texto)) || ps[0]),
   ].filter(Boolean);

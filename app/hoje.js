@@ -74,18 +74,18 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
 
   // Agenda: hoje e os próximos dias com movimento (o resto do mês pelo painel, depois o mês seguinte da projeção)
   const dias = [];
-  const ponha = (ano, mes, d, evs) => {
+  const ponha = (ano, mes, d, evs, saldo) => {
     const itens = evs.filter(e => Math.abs(e.valor) >= 50).sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
     if (!itens.length) return;
     const total = itens.reduce((s, e) => s + e.valor, 0), entra = itens.filter(e => e.valor > 0).reduce((s, e) => s + e.valor, 0);
     const saidas = itens.filter(e => e.valor < 0);
     const titulo = entra > -saidas.reduce((s, e) => s + e.valor, 0) ? 'Dia de receber' : maiuscula(saidas.slice(0, 2).map(e => nomeDoDia(e.desc)).join(' e '));
     dias.push({ data: `${ano}-${pad(mes)}-${pad(d)}`, dia: pad(d), sem: SEM[new Date(ano, mes - 1, d).getDay()], quando: `${pad(d)}/${pad(mes)}`, titulo, total,
-      itens: itens.slice(0, 5).map(e => ({ nome: nome(e.desc), valor: e.valor })), mais: Math.max(0, itens.length - 5) });
+      itens: itens.slice(0, 5).map(e => ({ nome: nome(e.desc), valor: e.valor })), mais: Math.max(0, itens.length - 5), saldo: Number.isFinite(saldo) ? saldo : null });
   };
-  if (!ctx.mesPassou) for (const p of daqui) ponha(ctx.ano, ctx.mes, p.dia, (p.eventos || []).filter(e => e.status !== 'confirmado'));
+  if (!ctx.mesPassou) for (const p of daqui) ponha(ctx.ano, ctx.mes, p.dia, (p.eventos || []).filter(e => e.status !== 'confirmado'), p.saldo);
   const prox = m.p12?.meses?.[0];
-  if (prox) for (const p of prox.porDia || []) ponha(prox.ano, prox.mes, p.dia, p.eventos || []);
+  if (prox) for (const p of prox.porDia || []) ponha(prox.ano, prox.mes, p.dia, p.eventos || [], p.saldo);
   const hojeIso = `${ctx.ano}-${pad(ctx.mes)}-${pad(dia)}`;
   const agenda = dias.slice(0, 6);
   if (!ctx.mesPassou && agenda[0]?.data !== hojeIso) {
@@ -95,14 +95,16 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
   }
 
   // Para fazer (no máximo 3): fechamento, passos do plano da semana, o cartão e o resto do que pede atenção
-  const fazer = extras.filter(e => e.tom !== 'info').map(e => ({ titulo: e.texto, sub: '', tom: e.tom, attr: e.attr }));
+  const fazer = extras.filter(e => e.tom !== 'info').map(e => ({ titulo: e.texto, sub: e.sub || '', tom: e.tom, attr: e.attr }));
   const passos = cart?.plano_acao?.passos || [];
   const lim = hoje && new Date(Date.parse(`${hoje}T12:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
   passos.filter(x => !/conclu|decidid|cancel/i.test(x.status || '') && /^\d{4}-\d{2}-\d{2}/.test(x.quando || '') && (!lim || x.quando.slice(0, 10) <= lim))
     .sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, 2).forEach(p => {
-      const q = p.quando.slice(0, 10), atrasado = hoje && q < hoje;
-      fazer.push({ titulo: p.titulo, sub: `${q === hoje ? 'hoje' : `${atrasado ? 'era ' : ''}${q.slice(8, 10)}/${q.slice(5, 7)}`}${p.valor ? ` · ${brl(p.valor)}` : ''} · do plano`,
-        tom: atrasado ? 'ruim' : 'info', attr: 'data-aba="carteira"', passo: github ? p.n : null });
+      const q = p.quando.slice(0, 10), atrasado = hoje && q < hoje, feito = pareceFeito(p, cart);
+      fazer.push(feito
+        ? { titulo: p.titulo, sub: `parece feito: ${feito.tipo} de ${brl(feito.valor)} em ${feito.data.slice(8, 10)}/${feito.data.slice(5, 7)}${github ? ' · toque no círculo para marcar' : ''}`, tom: 'info', attr: 'data-aba="carteira"', passo: github ? p.n : null }
+        : { titulo: p.titulo, sub: `${q === hoje ? 'hoje' : `${atrasado ? 'era ' : ''}${q.slice(8, 10)}/${q.slice(5, 7)}`}${p.valor ? ` · ${brl(p.valor)}` : ''} · do plano`,
+          tom: atrasado ? 'ruim' : 'info', attr: 'data-aba="carteira"', passo: github ? p.n : null });
     });
   // v11.6 (pedido do Bruno): o aporte do mês (plano_aportes) quando chega o dia seguro — tocar abre o Investir já preenchido
   const aporte = linhas.find(l => l.acao?.attr === 'data-aporte-plano');
@@ -147,7 +149,7 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
 // para fazer hoje, o ritmo do gasto livre e os próximos dias. Os 5 números do consultor vão para a revisão do mês (Plano,
 // v11.3). Tocar no número de cima, no ritmo ou num dia abre a gaveta com o porquê (data-detalhe + <template>).
 const tpl = (id, titulo, linhas, nota) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2><ul class="hj11-det">${linhas.filter(Boolean).map(([n, v, cls = '']) => `<li><span>${esc(n)}</span><b class="${cls}">${esc(v)}</b></li>`).join('')}</ul>${nota ? `<p class="hj11-nota"><b>Claude:</b> ${esc(nota)}</p>` : ''}</template>`;
-export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, relance = [] }) {
+export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, relance = [], desde = null }) {
   const mesNome = maiuscula(MESES[ctx.mes - 1]);
   const p = [];
   // a frase do dia: a sobra já tem dono quando há aportes no plano; o ponto fraco vem da leitura de sempre
@@ -156,7 +158,10 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
     p.push(`<p class="hj11-frase"><b>${esc(t1)}</b> ${esc(r.leitura.t2)}</p>${r.leitura.texto ? `<p class="hj11-sub">${r.leitura.texto}</p>` : ''}`);
   }
   // v11.8: o principal de cada aba num relance (tocar leva à aba)
+  // v11.11 (H2): o que mudou desde a última visita neste aparelho
+  const desdeHtml = desde?.linhas?.length ? `<section class="hj11-desde"><p class="rotulo">Desde a última vez · ${esc(desde.quando)}</p><ul>${desde.linhas.map(x => `<li><span>${esc(x.texto)}</span>${x.valor != null ? `<b class="num ${x.valor < 0 ? 'cai' : x.valor > 0 ? 'sobe' : ''}">${esc(`${x.valor > 0 ? '+' : x.valor < 0 ? '−' : ''}${brl(Math.abs(x.valor))}`)}</b>` : ''}</li>`).join('')}</ul></section>` : '';
   if (relance.length) p.push(`<nav class="rl11" aria-label="Num relance">${relance.map(x => `<button type="button" class="rl11-item" data-aba="${esc(x.aba)}"><small>${esc(x.rotulo)}</small><b class="num">${esc(x.valor)}</b>${x.texto ? `<span class="tom-${esc(x.tom || 'neutro')}">${esc(x.texto)}</span>` : ''}</button>`).join('')}</nav>`);
+  if (desdeHtml) p.push(desdeHtml);
   // até 3 coisas para hoje; se os aportes do plano passam do caixa do mês que vem, isso entra em segundo
   // v11.6.2: com o mês que vem negativo, "investir o aporte, hoje já dá" contradizia o "rever" — fica só o "rever"
   const fazer = l.planoPassa ? r.fazer.filter(f => !f.aporteMes) : [...r.fazer];
@@ -185,7 +190,7 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   // os próximos dias com movimento (o "Hoje" vazio não entra)
   const dias = r.agenda.filter(d => !d.vazio).slice(0, 7); // v11.8: até 7 (no celular rola de lado)
   if (dias.length) p.push(`<section class="hj11-sec"><div class="tit-hoje"><h2>Próximos</h2><button type="button" class="link-cv" data-ir-aba="mes/agenda">O mês inteiro</button></div>
-    <div class="hj11-prox">${dias.map((d, i) => `<button type="button" class="hj11-dia" data-detalhe="det-dia-${i}"><small>${esc(d.sem)}${d.data.slice(5, 7) !== String(ctx.mes).padStart(2, '0') ? ` · ${esc(MES3[Number(d.data.slice(5, 7)) - 1])}` : ''}</small><b>${esc(d.dia)}</b><em class="${d.total > 0 ? 'sobe' : d.total < 0 ? 'cai' : ''}">${esc(sinal(d.total))}</em></button>`).join('')}</div>
+    <div class="hj11-prox">${dias.map((d, i) => `<button type="button" class="hj11-dia" data-detalhe="det-dia-${i}"><small>${esc(d.sem)}${d.data.slice(5, 7) !== String(ctx.mes).padStart(2, '0') ? ` · ${esc(MES3[Number(d.data.slice(5, 7)) - 1])}` : ''}</small><b>${esc(d.dia)}</b><em class="${d.total > 0 ? 'sobe' : d.total < 0 ? 'cai' : ''}">${esc(sinal(d.total))}</em>${d.saldo != null ? `<span class="hj11-fica ${d.saldo < 0 ? 'cai' : ''}">fica ${esc(brl0(d.saldo))}</span>` : ''}</button>`).join('')}</div>
     ${dias.map((d, i) => tpl(`det-dia-${i}`, `${d.titulo} · ${d.quando}`, d.itens.map(it => [it.nome, `${it.valor > 0 ? '+' : '−'}${brl(Math.abs(it.valor))}`, it.valor > 0 ? 'sobe' : '']), d.mais ? `E mais ${d.mais} movimentos pequenos nesse dia.` : '')).join('')}</section>`);
   // as gavetas do número de cima e do plano
   p.push(tpl('det-livre', l.cartao?.passou ? 'O cartão passou do limite' : `Livre de verdade: ${brl0(l.valor)}`, [
@@ -195,4 +200,55 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   if (l.planoPassa) p.push(tpl('det-plano', 'Os aportes do plano e o caixa', [[`Pior dia de ${l.mesProx.toLowerCase()} sem os aportes`, brl(l.piso)], ['Aportes do plano ainda por fazer', `−${brl(l.aportes)}`, 'cai'], ['Pior dia com todos', `−${brl(l.planoPassa)}`, 'cai']],
     'Estimativa pela projeção do painel, supondo que os aportes ainda não foram lançados. Dividir o maior aporte em dois meses evita o cheque especial.'));
   return `<div class="hoje-cv hj11">${p.join('')}</div>`;
+}
+
+// ---------- v11.11: o Hoje da revisão de 02/12 (H2, H3, H5) ----------
+// H5: um passo do plano que já tem aporte/resgate parecido lançado (mesmo ativo, valor até 15% diferente, até 20 dias antes
+// da data do passo ou depois) "parece feito" — o Bruno confirma no círculo. → { tipo, valor, data } ou null.
+export function pareceFeito(passo, cart) {
+  const ativos = String(passo?.ativo || '').split(/[\s,]+/).filter(Boolean);
+  if (!ativos.length || !(passo.valor > 0) || !/^\d{4}-\d{2}-\d{2}/.test(passo.quando || '')) return null;
+  const desde = new Date(Date.parse(`${passo.quando.slice(0, 10)}T12:00:00Z`) - 20 * 864e5).toISOString().slice(0, 10);
+  const fluxos = Object.values(cart?.historico_mensal || {}).flatMap(h => h?.fluxos || []).filter(f => ativos.includes(f.ativo) && (f.data || '') >= desde);
+  // um passo pode juntar vários ativos ("Tesouro Prefixado e IPCA+"): soma os do mesmo tipo
+  for (const tipo of ['aporte', 'resgate']) {
+    const fs = fluxos.filter(f => f.tipo === tipo), soma = fs.reduce((s, f) => s + (f.valor || 0), 0);
+    if (fs.length && Math.abs(soma - passo.valor) <= passo.valor * 0.15) return { tipo, valor: Math.round(soma * 100) / 100, data: fs.map(f => f.data).sort().at(-1) };
+  }
+  return null;
+}
+
+// H3: o Itaú e a Binance sem atualizar há mais de 3 dias (a data mais nova dos ativos que cada um atualiza).
+// ligados = o que este aparelho tem ligado (as chaves ficam em cada navegador). → [{ fonte, dias, texto, sub }]
+export function automaticosParados(cart, hoje, ligados = {}) {
+  const hm = cart?.historico_mensal || {}, h = hm[Object.keys(hm).sort().at(-1)];
+  if (!h || !/^\d{4}-\d{2}-\d{2}$/.test(hoje || '')) return [];
+  const datas = h.ativos_atualizado_em || {}, f = h.fontes_app || {};
+  const dias = d => Math.floor((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${d.slice(0, 10)}T12:00:00Z`)) / 864e5);
+  const out = [];
+  for (const [fonte, chaves, nome, onde] of [['itau', f.itau || [], 'Itaú', 'Ligar o Itaú'], ['binance', f.binance || [], 'Binance', 'Ligar a Binance']]) {
+    const ult = chaves.map(k => datas[k]).filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '')).sort().at(-1);
+    if (!ult || dias(ult) <= 3) continue;
+    out.push({ fonte, dias: dias(ult), texto: `${nome} sem atualizar há ${dias(ult)} dias`,
+      sub: ligados[fonte] ? 'abra Atualizar valores para puxar de novo' : `este aparelho não está ligado: + → Atualizar valores → ${onde}` });
+  }
+  return out;
+}
+
+// H2: a foto de cada visita (neste aparelho) e o que mudou desde a anterior. → { quando, linhas: [{ texto, valor }] } ou null
+export function fotoDaVisita({ investido = null, conta = null, atualizacoes = 0 } = {}, agora = new Date()) {
+  return { em: agora.toISOString(), investido, conta, atualizacoes };
+}
+export function desdeUltimaVez(antes, agora) {
+  if (!antes?.em || !agora) return null;
+  const linhas = [];
+  const dif = (a, b) => (Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) * 100) / 100 : null);
+  const di = dif(antes.investido, agora.investido), dc = dif(antes.conta, agora.conta), n = (agora.atualizacoes || 0) - (antes.atualizacoes || 0);
+  if (di != null && Math.abs(di) >= 1) linhas.push({ texto: 'Investido', valor: di });
+  if (dc != null && Math.abs(dc) >= 1) linhas.push({ texto: 'Na conta', valor: dc });
+  if (n > 0) linhas.push({ texto: `${n} ${n === 1 ? 'lançamento ou atualização' : 'lançamentos e atualizações'} no caixa`, valor: null });
+  if (!linhas.length) return null;
+  const d = new Date(antes.em);
+  const quando = d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+  return { quando, linhas };
 }

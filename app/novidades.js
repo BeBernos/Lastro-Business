@@ -2,6 +2,13 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.11.0': [
+    ['Hoje: o cartão mostra onde a fatura fecha', 'Na faixa do Hoje, o Cartão mostra a fatura e onde ela fecha no ritmo de hoje (o quanto ainda dá para gastar é o número grande de cima).', 'melhoria'],
+    ['Desde a última vez', 'Ao abrir, o Hoje mostra o que mudou desde a sua última visita neste aparelho: o investido, a conta e quantos lançamentos e atualizações houve.', 'nova'],
+    ['Aviso de automático parado', 'Se o Itaú ou a Binance ficarem mais de 3 dias sem atualizar, o Hoje avisa e diz o que fazer (inclusive quando este aparelho não está ligado a eles).', 'nova'],
+    ['Como a conta fica em cada dia', 'Nos próximos dias, embaixo de cada um, aparece como a conta fica depois dele — o negativo aparece em vermelho antes de chegar.', 'nova'],
+    ['Plano que parece feito', 'Um passo do plano que já tem um aporte ou resgate parecido lançado aparece como "parece feito", em vez de atrasado. Toque no círculo para marcar.', 'melhoria'],
+  ],
   '11.10.0': [
     ['Carteira × CDI', 'No Patrimônio, quando o Claude gravar a rentabilidade do app do Itaú (mande os prints da tela Rentabilidade no Projeto Vida financeira), aparece quanto a carteira rendeu, quanto o CDI rendeu e a porcentagem do CDI, com o gráfico mês a mês.', 'nova'],
   ],
