@@ -378,3 +378,28 @@ export function valorPorFonte(cart) {
     .filter(([, v]) => v > 0).map(([nome, v]) => ({ nome, valor: v }));
   return out.length ? out : null;
 }
+
+// ---------- v11.9: a ordem do app do Itaú (pedido do Bruno, 01/12/2026) ----------
+// Na tela de atualizar os valores (à mão ou pelo Itaú automático), os investimentos vêm como no app do banco: em grupos
+// (alternativos = FIIs; fundos; ações = ETFs, GLDI11 e VWRA11; Tesouro Direto), do grupo que mais vale para o que menos
+// vale (reordena sozinho quando os valores mudam); a Binance por último (não está no Itaú). Dentro do grupo, a ordem que o
+// Bruno arrastou (`manual`, só neste aparelho) ou a do banco; o que não está nas listas vai no fim, por nome; zerado por último.
+const ORDEM_ITAU = ['hglg11', 'irim11', 'knri11', 'mxrf11', 'trxf11', 'index_simples_selic', 'dolar', 'active_fix_all', 'credito_bancario_rf',
+  'divo11', 'gldi11', 'ivvb11', 'smal11', 'vwra11', 'tesouro_prefixado_2029', 'tesouro_ipca_2032', 'tesouro_selic_2031'];
+export function grupoItau(a) {
+  if (a.chave === 'cripto' || a.classe === 'cripto') return 'Binance';
+  if (a.classe === 'fiis') return 'Investimentos alternativos';
+  if (a.classe === 'etfs' || /^gldi11$/i.test(a.chave)) return 'Ações';
+  if (/^tesouro_/.test(a.chave)) return 'Tesouro Direto';
+  return 'Fundos de investimento';
+}
+export function ordemItau(ativos, manual = []) {
+  const pos = k => { const i = manual.indexOf(k); if (i >= 0) return i; const j = ORDEM_ITAU.indexOf(k); return j >= 0 ? 1000 + j : 2000; };
+  const grupos = new Map();
+  for (const a of ativos) { const g = grupoItau(a); if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(a); }
+  return [...grupos].map(([nome, itens]) => ({
+    nome,
+    total: centavos(itens.reduce((s, a) => s + (a.valor || 0), 0)),
+    itens: itens.sort((x, y) => (x.valor > 0 ? 0 : 1) - (y.valor > 0 ? 0 : 1) || pos(x.chave) - pos(y.chave) || x.nome.localeCompare(y.nome, 'pt-BR')),
+  })).sort((a, b) => (a.nome === 'Binance') - (b.nome === 'Binance') || b.total - a.total);
+}

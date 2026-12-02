@@ -98,13 +98,14 @@ export function prazoAplicacao(cart, chave, classe = '') {
 export function aLiquidar(cf, cart, ativos, hoje) {
   const feriados = cf?.feriados?.datas || {}, info = Object.fromEntries((ativos || []).map(a => [a.chave, a]));
   const itens = [];
-  for (const f of cart?.historico_mensal?.[hoje.slice(0, 7)]?.fluxos || []) {
+  const hm = cart?.historico_mensal || {}, meses = [...new Set([hoje.slice(0, 7), Object.keys(hm).sort().at(-1)])].filter(Boolean);
+  for (const f of meses.flatMap(m => hm[m]?.fluxos || [])) {
     if (f.tipo !== 'aporte' || !/^\d{4}-\d{2}-\d{2}$/.test(f.data || '') || !(f.valor > 0)) continue;
     const du = prazoAplicacao(cart, f.ativo, info[f.ativo]?.classe);
     const ate = du ? somarDiasUteis(f.data, du, feriados) : null;
     if (ate && ate > hoje) itens.push({ tipo: 'aporte', chave: f.ativo, nome: info[f.ativo]?.nome || f.ativo, valor: f.valor, ate });
   }
-  if (cf?.periodo === hoje.slice(0, 7)) {
+  if (cf?.periodo) {
     for (const r of cf.resgates || []) {
       const ate = `${cf.periodo}-${String(r.dia).padStart(2, '0')}`;
       if (r.status === 'confirmado' && r.dia && ate > hoje && r.valor > 0) itens.push({ tipo: 'resgate', chave: r.ativo || '', nome: info[r.ativo]?.nome || String(r.descricao || '').replace(/^Resgate\s*—\s*/, ''), valor: r.valor, ate });

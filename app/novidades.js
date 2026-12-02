@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.9.0': [
+    ['Investimentos na ordem do Itaú', 'Em Atualizar valores (e na tela do Itaú automático), os investimentos vêm em grupos como no app do banco: investimentos alternativos, fundos, ações e Tesouro Direto, do grupo que mais vale para o que menos vale, e a Binance no fim. Segure a alça ⋮⋮ e arraste para pôr na ordem que quiser.', 'nova'],
+    ['Onde está o dinheiro mais legível', 'Os quadros continuam, com letras menores, e embaixo deles uma legenda com a cor, a porcentagem e o valor de cada classe — inclusive as pequenas, como ouro e cripto.', 'melhoria'],
+    ['A liquidar na virada do mês', 'Um aporte do fim do mês que ainda está liquidando continua contando em "Na conta hoje" e no Conferir com o banco nos primeiros dias do mês seguinte.', 'correcao'],
+  ],
   '11.8.0': [
     ['O dinheiro a caminho igual em todo o app', 'O aporte que o banco ainda não tirou da conta continua em "Na conta hoje" (no Mês e no Hoje), com o dia em que sai. O "Conferir com o saldo do banco" também conta com ele, então não lança mais um ajuste errado. E o resgate que ainda não caiu na conta continua no patrimônio líquido.', 'correcao'],
     ['Hoje com o principal de cada aba', 'Logo abaixo da frase do dia: quanto está na conta, a fatura do cartão e quanto ainda cabe, o investido e os passos do plano. Toque em um para ir à aba.', 'nova'],

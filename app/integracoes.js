@@ -4,7 +4,7 @@
 import { banco } from './banco.js';
 import { abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, fecharFolha } from './ui.js';
 import { acertarCategorias, assinatura, categorizar, conciliar, unificarCategorias } from './conciliar.js';
-import { atualizarValores, listaAtivos, nomeAtivo } from './investimentos.js';
+import { atualizarValores, listaAtivos, nomeAtivo, ordemItau } from './investimentos.js';
 import { b64, cifrar, decifrar } from './cofre.js';
 import { dataDoSaldo, esperandoBanco, lerItau, revisarLigacoes, valoresB3, valoresDoItau } from './pluggy.js';
 import { hojeBrasil, registrar } from './lancamentos.js';
@@ -181,6 +181,11 @@ export async function mostrarItau(r, cred) {
   // v10.0.1: palpite só para ativo ainda sem ligação (ligar dois investimentos ao mesmo ativo somaria os dois)
   const rev = revisarLigacoes(r.investimentos, cred?.ligacoes || {}, ativos, cred?.foraDoItau || []);
   const lig = rev.ligacoes;
+  // v11.9: na ordem do app do Itaú (a mesma de Atualizar valores); o que não está ligado vai no fim
+  let manual = []; try { manual = JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { /* sem armazenamento */ }
+  const ordem = ordemItau(ativos, manual).flatMap(g => g.itens.map(a => a.chave));
+  const posInv = i => { const k = ordem.indexOf(lig[i.id]); return k < 0 ? 1e6 : k; };
+  r = { ...r, investimentos: [...r.investimentos].sort((a, b) => posInv(a) - posInv(b)) };
   const semLig = ativos.filter(a => rev.semLigacao.includes(a.chave) || (cred?.foraDoItau || []).includes(a.chave));
   const conexao = r.conexoes?.[0];
   const quando = conexao?.atualizadoEm ? `Dados do banco de ${dataCurta(conexao.atualizadoEm.slice(0, 10))}` : '';

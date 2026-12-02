@@ -4,7 +4,11 @@
 import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
 import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, escolherAlcance, fecharFolha } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
-import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo } from './investimentos.js';
+import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau } from './investimentos.js';
+import { ALCA, ligarOrdenar } from './ordenar.js';
+// v11.9: a ordem que o Bruno arrastou em Atualizar valores (só neste aparelho)
+export const lerOrdemItau = () => { try { return JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { return []; } };
+const gravarOrdemItau = ids => { try { localStorage.setItem('lastro-ordem-itau', JSON.stringify(ids)); } catch { /* fica só nesta abertura */ } };
 import { conselhoAtivo, ordemAportes } from './ficha.js';
 import { posicao } from './carteira.js';
 import { abrirConfigBinance, abrirConfigItau, credenciaisItau, mostrarItau, saldoBinance } from './integracoes.js';
@@ -320,7 +324,7 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
     if (rec) return rec.valor;
     return pj[t] && !pj[t].pago ? pj[t].total : null;
   };
-  const grupos = [...new Set(ativos.map(a => a.rotulo))];
+  const grupos = ordemItau(ativos, lerOrdemItau()); // v11.9: como no app do Itaú
   const opcoes = grupos.map(g => `<optgroup label="${esc(g)}">${ativos.filter(a => a.rotulo === g).map(a =>
     `<option value="${esc(a.chave)}"${a.chave === r.ativo ? ' selected' : ''}>${esc(a.nome)}${tipo === 'dividendo' ? (previsto(a.chave) ? ` · previsto ${brlTexto(previsto(a.chave))}` : '') : ` · ${brlTexto(a.valor)}`}</option>`).join('')}</optgroup>`).join('');
   const textos = {
@@ -486,17 +490,18 @@ export function abrirValores() {
     <div class="binance-linha"><button type="button" class="link" id="vItau">${estado.pluggy ? 'Itaú pelo Open Finance: ligar e atualizar' : 'Ligar o Itaú pelo Open Finance (Pluggy)'}</button></div>
     ${ativos.some(a => a.chave === 'cripto') ? `<div class="binance-linha">${estado.binance ? '<button type="button" class="btn" id="vBinance">Puxar a cripto da Binance</button>' : '<button type="button" class="link" id="vBinanceLigar">Ligar a Binance: a cripto se atualiza sozinha, 1× por dia</button>'}</div>` : ''}
     <form id="formLanc" class="valores">
-      ${grupos.map(g => `<h3 class="sub-titulo">${esc(g)}</h3>${ativos.filter(a => a.rotulo === g).map(a => `
-        <div class="valor-linha">
+      ${grupos.map(g => `<div class="grupo-ordem"><h3 class="sub-titulo">${esc(g.nome)}<small>${brlTexto(g.total)}</small></h3>${g.itens.map(a => `
+        <div class="valor-linha" data-ordem="${esc(a.chave)}">${ALCA}
           <label for="v-${esc(a.chave)}">${esc(a.nome)}<small>${brlTexto(a.valor)}<span class="auto-tag" data-auto="${esc(a.chave)}"></span></small></label>
           <input class="campo" id="v-${esc(a.chave)}" data-ativo="${esc(a.chave)}" inputmode="decimal" autocomplete="off" value="${esc(virgula(a.valor.toFixed(2)))}">
           <span class="valor-dif" id="d-${esc(a.chave)}"></span>
-        </div>`).join('')}`).join('')}
+        </div>`).join('')}</div>`).join('')}
       <div class="valores-total" id="vTotal"></div>
       <p class="erro" id="lErro"></p>
       <button class="btn prim" id="lOk">Salvar e publicar</button>
     </form>`);
   const ler = () => Object.fromEntries([...folha.querySelectorAll('[data-ativo]')].map(i => [i.dataset.ativo, lerValor(i.value)]));
+  ligarOrdenar(folha, { grupo: '.grupo-ordem', item: '.valor-linha', aoMudar: gravarOrdemItau });
   folha.querySelector('#vBinanceLigar')?.addEventListener('click', () => abrirConfigBinance());
   folha.querySelector('#vItau')?.addEventListener('click', () => (estado.pluggy ? mostrarItau() : abrirConfigItau()));
   // automático × manual: mostra o que o banco atualiza sozinho (o valor digitado vale até o banco ter um saldo mais novo)

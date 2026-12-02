@@ -2262,7 +2262,7 @@ function patrimonioCv(m, dados, ctx, o) {
         ${r.w < 58 || r.h < 46 ? '' : pequeno ? `<b class="num">${pct1v(l.pct)}</b><small>${esc(l.nome.split(' ')[0])}</small>` : `<span>${esc(l.nome)}</span><b class="num">${pct1v(l.pct)}</b><small>${nota}</small>`}</button>`;
     }).join('');
     partes.push(secaoCv('Onde está o dinheiro', { id: 'v10-carteira-aloc', link: linkCv('Ordem e gatilhos', 'data-tudo="carteira" data-tudo-secao="carteira-aloc"') }),
-      `<div class="mapa11">${tiles}</div><p class="cv-legenda mapa11-leg">cada retângulo do tamanho do que vale · toque para ver os ativos e o alvo</p>`,
+      `<div class="mapa11">${tiles}</div><ul class="mapa11-lista">${linhas.map((l, i) => `<li><button type="button" data-detalhe="det-classe-${i}"><i class="tm11-${i % 7}"></i><span>${esc(l.nome)}</span><b class="num">${pct1v(l.pct)}</b><small class="num">${esc(brl0(l.atual))}</small></button></li>`).join('')}</ul><p class="cv-legenda mapa11-leg">cada retângulo do tamanho do que vale · toque para ver os ativos e o alvo</p>`,
       gh ? acoesCv([{ rotulo: 'Revisar estratégia', attr: 'data-revisar-estrategia' }, { rotulo: 'Pesquisar ativo', attr: 'data-pesquisar=""' }]) : '');
   }
   // 2. o que mudou no mês, em degraus: o mês anterior → resgates → aportes → mercado → agora

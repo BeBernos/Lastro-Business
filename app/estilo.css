@@ -1452,12 +1452,22 @@ html.lastro .mapa11 { position: relative; height: 280px; margin-top: 4px; }
 html.lastro .tm11 { all: unset; box-sizing: border-box; position: absolute; cursor: pointer; display: flex; flex-direction: column; overflow: hidden; padding: 10px 12px;
   border: 2px solid var(--cv-chao); border-radius: 16px; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
 html.lastro .tm11:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
-html.lastro .tm11 span { font-size: 13.5px; font-weight: 700; } html.lastro .tm11 b { font: 800 22px/1.1 var(--display); letter-spacing: -.02em; margin-top: 2px; }
+html.lastro .tm11 span { font-size: 12.5px; font-weight: 650; line-height: 1.25; } html.lastro .tm11 b { font: 800 17px/1.1 var(--display); letter-spacing: -.02em; margin-top: 2px; } /* v11.9: menores */
 html.lastro .tm11 small { margin-top: auto; font-size: 12px; opacity: .9; }
 html.lastro .tm11.acima small::before { content: '▲ '; } html.lastro .tm11.abaixo small::before { content: '▼ '; }
 html.lastro .tm11-0 { background: #3049D6; } html.lastro .tm11-1 { background: #4B63F2; } html.lastro .tm11-2 { background: #6B5BFF; } html.lastro .tm11-3 { background: #2D3E9E; }
 html.lastro .tm11-4 { background: #5A6CC8; } html.lastro .tm11-5 { background: #7B66FF; } html.lastro .tm11-6 { background: #C8503A; }
 html.lastro .mapa11-leg { margin: 8px 4px 0; }
+/* v11.9: a legenda do mapa — cada classe com a cor do quadro, a % e o valor (as pequenas também aparecem) */
+html.lastro .mapa11-lista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 2px 18px; }
+@media (min-width: 560px) { html.lastro .mapa11-lista { grid-template-columns: 1fr 1fr; } }
+html.lastro .mapa11-lista button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 10px; }
+html.lastro .mapa11-lista button:focus-visible { outline: 2px solid var(--cv-brasa-tx); }
+@media (hover: hover) { html.lastro .mapa11-lista button:hover { background: rgba(var(--cv-creme-rgb), .05); } }
+html.lastro .mapa11-lista i { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+html.lastro .mapa11-lista span { flex: 1; min-width: 0; font-size: 13px; color: var(--cv-tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.lastro .mapa11-lista b { font-size: 13px; font-weight: 700; color: var(--cv-tx); }
+html.lastro .mapa11-lista small { width: 76px; text-align: right; font-size: 12px; color: var(--cv-mut); }
 html.lastro .dg11-svg { display: block; width: 100%; max-width: 520px; height: auto; overflow: visible; }
 html.lastro .dg11.total { fill: var(--cv-card1); } html.lastro .dg11.cai { fill: var(--cv-cai); } html.lastro .dg11.sobe { fill: var(--cv-sobe); }
 html.lastro .dg11-v { font: 800 12.5px var(--sans); fill: var(--cv-tx); } html.lastro .dg11-v.cai { fill: var(--cv-cai); } html.lastro .dg11-v.sobe { fill: var(--cv-sobe); }
@@ -2375,3 +2385,14 @@ html.lastro .rl11-item:focus-visible { outline: 2px solid var(--cv-brasa-tx); ou
   html.lastro .rl11-item:nth-child(n) { border-top: 0; border-left: 1px solid var(--v10-linha); }
   html.lastro .rl11-item:first-child { border-left: 0; }
 }
+
+/* v11.9: reordenar arrastando (ordenar.js) — a alça à esquerda de cada linha; em Atualizar valores, os grupos do Itaú
+   com o total ao lado do nome */
+.alca-ordem{all:unset;box-sizing:border-box;display:grid;place-items:center;width:28px;height:44px;cursor:grab;touch-action:none;color:var(--muted);border-radius:10px}
+.alca-ordem svg{width:16px;height:16px;fill:currentColor}
+.alca-ordem:focus-visible{outline:2px solid var(--cv-brasa-tx, #9DB4FF);outline-offset:-2px}
+.arrastando{opacity:.85;background:rgba(124,156,255,.08);border-radius:12px;cursor:grabbing}
+.valor-linha[data-ordem]{grid-template-columns:28px minmax(0,1fr) 132px}
+.valor-linha[data-ordem] .valor-dif{grid-column:2 / -1}
+.grupo-ordem .sub-titulo{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.grupo-ordem .sub-titulo small{font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}

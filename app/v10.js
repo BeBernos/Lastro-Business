@@ -76,10 +76,10 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     // v11.1 usava a agenda do dia, que soma também o "a receber": voltar uma entrada para "a receber" não mudava nada
     // v11.8: mais o aporte que o banco ainda não tirou da conta (o mesmo número do Conferir com o banco)
     const hj = `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`, tr = emTransito(dados, cart, hj);
-    const valor = ctx.mesPassou ? c.caixa : Math.round((caixaHoje(dados, hj) + tr.aporte) * 100) / 100;
+    const valor = Math.round(((ctx.mesPassou ? c.caixa : caixaHoje(dados, hj)) + tr.aporte) * 100) / 100;
     const sai = tr.itens.filter(i => i.tipo === 'aporte').map(i => i.ate).sort()[0];
     return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor,
-      pilulas: [...(tr.aporte && !ctx.mesPassou ? [`${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}`] : []), `${min.saldo < 0 ? 'Pior momento' : 'Mínimo'} ${brl(min.saldo)} · dia ${min.dia}`, `Fecha com ${brl(fim.saldo)}`] };
+      pilulas: [...(tr.aporte ? [`${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}`] : []), `${min.saldo < 0 ? 'Pior momento' : 'Mínimo'} ${brl(min.saldo)} · dia ${min.dia}`, `Fecha com ${brl(fim.saldo)}`] };
   }
   if (aba === 'analises') {
     // v11.3: o Plano responde no topo com os passos feitos do plano; a nota de saúde saiu
