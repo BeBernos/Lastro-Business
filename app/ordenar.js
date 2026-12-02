@@ -16,7 +16,11 @@ export function ligarOrdenar(raiz, { grupo, item, aoMudar }) {
     el.classList.add('arrastando');
     const antes = ids().join();
     const mover = ev => {
-      const depois = irmaos(g, el).find(x => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+      const largura = g.getBoundingClientRect().width;
+      const depois = irmaos(g, el).find(x => {
+        const r = x.getBoundingClientRect(), emGrade = r.width < largura * 0.6, mesmaLinha = ev.clientY >= r.top && ev.clientY <= r.bottom;
+        return emGrade && mesmaLinha ? ev.clientX < r.left + r.width / 2 : ev.clientY < r.top + r.height / 2;
+      });
       if (depois) g.insertBefore(el, depois); else g.appendChild(el);
     };
     const soltar = () => {

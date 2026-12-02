@@ -2,6 +2,7 @@ import { b64, cifrar, decifrar, derivarBruta, gerarSenha, importarChave, novoSal
 import { banco } from './banco.js';
 import { aplicarDados, extrairDados, lerArquivo, mesBonito, resumo } from './painel.js';
 import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
+import { ligarOrdenar } from './ordenar.js';
 import { aplicarCarteira, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
 import { contexto, lerMotor, proximasContas } from './resumo.js';
 import { ABAS, htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, situacoesMais, SUBABAS, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
@@ -34,7 +35,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.14.0';
+const VERSAO_APP = '11.15.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -573,7 +574,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
     <main class="app-aba">${outroMes ? telaDoMes(estado.aba, outroMes, estado.motor, estado.dados, { github: estado.github, hoje: hojeBrasil() }) : htmlAba(estado.aba, estado.motor, estado.dados, {
       github: estado.github, sub, abertos: estado.abertos, doc: estado.frame?.contentDocument, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesSel: estado.mesSel, tudo: estado.tudo === estado.aba,
       docCarteira: estado.cart.frame?.contentDocument, carteira: estado.cart.dados, estimativa: estimativaAtual(), cdiHist: estado.cdiHist?.cdi, gatilhos: valoresGatilhos(),
-      desde: estado.desde, ligados: { itau: !!estado.pluggy, binance: !!estado.binance },
+      desde: estado.desde, ligados: { itau: !!estado.pluggy, binance: !!estado.binance }, organizar: !!estado.organizarRelance,
     })}</main></section></div>
     ${htmlNavV10(estado.aba, { lancar: !!estado.github })}`;
   // redesenho no lugar (depois de lançar, simulador): sem a animação de entrada — senão a tela pisca
@@ -707,6 +708,7 @@ function ligarApp(r) {
     if (el.dataset.valorFuturo) { const [l, id, mes] = el.dataset.valorFuturo.split('|'); return abrirValorFuturo(`${l}|${id}`, mes); }
     if (el.id === 'appBusca') return abrirBusca();
     if (el.hasAttribute('data-olho')) return alternarOlho();
+    if (el.hasAttribute('data-organizar-relance')) { estado.organizarRelance = !estado.organizarRelance; return renderizarApp(estado.aba, { remendo: true }); } // v11.14
     if (el.hasAttribute('data-orcamento')) return abrirOrcamento();
     if (el.hasAttribute('data-aporte-plano')) return abrirAportePlano();
     if (el.dataset.meta) return abrirMeta(el.dataset.meta);
@@ -4522,6 +4524,8 @@ function prepararAmbiente() {
     if (estado.resumoOk && aba !== estado.aba) renderizarApp(aba);
   });
   ligarDicas($('resumo'));
+  // v11.15: Organizar a faixa do Hoje (a ordem fica neste aparelho)
+  ligarOrdenar($('resumo'), { grupo: '.rl11.organizando', item: '.rl11-item', aoMudar: ids => { try { localStorage.setItem('lastro-ordem-relance', JSON.stringify(ids)); } catch { /* sem armazenamento */ } } });
   ligarApp($('resumo'));
   $('veu').addEventListener('click', e => { if (e.target === $('veu')) fecharFolha(); });
   // ao sair: cobre a tela; 1 minuto fora: tranca e apaga da memória (antes de voltar, se o Android

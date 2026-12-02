@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.15.0': [
+    ['Organize a faixa do Hoje', 'No Hoje, toque em Organizar (embaixo dos quatro quadros: Na conta, Cartão, Investido e Plano), segure a alça e arraste cada quadro para onde quiser. Toque em Pronto. A ordem fica guardada neste aparelho.', 'nova'],
+  ],
   '11.14.0': [
     ['Trava mais longa no computador', 'No computador, o Lastro tranca depois de 15 minutos com a janela escondida (no celular continua 1 minuto) e também depois de 30 minutos sem mexer no mouse ou no teclado com ele aberto.', 'melhoria'],
     ['Plano com as análises abertas', 'O Plano mostra só as análises do Claude dos últimos 30 dias. As antigas e as resolvidas ficam em Anteriores.', 'melhoria'],

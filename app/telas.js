@@ -1627,7 +1627,7 @@ function hojeV10(m, dados, cart, ctx, opcoes) {
   // v11.0: o Hoje é um briefing (o número de cima é o "Livre de verdade")
   try {
     const r = resumoHoje(m, dados, cart, ctx, { linhas, extras, hoje: opcoes.hoje || hojeBrasil(), github: !!opcoes.github });
-    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), desde: opcoes.desde || null });
+    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), organizar: !!opcoes.organizar, desde: opcoes.desde || null });
   } catch (e) {
     console.warn('Hoje indisponível:', e);
     return blocoCv('<p class="cv-nota">Não deu para montar o Hoje com estes dados. O Mês, o Patrimônio e o Plano continuam abertos.</p>');
@@ -1645,12 +1645,16 @@ function relanceHoje(m, dados, cart, agora = new Date()) {
       return valor == null ? null : { aba, rotulo, valor, ...txt(escolher(t.pilulas || [])) };
     } catch { return null; }
   };
-  return [
+  const faixa = [
     um('mes', 'Na conta'),
     um('cartao', 'Cartão', () => { const proj = m?.c?.itauProjetado, lim = dados.regras?.limiteSaudavelItau || 0; return Number.isFinite(proj) && proj > 0 ? { texto: `fecha em ${brl(proj)}`, tom: lim && proj > lim ? 'ruim' : '' } : null; }),
     um('carteira', 'Investido', ps => ps.find(p => /a liquidar/.test(txt(p).texto)) || ps.find(p => / no mês/.test(txt(p).texto)) || ps[0]),
     um('analises', 'Plano', ps => ps.find(p => /Próximo/.test(txt(p).texto)) || ps[0]),
   ].filter(Boolean);
+  // v11.15: a ordem arrastada (Organizar, neste aparelho)
+  let ordem = []; try { ordem = JSON.parse(localStorage.getItem('lastro-ordem-relance') || '[]'); } catch { /* sem armazenamento */ }
+  const pos = a => { const i = ordem.indexOf(a); return i < 0 ? 99 : i; };
+  return faixa.sort((a, b) => pos(a.aba) - pos(b.aba));
 }
 
 // v9.1: um cartão só, uma linha por assunto; tocar leva à tela de cada um

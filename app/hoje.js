@@ -7,6 +7,7 @@ import { alocacaoVsAlvo } from './estrategia.js';
 import { rendaPassiva, ritmoLivre } from './indicadores.js';
 import { tickerDividendo } from './lancamentos.js';
 import { saudeCarteira } from './v10.js';
+import { ALCA } from './ordenar.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -149,7 +150,7 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
 // para fazer hoje, o ritmo do gasto livre e os próximos dias. Os 5 números do consultor vão para a revisão do mês (Plano,
 // v11.3). Tocar no número de cima, no ritmo ou num dia abre a gaveta com o porquê (data-detalhe + <template>).
 const tpl = (id, titulo, linhas, nota) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2><ul class="hj11-det">${linhas.filter(Boolean).map(([n, v, cls = '']) => `<li><span>${esc(n)}</span><b class="${cls}">${esc(v)}</b></li>`).join('')}</ul>${nota ? `<p class="hj11-nota"><b>Claude:</b> ${esc(nota)}</p>` : ''}</template>`;
-export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, relance = [], desde = null }) {
+export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, relance = [], desde = null, organizar = false }) {
   const mesNome = maiuscula(MESES[ctx.mes - 1]);
   const p = [];
   // a frase do dia: a sobra já tem dono quando há aportes no plano; o ponto fraco vem da leitura de sempre
@@ -160,7 +161,9 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   // v11.8: o principal de cada aba num relance (tocar leva à aba)
   // v11.11 (H2): o que mudou desde a última visita neste aparelho
   const desdeHtml = desde?.linhas?.length ? `<section class="hj11-desde"><p class="rotulo">Desde a última vez · ${esc(desde.quando)}</p><ul>${desde.linhas.map(x => `<li><span>${esc(x.texto)}</span>${x.valor != null ? `<b class="num ${x.valor < 0 ? 'cai' : x.valor > 0 ? 'sobe' : ''}">${esc(`${x.valor > 0 ? '+' : x.valor < 0 ? '−' : ''}${brl(Math.abs(x.valor))}`)}</b>` : ''}</li>`).join('')}</ul></section>` : '';
-  if (relance.length) p.push(`<nav class="rl11" aria-label="Num relance">${relance.map(x => `<button type="button" class="rl11-item" data-aba="${esc(x.aba)}"><small>${esc(x.rotulo)}</small><b class="num">${esc(x.valor)}</b>${x.texto ? `<span class="tom-${esc(x.tom || 'neutro')}">${esc(x.texto)}</span>` : ''}</button>`).join('')}</nav>`);
+  if (relance.length) p.push(organizar
+    ? `<div class="rl11-org"><p class="cv-nota">Segure a alça e arraste para pôr na ordem que quiser (vale neste aparelho).</p><div class="rl11 organizando" aria-label="Organizar a faixa">${relance.map(x => `<div class="rl11-item" data-ordem="${esc(x.aba)}">${ALCA}<small>${esc(x.rotulo)}</small><b class="num">${esc(x.valor)}</b></div>`).join('')}</div><button type="button" class="link-cv" data-organizar-relance>Pronto</button></div>`
+    : `<div class="rl11-org"><nav class="rl11" aria-label="Num relance">${relance.map(x => `<button type="button" class="rl11-item" data-aba="${esc(x.aba)}"><small>${esc(x.rotulo)}</small><b class="num">${esc(x.valor)}</b>${x.texto ? `<span class="tom-${esc(x.tom || 'neutro')}">${esc(x.texto)}</span>` : ''}</button>`).join('')}</nav><button type="button" class="link-cv rl11-organizar" data-organizar-relance>Organizar</button></div>`);
   if (desdeHtml) p.push(desdeHtml);
   // até 3 coisas para hoje; se os aportes do plano passam do caixa do mês que vem, isso entra em segundo
   // v11.6.2: com o mês que vem negativo, "investir o aporte, hoje já dá" contradizia o "rever" — fica só o "rever"

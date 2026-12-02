@@ -2368,7 +2368,7 @@ html.esconder body > .dica{display:none}
   html.lastro .app-aba > :is(.secao-cv, span[id], .gr11, .prog11), html.lastro .app-aba > :has(+ .cv-legenda) { break-after: avoid; }
   html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros)) { column-span: all; }
   html.lastro .hoje-cv.hj11 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; }
-  html.lastro .hj11 > :is(.hj11-frase, .hj11-sub, .rl11), html.lastro .hj11 > .hj11-sec:has(.hj11-prox) { grid-column: 1 / -1; }
+  html.lastro .hj11 > :is(.hj11-frase, .hj11-sub, .rl11, .rl11-org), html.lastro .hj11 > .hj11-sec:has(.hj11-prox) { grid-column: 1 / -1; }
   html.lastro .hj11-prox { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; margin: 12px 0 0; padding: 0; }
 }
 
@@ -2432,3 +2432,10 @@ html.lastro .barras-cv li.ba-toca .ba-val::after { content: ' ›'; color: var(-
 .rev11-bt{font:600 13.5px var(--sans);min-height:38px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card-2);color:var(--ink);cursor:pointer}
 .rev11-bt.on{background:rgba(124,156,255,.16);border-color:rgba(124,156,255,.5);color:#C9D5FF}
 .rev11-bt:focus-visible{outline:2px solid #9DB4FF;outline-offset:2px}
+
+/* v11.14: Organizar a faixa do Hoje */
+html.lastro .rl11-org { display: flex; flex-direction: column; gap: 4px; }
+html.lastro .rl11-organizar { align-self: flex-end; font-size: 12.5px; padding: 2px 4px; }
+html.lastro .rl11.organizando .rl11-item { cursor: default; position: relative; padding-left: 34px; }
+html.lastro .rl11.organizando .alca-ordem { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); }
+html.lastro .rl11.organizando .rl11-item.arrastando { background: rgba(124, 156, 255, .12); }
