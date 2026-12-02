@@ -10,7 +10,7 @@ import { treemap, acoesCv, areaCv, barrasAlvoCv, blocoCv, carrosselCv, CHECK, co
 import { blocosDoPainel } from './traduzir.js';
 import { mesBonito } from './painel.js';
 import { posicao, reserva } from './carteira.js';
-import { adivinharCategoria, categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
+import { adivinharCategoria, categoriaDoItem, EM_PORTUGUES, iconeCategoria, nomeCategoria } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
 import { composicaoFatura, dataDaCompra, resumoSemana } from './extrato.js';
@@ -1731,7 +1731,7 @@ export function htmlAba(aba, m, dados, opcoes = {}) {
   };
   const lugar = aba !== 'carteira' ? doLugar : k => { const l = doLugar(k); return k === 'carteira/visao' ? [...l.filter(ehRoteiro), ...l.filter(b => !ehRoteiro(b))] : l; };
   const args = [m, dados, ctx, { ...opcoes, carteira: temCarteira ? opcoes.carteira : null }];
-  if (opcoes.tudo) return `<div class="tudo-topo-cv"><button type="button" class="link-cv" data-tudo="">‹ Voltar</button><h2>Tudo do painel</h2><p>Tudo o que o painel do Claude mostra, por assunto. Toque num assunto para ir até ele.</p></div>${tudoV10(aba, LEITURAS_V10[aba], lugar, opcoes.abertos, args)}`;
+  if (opcoes.tudo) return `<div class="tudo-topo-cv"><button type="button" class="link-cv" data-tudo="">‹ Voltar</button><h2>Detalhes</h2><p>Tudo o que o painel do Claude mostra, por assunto. Toque num assunto para ir até ele, ou busque.</p></div>${tudoV10(aba, LEITURAS_V10[aba], lugar, opcoes.abertos, args)}`;
   return leituraV10(LEITURAS_V10[aba], lugar, opcoes.abertos, VAZIO_V10[aba], args);
 }
 
@@ -1781,6 +1781,8 @@ function juntarTudo(itens) {
 }
 // blocos do painel que a tela nova já mostra inteiros (o mercado por ativo vira o carrossel das Análises)
 const REPETE_TELA_V10 = /class="mercado-acao"/;
+// v11.16 (T2): o saldo (o topo do Mês, com o acerto do banco), as categorias e as recorrentes (o Mês, editáveis) já estão nas telas
+const REPETE_TITULO_V10 = /^(Saldo em conta|Categorias do mês|Recorrentes no cartão)$/i;
 // "<section>…</section><section>…</section>" → um pedaço por cartão de primeiro nível (texto solto vai com o seguinte)
 function cartoesSoltos(html) {
   const out = [];
@@ -1807,6 +1809,8 @@ function itemTudo(html, titulo) {
     html += '<p class="cv-nota vazio-cv">O painel do Claude não trouxe dados para este bloco agora. Se continuar assim, mande o Diagnóstico (menu → Configurações → Suporte) ou peça no próximo fechamento.</p>';
     resumo ||= 'sem dados agora';
   }
+  html = html.replace(/<li[^>]*>\s*<span[^>]*>\s*Saldo em conta hoje\s*<\/span>[\s\S]*?<\/li>/g, ''); // v11.16 (T2): o saldo é o do topo
+  html = html.replace(/>(\s*)([^<>]+?)(\s*)</g, (x, a, n, b) => (EM_PORTUGUES[n] ? `>${a}${EM_PORTUGUES[n]}${b}<` : x)); // v11.16 (T4)
   // v9.29: aberto, o bloco não repete o nome da linha (título do aviso igual ao da linha) nem diz "Toque para abrir"
   html = html.replace(/<p class="cartao-sub">\s*Toque para abrir\s*<\/p>/gi, '');
   const igual = [...html.matchAll(/<(\w+) class="pn-h"[^>]*>([\s\S]*?)<\/\1>/g)].find(x => textoLimpo(x[2]).toLowerCase() === t.toLowerCase());
@@ -1844,12 +1848,18 @@ export const ASSUNTOS_TUDO = {
       return itau > limite ? { num: `+${curtoTudo(brl(itau - limite))}`, sub: 'acima do limite' } : { num: curtoTudo(brl(limite - itau)), sub: 'ainda cabe no limite' };
     }],
     ['Fechamento', /fechamento|cenário/i, numTudo(/projeção de fechamento/i, 'ritmo atual {R}', 'no ritmo atual')],
-    ['Categorias', /categoria|cortar|gasto livre/i, numTudo(/categorias do mês/i, '(\\d+) categorias', 'categorias no mês')],
+    ['Categorias', /categoria|cortar|gasto livre/i, (m, dados) => { // v11.16: a lista saiu daqui (está no Mês); a contagem vem do dado
+      const n = ((dados.despesasVariaveis || []).find(x => x.id === 'var-itau')?.categorias || []).filter(x => x.valor > 0).length;
+      return n ? { num: String(n), sub: 'categorias no mês' } : null;
+    }],
     ['Recorrentes', /recorrente|assinatura|parcela/i, numTudo(/recorrentes/i, '', 'por mês')],
     ['Histórico', /fatura por mês|histórico|mês anterior/i, numTudo(/fatura por mês/i, 'média: {R}', 'média por fatura')],
   ],
   mes: [
-    ['Saldo', /saldo|resgate necessário/i, numTudo(/saldo em conta/i, '', 'na conta hoje')],
+    ['Saldo', /saldo|resgate necessário/i, (m, dados, ctx, o) => { // v11.16 (T2): o mesmo número do topo do Mês
+      const t = numerosDoTopo('mes', m, dados, o.carteira, o.agora || new Date());
+      return t.valor == null ? null : { num: curtoTudo(brl(t.valor)), sub: 'na conta hoje' };
+    }],
     ['Resultado', /receitas ×|composição das despesas|resultado do mês/i, numTudo(/resultado do mês/i, 'resultado projetado {R}', 'projetado no mês')],
     ['Agenda', /agenda do mês|salvar alterações|outros itens/i, (m, dados) => {
       const a = proximasContas(m, dados).filter(x => x.valor < 0).reduce((s, x) => s - x.valor, 0);
@@ -1895,7 +1905,7 @@ export function tudoV10(aba, grupos, doLugar, abertos, args = []) {
       ...doApp(parte(antes, ANTES[chave])),
       ...lugares[i].filter(b => !b.explicacao && !REPETE_TELA_V10.test(b.html || '')).map(b => itemTudo(b.html, b.titulo)),
       ...doApp(parte(depois, DEPOIS[chave])),
-    ].filter(it => textoLimpo(it.html).length > 2);
+    ].filter(it => textoLimpo(it.html).length > 2 && !REPETE_TITULO_V10.test(it.titulo));
     // a âncora antiga (v10-aba-sub) vai no primeiro bloco do grupo: os links "Ver todas" das telas continuam rolando até ele
     return juntarTudo(itens).map((it, j) => ({ ...it, ancora: j ? '' : `v10-${chave.replace('/', '-')}`, nomeGrupo: nomes[chave] || 'Outros' }));
   });
@@ -1911,13 +1921,14 @@ export function tudoV10(aba, grupos, doLugar, abertos, args = []) {
   const bloco = it => `${it.ancora ? `<span id="${it.ancora}"></span>` : ''}<section class="tudo-bloco"><h3>${esc(it.titulo)}</h3>${it.sub ? `<p class="tudo-sub">${esc(it.sub)}</p>` : ''}<div class="tudo-corpo">${it.html}</div></section>`;
   const topo = cheios.length > 1 ? `<div class="assuntos-cv">${cheios.map(a => {
     const { num, sub } = numeroTudo(a.itens, a.regra, args);
-    return `<button type="button" class="assunto-cv" data-tudo="${esc(aba)}" data-tudo-secao="${a.id}"><span>${esc(a.nome)}</span><b${/^−/.test(num) ? ' class="cai"' : ''}>${esc(num)}</b><small>${esc(sub)}</small></button>`;
+    return `<button type="button" class="assunto-cv" data-ir-detalhe="v10-${a.id}"><span>${esc(a.nome)}</span><b${/^−/.test(num) ? ' class="cai"' : ''}>${esc(num)}</b><small>${esc(sub)}</small></button>`;
   }).join('')}</div>` : '';
-  const partes = cheios.map(a => `${secaoCv(a.nome, { id: `v10-${a.id}`, contagem: a.itens.length })}${a.itens.map(bloco).join('')}`);
+  const partes = cheios.map(a => `<div class="tudo-assunto">${secaoCv(a.nome, { id: `v10-${a.id}`, contagem: a.itens.length })}${a.itens.map(bloco).join('')}</div>`);
+  const indice = `<div class="tudo-indice"><input type="search" class="campo" data-busca-tudo placeholder="Buscar em Detalhes…" aria-label="Buscar em Detalhes" autocomplete="off">${cheios.length > 1 ? `<nav class="tudo-chips" aria-label="Assuntos">${cheios.map(a => `<button type="button" data-ir-detalhe="v10-${a.id}">${esc(a.nome)}</button>`).join('')}</nav>` : ''}</div><p class="cv-nota tudo-nada" hidden>Nada encontrado nos Detalhes.</p>`;
   // explicações fixas ("Como ler isso"): no fim, recolhidas — é o único lugar onde o texto fica atrás de um toque
   const exp = lugares.flat().filter(b => b.explicacao);
   if (exp.length) partes.push(`${secaoCv('Entenda', { contagem: exp.length })}<div class="tudo-lista">${exp.map((b, j) => `<details class="tudo-item" data-chave="tudo:entenda:${aba}:${j}"${abertos?.has(`tudo:entenda:${aba}:${j}`) ? ' open' : ''}><summary><span class="ic-tile">${svg(IC_TUDO.aviso)}</span><span class="li-txt"><b>${esc(b.titulo)}</b></span>${svg('<path d="m9 6 6 6-6 6"/>', 'tudo-seta')}</summary><div class="tudo-corpo"><div class="pn-p">${b.corpo}</div></div></details>`).join('')}</div>`);
-  return topo + partes.join('') || '<p class="cv-nota">Nada do painel sobre este assunto.</p>';
+  return partes.length ? topo + indice + partes.join('') : '<p class="cv-nota">Nada do painel sobre este assunto.</p>';
 }
 
 // v9.29: o que vai para "Tudo do painel" — um grupo por sub-aba de antes. As peças do app que as telas novas já mostram
@@ -2094,7 +2105,8 @@ function cartaoTelaCv(m, dados, ctx, o) {
   if (cats.length) {
     let orc = [];
     try { orc = orcamentoDoMes(dados, ctx); } catch { /* sem orçamento */ }
-    const linhas = cats.slice(0, 5).map((x, i) => {
+    const todas = o.abertos?.has('cats-mes');
+    const linhas = cats.slice(0, todas ? cats.length : 5).map((x, i) => {
       const ob = orc.find(z => z.cat === x.cat || z.nome === nomeCategoria(x.cat));
       modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-catc-${i}`, gh));
       return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, detalhe: `det-catc-${i}`,
@@ -2102,7 +2114,7 @@ function cartaoTelaCv(m, dados, ctx, o) {
         nota: ob ? (ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}` : `orçamento ${brl(ob.limite)} · sobram ${brl(ob.sobra)}`) : '' };
     });
     partes.push(secaoCv('Por categoria', { id: 'v10-cartao-gastos', contagem: cats.length, link: gh ? linkCv('Orçamento', 'data-orcamento') : '' }),
-      blocoCv(`${barrasAlvoCv(linhas)}${cats.length > 5 ? linkCv(`Ver todas (${cats.length})`, 'data-tudo="cartao" data-tudo-secao="cartao-gastos"') : ''}${orc.length ? '<p class="cv-legenda"><i></i>gasto<em></em>orçamento</p>' : ''}`));
+      blocoCv(`${barrasAlvoCv(linhas)}${cats.length > 5 && !todas ? linkCv(`Ver todas (${cats.length})`, 'data-abrir="cats-mes"') : ''}${orc.length ? '<p class="cv-legenda"><i></i>gasto<em></em>orçamento</p>' : ''}`));
   }
   // recorrentes
   // v11.12 (T3): todas aqui, editáveis (antes só 3, e o "ver todas" ia para o Tudo do painel, onde não dava para mudar o valor)

@@ -35,7 +35,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.15.0';
+const VERSAO_APP = '11.16.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -761,6 +761,7 @@ function ligarApp(r) {
       if (t) { abrirFolha(`<div class="detalhe-cv">${t.innerHTML}</div>`); mascarar($('folha')); ligarDetalhe($('folha')); }
       return;
     }
+    if (el.dataset.irDetalhe) return document.getElementById(el.dataset.irDetalhe)?.scrollIntoView({ block: 'start' }); // v11.16: só rola, sem redesenhar
     if (el.dataset.tudo !== undefined) { // v9.26: "Tudo do painel" de cada tela (a leitura de antes) e a volta
       estado.tudo = el.dataset.tudo || null;
       if (el.dataset.tudoSecao) estado.irSecao = el.dataset.tudoSecao;
@@ -3235,7 +3236,7 @@ async function abrirFeedback() {
   const lista = (await banco.ler('feedback').catch(() => null)) || [];
   const r = $('resumo');
   // v11.5: a aba da barra (o Tudo do Cartão não está na barra: vale o título do topo) e, se for o caso, o Tudo do painel
-  const tela = estado.vista === 'resumo' ? [r.querySelector('.abas .aba.on span')?.textContent || r.querySelector('.topo-oi b')?.textContent, estado.tudo ? 'Tudo do painel' : ''].filter(Boolean).join(' › ') : 'painel original';
+  const tela = estado.vista === 'resumo' ? [r.querySelector('.abas .aba.on span')?.textContent || r.querySelector('.topo-oi b')?.textContent, estado.tudo ? 'Detalhes' : ''].filter(Boolean).join(' › ') : 'painel original';
   const pendentes = lista.filter(f => !f.enviado);
   const folha = abrirFolha(`
     <h2>Ideias e feedback</h2>
@@ -3629,7 +3630,7 @@ function abrirCategorias({ tipo = 'cartao', atual = '', so = null, titulo = 'Cat
     const c = acharCategoria(valor);
     const on = atual && (norm(atual) === norm(valor) || (c && c === acharCategoria(atual)));
     const busca = norm([valor, nomeCategoria(valor), c?.descricao, ...(c?.aliases || [])].join(' '));
-    const nome = c ? c.nome : valor.charAt(0).toLocaleUpperCase('pt-BR') + valor.slice(1);
+    const nome = c ? nomeCategoria(valor) : valor.charAt(0).toLocaleUpperCase('pt-BR') + valor.slice(1);
     return `<button type="button" class="cat-linha${sub ? ' sub' : ''}${on ? ' on' : ''}" data-cat="${esc(valor)}" data-busca="${esc(busca)}">${iconeCategoria(valor)}<span>${esc(nome)}${c?.descricao ? `<small class="cat-desc">${esc(c.descricao)}</small>` : ''}</span></button>`;
   };
   let corpo;
@@ -4525,6 +4526,19 @@ function prepararAmbiente() {
   });
   ligarDicas($('resumo'));
   // v11.15: Organizar a faixa do Hoje (a ordem fica neste aparelho)
+  // v11.16 (T1): a busca dos Detalhes esconde os blocos (e assuntos) que não têm o texto; não redesenha nada
+  $('resumo').addEventListener('input', e => {
+    if (!e.target.matches('[data-busca-tudo]')) return;
+    const q = norm(e.target.value);
+    let algum = false;
+    for (const a of document.querySelectorAll('#resumo .tudo-assunto')) {
+      let tem = false;
+      for (const b of a.querySelectorAll('.tudo-bloco')) { const ok = !q || norm(b.textContent).includes(q); b.hidden = !ok; tem ||= ok; }
+      a.hidden = !tem; algum ||= tem;
+    }
+    const nada = document.querySelector('#resumo .tudo-nada');
+    if (nada) nada.hidden = algum;
+  });
   ligarOrdenar($('resumo'), { grupo: '.rl11.organizando', item: '.rl11-item', aoMudar: ids => { try { localStorage.setItem('lastro-ordem-relance', JSON.stringify(ids)); } catch { /* sem armazenamento */ } } });
   ligarApp($('resumo'));
   $('veu').addEventListener('click', e => { if (e.target === $('veu')) fecharFolha(); });

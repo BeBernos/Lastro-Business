@@ -120,7 +120,7 @@ export const diaCv = (dia, semana = '', hoje = false) => `<span class="dia-cv${h
 export const numerosCv = itens => (itens.length ? `<div class="numeros-cv">${itens.map(i => `<div><span>${esc(i.rotulo)}</span><b class="num">${i.valor}</b>${i.sub ? `<small>${i.sub}</small>` : ''}</div>`).join('')}</div>` : '');
 
 // O fim de cada tela: tudo o que o painel do Claude mostra sobre o assunto, no desenho de antes (nada some)
-export const tudoDoPainelCv = (aba, assunto) => `<button type="button" class="tudo-cv" data-tudo="${esc(aba)}">${ic('<path d="M4 6h16M4 12h16M4 18h10"/>')}<span><b>Tudo do painel</b><small>${esc(assunto)}, como o Claude escreveu</small></span>${ic(SETA, 'li-seta')}</button>`;
+export const tudoDoPainelCv = (aba, assunto) => `<button type="button" class="tudo-cv" data-tudo="${esc(aba)}">${ic('<path d="M4 6h16M4 12h16M4 18h10"/>')}<span><b>Detalhes</b><small>${esc(assunto)}, tudo o que o Claude escreveu</small></span>${ic(SETA, 'li-seta')}</button>`;
 
 export { brl0, pct1 };
 

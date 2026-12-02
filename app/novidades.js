@@ -2,6 +2,12 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.16.0': [
+    ['"Tudo do painel" virou Detalhes', 'No fim de cada tela, Detalhes traz tudo o que o Claude escreveu. Agora tem uma busca e atalhos para cada assunto, que ficam no topo enquanto você rola.', 'melhoria'],
+    ['Sem número repetido', 'Os Detalhes não repetem mais o saldo da conta, as categorias e as recorrentes, que já estão no Mês. O saldo que aparece lá é o mesmo do topo.', 'correcao'],
+    ['Categorias em português', 'Mercado, Academia, Eletrônicos, Suplementos… em todo o app, inclusive no que vem do painel do Claude. Nada muda no que fica gravado.', 'melhoria'],
+    ['Ver todas as categorias no Mês', 'Em Por categoria, "Ver todas" abre a lista ali mesmo, com toque em cada uma.', 'melhoria'],
+  ],
   '11.15.0': [
     ['Organize a faixa do Hoje', 'No Hoje, toque em Organizar (embaixo dos quatro quadros: Na conta, Cartão, Investido e Plano), segure a alça e arraste cada quadro para onde quiser. Toque em Pronto. A ordem fica guardada neste aparelho.', 'nova'],
   ],

@@ -129,12 +129,18 @@ export const definirCategorias = lista => { ativa = Array.isArray(lista) && list
 export const categoriasAtivas = () => ativa;
 export const listaDoPainel = dados => (Array.isArray(dados?.categoriasApp?.lista) && dados.categoriasApp.lista.length ? dados.categoriasApp.lista : null);
 
+// v11.16 (T4): o nome que aparece na tela, em português. O nome do catálogo (inglês) continua sendo o que se grava.
+export const EM_PORTUGUES = { Supermarket: 'Mercado', 'Food Delivery': 'Delivery', Restaurant: 'Restaurante', Home: 'Casa', Rent: 'Aluguel',
+  Lights: 'Energia', Gas: 'Gás', Water: 'Água', 'Internet/Mobile': 'Internet e celular', 'Domestic Utilities': 'Utilidades domésticas',
+  Health: 'Saúde', Gym: 'Academia', Supplements: 'Suplementos', Beauty: 'Beleza', Family: 'Família', Gift: 'Presentes', Education: 'Educação',
+  Leisure: 'Lazer', Games: 'Jogos', Travel: 'Viagem', Resort: 'Sítio', Clothing: 'Roupas', Electronics: 'Eletrônicos',
+  Transportation: 'Transporte', 'Bank Taxes': 'Tarifas do banco', Taxes: 'Impostos', Investments: 'Investimentos', Services: 'Serviços', Others: 'Outros' };
 const indices = new WeakMap();
 function indice(lista) {
   let m = indices.get(lista);
   if (!m) {
     m = new Map();
-    for (const c of lista) for (const n of [c.nome, ...(c.aliases || [])]) if (!m.has(norm(n))) m.set(norm(n), c);
+    for (const c of lista) for (const n of [c.nome, EM_PORTUGUES[c.nome], ...(c.aliases || [])].filter(Boolean)) if (!m.has(norm(n))) m.set(norm(n), c);
     indices.set(lista, m);
   }
   return m;
@@ -175,17 +181,18 @@ export function iconeDe(c, classe = '') {
 }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
-// Nome para mostrar: o da lista quando a categoria é conhecida (ex.: "transporte" → "Transportation")
-export const nomeCategoria = (nome, lista = ativa) => acharCategoria(nome, lista)?.nome || nome;
+// Nome para mostrar: o da lista quando a categoria é conhecida, em português (ex.: "transporte" e "Transportation" → "Transporte")
+const mostrar = c => EM_PORTUGUES[c.nome] || c.nome;
+export const nomeCategoria = (nome, lista = ativa) => { const c = acharCategoria(nome, lista); return c ? mostrar(c) : nome; };
 
 // Categoria de uma conta do agente (v7): o slug ("contas") diz pouco; a descrição ("Gás") acha a subcategoria
 // certa quando ela é do mesmo tipo. Devolve o nome do catálogo ou o slug com maiúscula.
 export function categoriaDoItem(it, lista = ativa) {
   const desc = String(it?.descricao || '').replace(/\s*\([^)]*\)/g, '').split(/\s+—\s+/)[0].trim();
   const porNome = acharCategoria(desc, lista);
-  if (porNome && (!it.categoria || porNome.conta === it.categoria)) return porNome.nome;
+  if (porNome && (!it.categoria || porNome.conta === it.categoria)) return mostrar(porNome);
   const c = acharCategoria(it?.categoria || '', lista);
-  if (c) return c.nome;
+  if (c) return mostrar(c);
   const t = String(it?.categoria || '');
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
