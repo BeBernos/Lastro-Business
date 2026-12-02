@@ -13,7 +13,7 @@ import { posicao, reserva } from './carteira.js';
 import { adivinharCategoria, categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
-import { composicaoFatura, resumoSemana } from './extrato.js';
+import { composicaoFatura, dataDaCompra, resumoSemana } from './extrato.js';
 import { alertasPlano, alocacaoVsAlvo, rendimentoRendaFixa } from './estrategia.js';
 import { gatilhos, INDICADORES, pausa, textoItem } from './ficha.js';
 import { aLiquidar, prazoResgate } from './liquidez.js';
@@ -536,22 +536,27 @@ function proximasFaturas({ cf }, dados, abertos = new Set(), gh = false) {
     const compras = fpc?.ciclo === m.chave ? fpc.comprasNovas || [] : [];
     const ultimo = new Date(m.ano, m.mes, 0).getDate();
     const pag = new Date(m.ano, m.mes, 1);
-    const parcelas = [...m.ativas].sort((a, b) => b.valor - a.valor).map(p => {
+    const parcelas = [...m.ativas].map(p => {
+      const ipD = indiceDe(p.nome), orig = ipD >= 0 ? lista[ipD] : null;
+      return { p, data: orig ? orig.dataCompra || dataDaCompra(orig.item, dados.periodo, orig.atual) : '' };
+    }).sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.p.valor - a.p.valor).map(({ p, data }) => {
       const { num, tot } = parcelaNoMes(p, m.chave) || {};
       const ultima = p.ultimaParcela === m.chave;
-      const dentro = `<span>${esc(nomeCurto(p.nome))} ${num ? `<small class="suave">${num}/${tot}</small>` : ''}${ultima ? ' <small class="selo-ultima">última</small>' : ''}</span><b>${brl(p.valor)}</b>`;
+      const dentro = `<span>${esc(nomeCurto(p.nome))} ${num ? `<small class="suave">${num}/${tot}</small>` : ''}${data ? ` <small class="suave">${esc(data.slice(8, 10))}/${esc(data.slice(5, 7))}</small>` : ''}${ultima ? ' <small class="selo-ultima">última</small>' : ''}</span><b>${brl(p.valor)}</b>`;
       const ip = gh ? indiceDe(p.nome) : -1;
-      return ip >= 0 ? `<li class="tocavel"><button type="button" class="linha-botao" data-parcelamento="${ip}">${dentro}</button></li>` : `<li>${dentro}</li>`;
+      return { data, html: ip >= 0 ? `<li class="tocavel"><button type="button" class="linha-botao" data-parcelamento="${ip}">${dentro}</button></li>` : `<li>${dentro}</li>` };
     });
+    // v11.12 (o Bruno: "como na planilha, da compra mais recente até as mais antigas"): compras e parcelas juntas, por data
+    const itensMes = [...compras.map(c => ({ data: c.data || '', html: `<li><span class="com-ic">${iconeCategoria(c.cat, 'peq')}${esc(c.descricao)} <small class="suave">${esc(c.data.slice(8, 10))}/${esc(c.data.slice(5, 7))}</small></span><b>${brl(c.valor)}</b></li>` })), ...parcelas]
+      .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
     return `<details class="dobra fatura-mes" data-chave="${chave}"${abertos.has(chave) || i === 0 ? ' open' : ''}>
       <summary><div><h3>${maiuscula(MESES[m.mes - 1])}${m.ano !== primeiro.ano || i === 0 ? ` <small class="suave">${m.ano}</small>` : ''}</h3>
         <p class="cartao-sub">fecha ${ultimo}/${String(m.mes).padStart(2, '0')}${venc ? ` · vence ${venc}/${String(pag.getMonth() + 1).padStart(2, '0')}` : ''}</p></div><b class="fatura-total">${brl(m.total)}</b></summary>
       <ul class="linhas fatura-itens">
-        ${compras.map(c => `<li><span class="com-ic">${iconeCategoria(c.cat, 'peq')}${esc(c.descricao)} <small class="suave">${esc(c.data.slice(8, 10))}/${esc(c.data.slice(5, 7))}</small></span><b>${brl(c.valor)}</b></li>`).join('')}
-        ${parcelas.join('')}
+        ${itensMes.map(x => x.html).join('')}
       </ul>
       ${(cf.recorrentes || []).length ? `<details class="dobra recorrentes-mes"><summary><span>Recorrentes <small class="suave">${cf.recorrentes.length} · iguais todo mês</small></span><b>${brl(cf.recorrentes.reduce((t, r) => t + (r.media ?? r.valor ?? 0), 0))}</b></summary>
-        <ul class="linhas fatura-itens">${cf.recorrentes.map(r => `<li><span>${esc(nomeCurto(r.cat || r.nome || 'Recorrente'))} <small class="suave">${r.dia ? `dia ${r.dia}` : ''}</small></span><b>${brl(r.media ?? r.valor ?? 0)}</b></li>`).join('')}</ul>
+        <ul class="linhas fatura-itens">${[...cf.recorrentes].sort((a, b) => (b.dia || 0) - (a.dia || 0)).map(r => `<li><span>${esc(nomeCurto(r.cat || r.nome || 'Recorrente'))} <small class="suave">${r.dia ? `dia ${r.dia}` : ''}</small></span><b>${brl(r.media ?? r.valor ?? 0)}</b></li>`).join('')}</ul>
         <p class="nota">Para mudar ou cancelar: <b>Recorrentes no cartão</b>, logo abaixo.</p></details>` : ''}
       ${m.queEncerraram?.length ? `<p class="nota">${m.queEncerraram.length === 1 ? 'Uma parcela termina' : `${m.queEncerraram.length} parcelas terminam`} nesta fatura.</p>` : ''}
     </details>`;
@@ -568,7 +573,7 @@ function proximasFaturas({ cf }, dados, abertos = new Set(), gh = false) {
 // Recorrentes do cartão (v6.3): a lista das assinaturas; no celular de quem publica, tocar edita ou cancela
 function recorrentesCartao(dados, opcoes = {}) {
   const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
-  const lista = (it?.assinaturas || []).map((a, i) => ({ ...a, i })).sort((x, y) => (x.dia ?? 99) - (y.dia ?? 99) || y.valor - x.valor); // pedido do Bruno (01/11): por dia, como Contas
+  const lista = (it?.assinaturas || []).map((a, i) => ({ ...a, i })).sort((x, y) => (y.dia ?? 0) - (x.dia ?? 0) || y.valor - x.valor); // v11.12 (o Bruno, 30/11): no cartão, do mais recente para o mais antigo
   if (!lista.length && !opcoes.github) return '';
   const total = lista.reduce((s, a) => s + a.valor, 0);
   const aberto = (opcoes.abertos || new Set()).has('recorrentes');
@@ -2064,10 +2069,12 @@ function cartaoTelaCv(m, dados, ctx, o) {
   const futuras = (m.cf?.meses || []).slice(0, 6);
   futuras.forEach((f, i) => modelos.push(detalheCv(`det-fatura-${i + 1}`, `Fatura de ${MESES[f.mes - 1]} ${f.ano}`,
     // v11.6 (pedido do Bruno): as compras que já caem nesta fatura e as recorrentes uma por uma, como nas telas antigas
+    // v11.12 (o Bruno: "da compra mais recente até as mais antigas, como na planilha"): compras e parcelas juntas, por data
     `<p class="cv-resumo"><b>${esc(brl(f.total))}</b> já comprometido</p>${listaCv([
-      ...(dados.faturaProximoCiclo?.ciclo === f.chave ? dados.faturaProximoCiclo.comprasNovas || [] : []).map(cp => linhaCv({ icone: iconeCategoria(cp.cat || 'Others', 'peq'), titulo: cp.descricao, sub: esc(`compra ${String(cp.data || '').slice(8, 10)}/${String(cp.data || '').slice(5, 7)}`), valor: esc(brl(cp.valor)) })),
-      ...[...f.ativas].sort((a, b) => b.valor - a.valor).map(pc => linhaCv({ titulo: nomeCurto(pc.nome), sub: esc((n => (n ? `parcela ${n.num}/${n.tot}${n.num === n.tot ? ' · última' : ''}` : pc.atual ? `parcela ${pc.atual}` : ''))(parcelaNoMes(pc, f.chave))), valor: esc(brl(pc.valor)) })),
-      ...(m.cf.recorrentes || []).map(r => linhaCv({ titulo: nomeCurto(r.cat || r.nome || 'Recorrente'), sub: esc(`todo mês${r.dia ? ` · dia ${r.dia}` : ''}`), valor: esc(brl(r.media ?? r.valor ?? 0)) })),
+      ...[...(dados.faturaProximoCiclo?.ciclo === f.chave ? dados.faturaProximoCiclo.comprasNovas || [] : []).map(cp => ({ data: cp.data || '', html: linhaCv({ icone: iconeCategoria(cp.cat || 'Others', 'peq'), titulo: cp.descricao, sub: esc(`compra ${String(cp.data || '').slice(8, 10)}/${String(cp.data || '').slice(5, 7)}`), valor: esc(brl(cp.valor)) }) })),
+        ...f.ativas.map(pc => { const d = dataDaParcela(dados, pc.nome); return { data: d, html: linhaCv({ titulo: nomeCurto(pc.nome), sub: esc([(n => (n ? `parcela ${n.num}/${n.tot}${n.num === n.tot ? ' · última' : ''}` : pc.atual ? `parcela ${pc.atual}` : ''))(parcelaNoMes(pc, f.chave)), d ? `compra ${d.slice(8, 10)}/${d.slice(5, 7)}` : ''].filter(Boolean).join(' · ')), valor: esc(brl(pc.valor)) }) }; })]
+        .sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(x => x.html),
+      ...[...(m.cf.recorrentes || [])].sort((a, b) => (b.dia || 0) - (a.dia || 0)).map(r => linhaCv({ titulo: nomeCurto(r.cat || r.nome || 'Recorrente'), sub: esc(`todo mês${r.dia ? ` · dia ${r.dia}` : ''}`), valor: esc(brl(r.media ?? r.valor ?? 0)) })),
     ])}`)));
   partes.push(secao(() => htmlComposicaoV10({ c, limite })));
   const faturas = futuras.map((f, i) => cartaoCv({
@@ -2595,5 +2602,21 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
   <section class="cartao"><div class="cartao-topo"><h2>O que entra e o que sai</h2></div>
     <p class="cartao-sub">${gh ? 'Contas que se repetem: toque para mudar o valor só deste mês.' : 'Previsto para o mês.'}</p>
     <ul class="recorrentes lista-rec">${evs}${entradasApp.map(e => `<li class="rec-linha"><span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>lançada no app · fora da projeção até o mês abrir</small></span><b class="bom">+${brl(e.valor)}</b></li>`).join('')}</ul>
-  </section>`;
+  </section>${cartaoDoMesFuturo(m, dados, mes, nome, gh)}`;
+}
+
+// a data da compra de uma parcela do painel (o nome dela é o começo do texto do parcelamento guardado)
+function dataDaParcela(dados, nome) {
+  const lista = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau')?.parcelamentos || [];
+  const p = lista.find(x => String(x.item || '').startsWith(String(nome || '').replace(/\s*—\s*parcela.*$/i, '')));
+  return p ? p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual) : '';
+}
+
+// v11.12 (o Bruno: "seleciono dezembro, que é projeção, cadê as informações do cartão?"): o mês que vem no Mês também mostra
+// a fatura dele — compras já feitas (depois do fechamento), parcelas e recorrentes — com o mesmo desenho das próximas faturas
+function cartaoDoMesFuturo(m, dados, mes, nome, gh) {
+  const cf = m?.cf && { ...m.cf, meses: (m.cf.meses || []).filter(x => x.chave === mes) };
+  if (!cf?.meses?.length) return `<section class="cartao"><div class="cartao-topo"><h2>Cartão</h2></div><p class="cartao-sub">Nada comprometido ainda na fatura de ${esc(nome)}.</p></section>`;
+  return `<div class="cartao-topo" style="margin-top:18px"><h2>Cartão · fatura de ${esc(nome)}</h2></div>${proximasFaturas({ cf }, dados, new Set([`fatura:${mes}`]), gh)}
+    <p class="nota">Compras novas entram na fatura do mês em que você comprar; o gasto do dia a dia ainda vai somar.</p>`;
 }

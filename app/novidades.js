@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.12.0': [
+    ['Cartão do mais recente para o mais antigo', 'Como na planilha: nas próximas faturas, compras e parcelas juntas, da compra mais recente para a mais antiga (com a data da compra), e as recorrentes do dia mais recente para o mais antigo.', 'melhoria'],
+    ['Cartão no mês que vem', 'No Mês, ao escolher dezembro (ou outro mês futuro), aparece também a fatura daquele mês: compras já feitas, parcelas e recorrentes.', 'nova'],
+    ['Data das parcelas', 'Uma compra parcelada feita depois do fechamento (como a de 01/12) aparecia com a data do ano passado. Corrigido, e as parcelas novas guardam a data da compra.', 'correcao'],
+  ],
   '11.11.0': [
     ['Hoje: o cartão mostra onde a fatura fecha', 'Na faixa do Hoje, o Cartão mostra a fatura e onde ela fecha no ritmo de hoje (o quanto ainda dá para gastar é o número grande de cima).', 'melhoria'],
     ['Desde a última vez', 'Ao abrir, o Hoje mostra o que mudou desde a sua última visita neste aparelho: o investido, a conta e quantos lançamentos e atualizações houve.', 'nova'],

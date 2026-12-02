@@ -11,12 +11,16 @@ export const TIPOS = [['tudo', 'Tudo'], ['entrada', 'Entradas'], ['conta', 'Cont
 
 const dataDoDia = (periodo, dia) => (dia ? `${periodo}-${String(dia).padStart(2, '0')}` : '');
 // v9.12.3: data da compra de um parcelamento pelo texto "Loja (compra 06/10, 5x)" (mês depois do período = ano anterior)
-export function dataDaCompra(item, periodo) {
+// atual (v11.12): "1/N" de uma compra do mês seguinte ao do caixa (lançada depois do fechamento, como a "compra 01/12" com o
+// caixa em novembro) é deste ano/do próximo — antes virava o mesmo mês do ano passado e ia para o fim da lista
+export function dataDaCompra(item, periodo, atual = '') {
   const m = String(item || '').match(/compra\s+(\d{1,2})\/(\d{1,2})/i);
   if (!m || !periodo) return '';
   const [a, mp] = periodo.split('-').map(Number);
   const mes = Number(m[2]);
-  return `${mes > mp ? a - 1 : a}-${String(mes).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  const seguinte = mes === (mp % 12) + 1 && /^1\//.test(String(atual));
+  const ano = seguinte ? (mp === 12 ? a + 1 : a) : mes > mp ? a - 1 : a;
+  return `${ano}-${String(mes).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 // "Loja — parcela R$X" ou, sem a palavra parcela, o último valor do texto ("Leiturinha — Theo — R$42,19")
 const valorParcela = p => (Number.isFinite(p.valor) ? p.valor : Number((String(p.item || '').match(/parcela\s*R\$\s*([\d.]+,\d{2})/i) || String(p.item || '').match(/R\$\s*([\d.]+,\d{2})(?!.*R\$)/))?.[1].replace(/\./g, '').replace(',', '.')) || 0);
@@ -54,7 +58,7 @@ export function extratoDoMes(dados) {
       const loja = String(p.item || '').replace(/\s*—\s*parcela.*$/i, '');
       // v9.6: categoria gravada ou, sem ela, o palpite pelo nome da loja (o Bruno pode trocar no editor)
       const cat = p.cat || adivinharCategoria(loja.replace(/\s*\(compra.*$/, ''));
-      itens.push({ chave: `parcela|${p.item}`, tipo: 'cartao', data: p.dataCompra || dataDaCompra(p.item, dados.periodo), descricao: loja, detalhe: `parcela ${p.atual || ''}`.trim(), categoria: cat ? nomeCategoria(cat) : '', valor: -v, abrir: { parcelamento: ip } });
+      itens.push({ chave: `parcela|${p.item}`, tipo: 'cartao', data: p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual), descricao: loja, detalhe: `parcela ${p.atual || ''}`.trim(), categoria: cat ? nomeCategoria(cat) : '', valor: -v, abrir: { parcelamento: ip } });
     }
     for (const [ia, s] of (cartao.assinaturas || []).entries()) {
       if (app.some(r => r.recorrente && r.descricao === s.nome) || s.foraDoMes === dados.periodo) continue; // fora só deste mês: não está nesta fatura

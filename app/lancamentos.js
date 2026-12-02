@@ -151,6 +151,7 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
       (it.parcelamentos ||= []).push({
         item: `${desc} (compra ${ddmm(data)}, ${n}x) — parcela ${brl(parcela).replace(' ', '')}`,
         atual: `1/${n}`,
+        dataCompra: data,
         ultimaParcela: somaMeses(ciclo, n - 1),
         saiDaFaturaA_partir_de: somaMeses(ciclo, n),
         cat: nome,
@@ -191,6 +192,7 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
     (it.parcelamentos ||= []).push({
       item: `${desc} (compra ${ddmm(data)}, ${n}x) — parcela ${brl(parcela).replace(' ', '')}`,
       atual: `1/${n}`,
+      dataCompra: data,
       ultimaParcela: somaMeses(d.periodo, n - 1),
       saiDaFaturaA_partir_de: somaMeses(d.periodo, n),
       cat: categoria,
