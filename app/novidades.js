@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.19.1': [
+    ['Topos com o dia de hoje', 'Quando o mês ainda não foi fechado depois da virada, o topo do Mês e do Patrimônio contavam como "a liquidar" aportes que o banco já tinha tirado da conta, e o Plano mostrava como próximo um passo de data já passada. Agora todos usam o dia de hoje, como o Conferir com o banco.', 'correcao'],
+  ],
   '11.19.0': [
     ['Mês mais leve', 'A tela do Mês abre de 3 a 5 vezes mais rápido: a fatura do cartão agora é conferida uma vez só, em vez de uma vez para cada categoria. Nada muda no que aparece.', 'melhoria'],
   ],

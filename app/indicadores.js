@@ -334,11 +334,11 @@ export function ritmoLivre(c, limite, ctx) {
 }
 // Os 5 números do consultor, para a revisão do mês: poupança, patrimônio líquido, reserva em meses das contas fixas,
 // uso do limite do cartão e o ritmo do gasto livre. tom: bom | atencao | ruim.
-export function revisaoDoMes(m, dados, cart, ctx) {
+export function revisaoDoMes(m, dados, cart, ctx, hoje = ctx?.ano ? `${ctx.ano}-${String(ctx.mes).padStart(2, '0')}-${String(Math.max(1, ctx.diaHoje)).padStart(2, '0')}` : null) {
   const c = m?.c || {}, limite = dados?.regras?.limiteSaudavelItau || 0, out = [];
   if (c.receitas > 0) { const p = (c.saldoProj ?? c.saldo ?? 0) / c.receitas; out.push({ id: 'poup', rotulo: 'Poupança', pct: p, sub: 'do que entrou', tom: p >= 0.2 ? 'bom' : p >= 0 ? 'atencao' : 'ruim' }); }
   // v11.8: o resgate que saiu da carteira e ainda não caiu na conta continua sendo da família
-  const res = ctx?.ano ? emTransito(dados, cart, `${ctx.ano}-${String(ctx.mes).padStart(2, '0')}-${String(Math.max(1, ctx.diaHoje)).padStart(2, '0')}`).resgate : 0;
+  const res = hoje ? emTransito(dados, cart, hoje).resgate : 0; // v11.19: a tela passa o dia de hoje de verdade
   if (Number.isFinite(c.patTotal)) out.push({ id: 'pl', rotulo: 'Patrimônio', valor: Math.round((c.patTotal + res) * 100) / 100, sub: res ? `líquido, com ${brl0(res)} de resgate a caminho` : 'líquido (investido + conta − fatura)', tom: 'bom' });
   const r = cart ? reserva(cart) : null;
   if (r && c.fixas > 0) { const meses = r.atual / c.fixas; out.push({ id: 'res', rotulo: 'Reserva', meses, sub: 'das contas fixas', atual: r.atual, alvo: r.alvo, tom: meses >= 3 ? 'bom' : 'atencao' }); }

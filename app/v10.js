@@ -7,7 +7,7 @@ import { resultadoDoMes, valorPorFonte } from './investimentos.js';
 import { emTransito } from './liquidez.js';
 import { contexto } from './resumo.js';
 import { livreDeVerdade } from './indicadores.js';
-import { caixaHoje } from './lancamentos.js';
+import { caixaHoje, hojeBrasil } from './lancamentos.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = n => String(n).padStart(2, '0');
@@ -30,8 +30,11 @@ function saudacao(agora) {
 // { titulo, sub, eyebrow, valor (número ou null), pilulas }
 export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
   const ctx = contexto(dados, agora);
+  // v11.19: o dia de hoje de verdade (não o último dia dos dados): com o mês ainda aberto depois da virada, o que liquidou
+  // e os passos atrasados são os de hoje — o mesmo dia das telas e do Conferir com o banco
+  const hoje = hojeBrasil(agora);
   const c = m?.c || {};
-  const sub = `${MESES[ctx.mes - 1].slice(0, 3)} · ${c.diasRest ?? ctx.dias - ctx.diaHoje} dias`;
+  const sub =`${MESES[ctx.mes - 1].slice(0, 3)} · ${c.diasRest ?? ctx.dias - ctx.diaHoje} dias`;
   const base = { titulo: saudacao(agora), sub, eyebrow: '', valor: null, pilulas: [] };
   if (aba === 'inicio') {
     if (ctx.mesPassou) return { ...base, eyebrow: `Falta fechar ${MESES[ctx.mes - 1]}` };
@@ -54,7 +57,7 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     const tom = { Saudável: 'bom', Atenção: 'atencao', 'Fora do plano': 'ruim' }[s.estado];
     // v10.0.1: a data dos valores (as atualizações automáticas), não a última data oficial do Claude — "posição de 13/11"
     // com valores de 19/11 confundia
-    const liq = emTransito(dados, cart, `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`); // v11.7: compras que o banco ainda não mostra (já contam aqui)
+    const liq = emTransito(dados, cart, hoje); // v11.7: compras que o banco ainda não mostra (já contam aqui)
     const dv = [p.data, ...Object.values(p.h?.ativos_atualizado_em || {})].filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '')).sort().pop() || p.data;
     return { ...base, titulo: 'Patrimônio', sub: `valores de ${dv.slice(8, 10)}/${dv.slice(5, 7)}`, eyebrow: 'Patrimônio investido', valor: p.total,
       fontes: valorPorFonte(cart), // v9.30: Itaú e Binance logo embaixo do total
@@ -75,7 +78,7 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     // v11.6.3 (bug do Bruno): na conta = só o confirmado até hoje, como o banco e o "Conferir com o saldo do banco". A
     // v11.1 usava a agenda do dia, que soma também o "a receber": voltar uma entrada para "a receber" não mudava nada
     // v11.8: mais o aporte que o banco ainda não tirou da conta (o mesmo número do Conferir com o banco)
-    const hj = `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`, tr = emTransito(dados, cart, hj);
+    const hj = hoje, tr = emTransito(dados, cart, hj);
     const valor = Math.round(((ctx.mesPassou ? c.caixa : caixaHoje(dados, hj)) + tr.aporte) * 100) / 100;
     const sai = tr.itens.filter(i => i.tipo === 'aporte').map(i => i.ate).sort()[0];
     return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor,
@@ -83,7 +86,7 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
   }
   if (aba === 'analises') {
     // v11.3: o Plano responde no topo com os passos feitos do plano; a nota de saúde saiu
-    const ps = cart?.plano_acao?.passos || [], hj = `${ctx.ano}-${pad(ctx.mes)}-${pad(Math.max(1, ctx.diaHoje))}`;
+    const ps = cart?.plano_acao?.passos || [], hj = hoje;
     const total = ps.filter(p => !/cancel/i.test(p.status || '')).length, feitos = ps.filter(p => /conclu/i.test(p.status || '')).length;
     const pend = ps.filter(p => !/conclu|decidid|cancel/i.test(p.status || '')), atras = pend.filter(p => String(p.quando || '').slice(0, 10) && String(p.quando).slice(0, 10) < hj).length;
     const prox = pend.map(p => String(p.quando || '').slice(0, 10)).filter(q => q >= hj).sort()[0];

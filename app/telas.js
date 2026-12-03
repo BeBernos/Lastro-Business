@@ -2377,7 +2377,7 @@ function planoCv(m, dados, ctx, o) {
   const ddmmIso = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   // 1. a revisão do mês
   let rev = [];
-  try { rev = revisaoDoMes(m, dados, cart, ctx); } catch { /* sem motor */ }
+  try { rev = revisaoDoMes(m, dados, cart, ctx, o.hoje || undefined); } catch { /* sem motor */ }
   if (rev.length) {
     const fmt = x => (x.pct != null ? pct1v(x.pct * 100) : x.meses != null ? `${String(Math.round(x.meses * 10) / 10).replace('.', ',')} meses` : x.dif != null ? `${x.dif > 0 ? '+' : '−'}${brl0(Math.abs(x.dif))}` : brl0(x.valor));
     const exp = {
