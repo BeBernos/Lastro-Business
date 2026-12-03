@@ -85,10 +85,6 @@ const brlSemSimbolo = v => brlTexto(v).replace('R$ ', '');
 const SO_JSON = base => `Devolva só o arquivo JSON (${base}_AAAA-MM-DD.json), sem o HTML: o Lastro usa o painel que já tem. Ponha as análises desta conversa no campo "analises" do JSON ([{"data": "AAAA-MM-DD", "tipo": "alerta|atencao|dica|conquista|info", "titulo", "texto", "acao"}]) — elas aparecem no app. Gere o HTML só se eu pedir uma mudança no desenho do painel.`;
 // v9.6: fora do fechamento, se nenhum número mudou, a resposta é só um JSON pequeno com as análises (segundos, não minutos)
 const SO_PARCIAL = (qual, base) => `Se você NÃO mudou nenhum número, devolva só um JSON pequeno (analise_AAAA-MM-DD.json): {"lastro_parcial": "${qual}", "data": "AAAA-MM-DD", "analises": [{"data": "AAAA-MM-DD", "tipo": "alerta|atencao|dica|conquista|info", "titulo", "texto", "acao"}]} — o Lastro junta às análises que já tem. Só se corrigir algum número: ${SO_JSON(base)}`;
-// v9.9.5: recorrente tirada "só deste mês" (foraDoMes) — o painel antigo ainda a soma no agendado e acusa divergência.
-// Enquanto o código do painel (fora o JSON) não citar foraDoMes, o fechamento pede ao Claude o HTML corrigido, uma vez só.
-const painelSemForaDoMes = html => !/foraDoMes/.test(String(html || '').replace(/<script[^>]*id=["']cashflow-data["'][^>]*>[\s\S]*?<\/script>/i, ''));
-const HTML_FORA_DO_MES = base => `Desta vez devolva o painel HTML completo (painel_cashflow_AAAA-MM-DD.html, com o JSON atualizado dentro), partindo do último painel e sem renomear funções nem ids, com uma correção: assinatura com "foraDoMes" igual ao período NÃO é cobrada na fatura daquele mês — fica fora da soma das assinaturas, do agendado (composicao e a conferência em faturaCartao), de assinaturasCartao e do que falta cobrar no mês; nos meses seguintes conta normalmente. Hoje o painel soma e acusa divergência na fatura. Ponha as análises no campo "analises" do JSON. Nos próximos fechamentos volte a mandar só o ${base}_AAAA-MM-DD.json.`;
 // v9.12.3: com o conector ligado (v9.10), Plano, Pesquisa e Análise do dia vão sem arquivo: o Claude lê e grava sozinho.
 // O fechamento CAIXA/CARTEIRA continua com arquivo (gera o painel inteiro).
 export const conectorLigado = () => { try { return localStorage.getItem('lastro-conector') === '1'; } catch { return false; } };
@@ -123,7 +119,7 @@ function textoCaixa(d, nome, hoje, fecharModo) {
     '1. Confira os itens com origem "app" ou "sms" (e var-itau.lancamentosApp) contra a fatura e o extrato reais — se precisar, eu mando a fatura ou os prints.',
     fechar ? `2. Feche ${mes} e gere o painel do mês seguinte. Se eu mandar a fatura do Itaú (PDF), grave em var-itau.compras ([{"data": "AAAA-MM-DD", "loja", "valor", "cat"}]) as compras à vista e os estornos (valor negativo) que NÃO estão em var-itau.lancamentosApp — as parcelas continuam em parcelamentos. O app mostra a fatura item a item com isso.` : '2. Gere o painel atualizado (sem fechar o mês).',
     '3. Mantenha os campos do app: categoriasApp, lancamentosApp, faturaProximoCiclo, valoresConhecidos, valoresPagos nas contas fixas, orcamentos, capacidadeAporte, cat/nota nas assinaturas e nos parcelamentos, origem, editadoApp e o "ativo" nos aportes (ajustesCaixa) e resgates. Pix/débito do app: despesasFixas com recorrenteApp se repetem todo mês; parcelamentosExternos com origem "app" entram como despesa no "dia" de cada mês de primeiraParcela a ultimaParcela.',
-    `4. ${fechar ? (painelSemForaDoMes(estado.conteudo?.html) ? HTML_FORA_DO_MES('cashflow_dados') : SO_JSON('cashflow_dados')) : SO_PARCIAL('caixa', 'cashflow_dados')}`,
+    `4. ${fechar ? SO_JSON('cashflow_dados') : SO_PARCIAL('caixa', 'cashflow_dados')}`,
   ].join('\n');
 }
 
@@ -259,8 +255,9 @@ export async function abrirLevarClaude(qual, opcoes = {}) {
   const nomes = [`cashflow_dados_${hoje}.json`, `carteira_dados_${hoje}.json`];
   const nome = qual === 'carteira' ? nomes[1] : qual === 'plano' ? `${nomes[0]} e ${nomes[1]}` : nomes[0];
   const dados = qual === 'carteira' ? cart : estado.dados;
-  // v9.17: o fechamento também (vira rascunho; o Bruno aplica no Início), menos o caixa que ainda precisa do HTML corrigido
-  const conector = conectorLigado() && !opcoes.arquivo && !(fechar && qual === 'caixa' && painelSemForaDoMes(estado.conteudo?.html));
+  // v9.17: o fechamento também (vira rascunho; o Bruno aplica no Hoje). v11.20: o caixa igual à carteira, sempre pelo
+  // conector (o pedido do painel HTML corrigido por causa do foraDoMes deixava o caixa no caminho manual, mês após mês)
+  const conector = conectorLigado() && !opcoes.arquivo;
   if (conector && fechar) buscarRascunhos({ forcar: true });
   const texto0 = qual === 'caixa' ? textoCaixa(dados, nome, hoje, fechar) : qual === 'carteira' ? textoCarteira(dados, nome, hoje, fechar) : textoPlano(estado.dados, cart, nomes, hoje);
   const texto = conector ? pedidoPeloConector(texto0, qual === 'caixa' ? 'caixa' : 'carteira') : texto0;
@@ -310,7 +307,7 @@ export async function abrirLevarClaude(qual, opcoes = {}) {
         <textarea class="campo" id="lvExtra" rows="2" placeholder="Ex.: quero entender por que o mercado subiu tanto este mês"></textarea>
         <button type="button" class="btn${passo === 1 ? ' prim' : ''}" id="lvCopiar">Copiar o pedido</button>
         <p class="passo-txt"><small>Depois de copiar, volte para a conversa no Claude, cole e envie.</small></p>`)}
-      ${p(3, 'Traga a resposta de volta', `<p class="passo-txt">Quando o Claude terminar, baixe o que ele devolver: ${esc(qual === 'caixa' && fechar && painelSemForaDoMes(estado.conteudo?.html) ? 'desta vez, o painel do caixa (painel_cashflow_….html) — vem com o painel corrigido e os dados do mês novo. Até importar, o app só deixa lançar compras no cartão.' : DE_VOLTA[qual])}</p>
+      ${p(3, 'Traga a resposta de volta', `<p class="passo-txt">Quando o Claude terminar, baixe o que ele devolver: ${esc(DE_VOLTA[qual])}</p>
         <button type="button" class="btn${passo === 2 ? ' prim' : ''}" id="lvImportar">Importar o arquivo do Claude</button>`)}
     </ol>`}
     ${fechar && !feita ? '<button type="button" class="link" id="lvFeita">Já fiz esta etapa de outro jeito</button>' : ''}`);

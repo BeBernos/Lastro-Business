@@ -2,6 +2,12 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.20.0': [
+    ['Fechar o caixa igual a fechar a carteira', 'Com o conector ligado, o fechamento do caixa não pede mais para baixar e importar arquivo: o Claude grava o mês novo, ele aparece no Hoje em Fechamento pronto e vai para a família quando você toca em Aplicar — como a carteira.', 'melhoria'],
+    ['Organizar funciona', 'Segurar a alça e arrastar agora move o item até onde você soltar (antes ele andava uma casa e parava). Vale no Hoje e na ordem dos investimentos.', 'correcao'],
+    ['Data de todas as compras parceladas', 'Parcelas sem data (Samsung, Leiturinha, Lojas Paludo, New Brasil) mostram o mês da compra, calculado pelo número da parcela — ex.: Samsung 18/21 → compra jun/25. As duas compras da Samsung não se confundem mais.', 'correcao'],
+    ['Detalhes em duas colunas e barra alinhada', 'No computador, os Detalhes usam duas colunas como as outras telas, e o Lançar fica alinhado com Hoje, Mês, Patrimônio e Plano.', 'melhoria'],
+  ],
   '11.19.1': [
     ['Topos com o dia de hoje', 'Quando o mês ainda não foi fechado depois da virada, o topo do Mês e do Patrimônio contavam como "a liquidar" aportes que o banco já tinha tirado da conta, e o Plano mostrava como próximo um passo de data já passada. Agora todos usam o dia de hoje, como o Conferir com o banco.', 'correcao'],
   ],

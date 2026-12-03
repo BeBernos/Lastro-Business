@@ -12,7 +12,8 @@ export function ligarOrdenar(raiz, { grupo, item, aoMudar }) {
     const el = alca?.closest(item), g = el?.closest(grupo);
     if (!el || !g) return;
     e.preventDefault();
-    alca.setPointerCapture?.(e.pointerId);
+    // v11.20: ouvir na janela, não na alça — mover o item no DOM derruba a captura do ponteiro, e com ela o resto do
+    // arraste (o item andava uma posição e parava; o Bruno: "clico e tento mudar, não vai")
     el.classList.add('arrastando');
     const antes = ids().join();
     const mover = ev => {
@@ -23,14 +24,17 @@ export function ligarOrdenar(raiz, { grupo, item, aoMudar }) {
       });
       if (depois) g.insertBefore(el, depois); else g.appendChild(el);
     };
-    const soltar = () => {
-      alca.removeEventListener('pointermove', mover);
+    const soltar = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+      window.removeEventListener('pointercancel', soltar);
       el.classList.remove('arrastando');
       if (ids().join() !== antes) aoMudar(ids());
     };
-    alca.addEventListener('pointermove', mover);
-    alca.addEventListener('pointerup', soltar, { once: true });
-    alca.addEventListener('pointercancel', soltar, { once: true });
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('pointercancel', soltar);
   });
   raiz.addEventListener('keydown', e => {
     const alca = e.target.closest('.alca-ordem');

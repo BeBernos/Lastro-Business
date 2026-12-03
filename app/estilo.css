@@ -1214,9 +1214,11 @@ html.lastro .cartao-cv.classe-outro::before { background: linear-gradient(140deg
   html.lastro .v10-nav .v10-aba { order: 1; width: auto; height: 48px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; border-radius: 14px; }
   html.lastro .v10-nav .v10-aba span { font-size: 15px; }
   html.lastro .v10-nav .v10-aba svg { width: 21px; height: 21px; }
-  html.lastro .v10-mais { order: 0; width: auto; height: 48px; margin: 0 0 12px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; font: 700 15px var(--sans); }
+  /* v11.20 (o Bruno: "os botões da barra precisam ser melhor alinhados"): o Lançar com o ícone e o texto na mesma linha
+     dos outros (antes ficava centralizado) */
+  html.lastro .v10-mais { order: 0; width: auto; height: 48px; margin: 0 0 12px; padding: 0 14px; border-radius: 14px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; font: 700 15px var(--sans); }
   html.lastro .v10-mais::after { content: "Lançar"; }
-  html.lastro .v10-mais svg { width: 20px; height: 20px; }
+  html.lastro .v10-mais svg { width: 21px; height: 21px; }
   /* folhas: painel à direita, cantos redondos */
   html.lastro #folha { border-radius: 24px; border: 1px solid rgba(var(--cv-brasa-rgb), .35); }
   html.lastro .abertura-toque { max-width: none; }
@@ -2375,7 +2377,11 @@ html.esconder body > .dica{display:none}
   html.lastro .app-aba > .secao-cv { margin-top: 0; padding-top: 24px; min-height: 28px; align-items: center; box-sizing: content-box; }
   html.lastro .app-aba > .mes11-vista { padding-top: 24px; }
   html.lastro .app-aba > * { break-inside: avoid; }
-  html.lastro .app-aba:has(> .tudo-indice) { columns: auto; } /* v11.16: os Detalhes numa coluna, com o índice fixo */
+  html.lastro .app-aba:has(> .tudo-indice) { columns: auto; } /* v11.16: o índice fixo fica fora das colunas… */
+  html.lastro .tudo-colunas { columns: 2; column-gap: 32px; } /* v11.20: …e os assuntos dos Detalhes em duas (o Bruno pediu) */
+  html.lastro .tudo-colunas :is(.tudo-bloco, .tudo-item) { break-inside: avoid; }
+  html.lastro .tudo-colunas :is(.secao-cv, span[id], .tudo-bloco > h3) { break-after: avoid; }
+  html.lastro .tudo-colunas .tudo-assunto:first-child .secao-cv { margin-top: 0; }
   html.lastro .app-aba > :is(.secao-cv, span[id], .gr11, .prog11), html.lastro .app-aba > :has(+ .cv-legenda) { break-after: avoid; }
   html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros)) { column-span: all; }
   html.lastro .hoje-cv.hj11 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; }

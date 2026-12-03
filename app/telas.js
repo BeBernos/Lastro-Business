@@ -13,7 +13,7 @@ import { posicao, reserva } from './carteira.js';
 import { adivinharCategoria, categoriaDoItem, EM_PORTUGUES, iconeCategoria, nomeCategoria } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
-import { composicaoFatura, dataDaCompra, resumoSemana } from './extrato.js';
+import { composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
 import { alertasPlano, alocacaoVsAlvo, rendimentoRendaFixa } from './estrategia.js';
 import { gatilhos, INDICADORES, pausa, textoItem } from './ficha.js';
 import { aLiquidar, prazoResgate } from './liquidez.js';
@@ -526,7 +526,7 @@ function proximasFaturas({ cf }, dados, abertos = new Set(), gh = false) {
   if (!cf?.meses?.length) return '';
   const lista = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau')?.parcelamentos || [];
   // v9.5: a parcela do agente abre o editor (o nome que o painel mostra é o começo do texto do parcelamento)
-  const indiceDe = nome => lista.findIndex(x => String(x.item || '').startsWith(String(nome || '').replace(/\s*—\s*parcela.*$/i, '')));
+  const indiceDe = (nome, valor) => indiceParcelamento(lista, nome, valor);
   const fpc = dados.faturaProximoCiclo;
   const venc = (dados.obrigacoesCaixa || []).find(o => /fatura/i.test(`${o.id} ${o.descricao}`))?.dia;
   const itens = cf.meses.map(m => ({ rotulo: MES3[m.mes - 1], valor: m.total, dica: `${MES3[m.mes - 1]}/${String(m.ano).slice(2)}: ${brl(m.total)} já comprometidos` }));
@@ -537,13 +537,13 @@ function proximasFaturas({ cf }, dados, abertos = new Set(), gh = false) {
     const ultimo = new Date(m.ano, m.mes, 0).getDate();
     const pag = new Date(m.ano, m.mes, 1);
     const parcelas = [...m.ativas].map(p => {
-      const ipD = indiceDe(p.nome), orig = ipD >= 0 ? lista[ipD] : null;
+      const ipD = indiceDe(p.nome, p.valor), orig = ipD >= 0 ? lista[ipD] : null;
       return { p, data: orig ? orig.dataCompra || dataDaCompra(orig.item, dados.periodo, orig.atual) : '' };
     }).sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.p.valor - a.p.valor).map(({ p, data }) => {
       const { num, tot } = parcelaNoMes(p, m.chave) || {};
       const ultima = p.ultimaParcela === m.chave;
-      const dentro = `<span>${esc(nomeCurto(p.nome))} ${num ? `<small class="suave">${num}/${tot}</small>` : ''}${data ? ` <small class="suave">${esc(data.slice(8, 10))}/${esc(data.slice(5, 7))}</small>` : ''}${ultima ? ' <small class="selo-ultima">última</small>' : ''}</span><b>${brl(p.valor)}</b>`;
-      const ip = gh ? indiceDe(p.nome) : -1;
+      const dentro = `<span>${esc(nomeCurto(p.nome))} ${num ? `<small class="suave">${num}/${tot}</small>` : ''}${data ? ` <small class="suave">compra ${esc(quandoCompra(data))}</small>` : ''}${ultima ? ' <small class="selo-ultima">última</small>' : ''}</span><b>${brl(p.valor)}</b>`;
+      const ip = gh ? indiceDe(p.nome, p.valor) : -1;
       return { data, html: ip >= 0 ? `<li class="tocavel"><button type="button" class="linha-botao" data-parcelamento="${ip}">${dentro}</button></li>` : `<li>${dentro}</li>` };
     });
     // v11.12 (o Bruno: "como na planilha, da compra mais recente até as mais antigas"): compras e parcelas juntas, por data
@@ -1928,7 +1928,8 @@ export function tudoV10(aba, grupos, doLugar, abertos, args = []) {
   // explicações fixas ("Como ler isso"): no fim, recolhidas — é o único lugar onde o texto fica atrás de um toque
   const exp = lugares.flat().filter(b => b.explicacao);
   if (exp.length) partes.push(`${secaoCv('Entenda', { contagem: exp.length })}<div class="tudo-lista">${exp.map((b, j) => `<details class="tudo-item" data-chave="tudo:entenda:${aba}:${j}"${abertos?.has(`tudo:entenda:${aba}:${j}`) ? ' open' : ''}><summary><span class="ic-tile">${svg(IC_TUDO.aviso)}</span><span class="li-txt"><b>${esc(b.titulo)}</b></span>${svg('<path d="m9 6 6 6-6 6"/>', 'tudo-seta')}</summary><div class="tudo-corpo"><div class="pn-p">${b.corpo}</div></div></details>`).join('')}</div>`);
-  return partes.length ? topo + indice + partes.join('') : '<p class="cv-nota">Nada do painel sobre este assunto.</p>';
+  // v11.20: os assuntos num contêiner próprio — no computador largo ele vira duas colunas, e o índice continua fixo em cima
+  return partes.length ? `${topo}${indice}<div class="tudo-colunas">${partes.join('')}</div>` : '<p class="cv-nota">Nada do painel sobre este assunto.</p>';
 }
 
 // v9.29: o que vai para "Tudo do painel" — um grupo por sub-aba de antes. As peças do app que as telas novas já mostram
@@ -2087,7 +2088,7 @@ function cartaoTelaCv(m, dados, ctx, o) {
     // v11.12 (o Bruno: "da compra mais recente até as mais antigas, como na planilha"): compras e parcelas juntas, por data
     `<p class="cv-resumo"><b>${esc(brl(f.total))}</b> já comprometido</p>${listaCv([
       ...[...(dados.faturaProximoCiclo?.ciclo === f.chave ? dados.faturaProximoCiclo.comprasNovas || [] : []).map(cp => ({ data: cp.data || '', html: linhaCv({ icone: iconeCategoria(cp.cat || 'Others', 'peq'), titulo: cp.descricao, sub: esc(`compra ${String(cp.data || '').slice(8, 10)}/${String(cp.data || '').slice(5, 7)}`), valor: esc(brl(cp.valor)) }) })),
-        ...f.ativas.map(pc => { const d = dataDaParcela(dados, pc.nome); return { data: d, html: linhaCv({ titulo: nomeCurto(pc.nome), sub: esc([(n => (n ? `parcela ${n.num}/${n.tot}${n.num === n.tot ? ' · última' : ''}` : pc.atual ? `parcela ${pc.atual}` : ''))(parcelaNoMes(pc, f.chave)), d ? `compra ${d.slice(8, 10)}/${d.slice(5, 7)}` : ''].filter(Boolean).join(' · ')), valor: esc(brl(pc.valor)) }) }; })]
+        ...f.ativas.map(pc => { const d = dataDaParcela(dados, pc.nome, pc.valor); return { data: d, html: linhaCv({ titulo: nomeCurto(pc.nome), sub: esc([(n => (n ? `parcela ${n.num}/${n.tot}${n.num === n.tot ? ' · última' : ''}` : pc.atual ? `parcela ${pc.atual}` : ''))(parcelaNoMes(pc, f.chave)), d ? `compra ${quandoCompra(d)}` : ''].filter(Boolean).join(' · ')), valor: esc(brl(pc.valor)) }) }; })]
         .sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(x => x.html),
       ...[...(m.cf.recorrentes || [])].sort((a, b) => (b.dia || 0) - (a.dia || 0)).map(r => linhaCv({ titulo: nomeCurto(r.cat || r.nome || 'Recorrente'), sub: esc(`todo mês${r.dia ? ` · dia ${r.dia}` : ''}`), valor: esc(brl(r.media ?? r.valor ?? 0)) })),
     ])}`)));
@@ -2640,7 +2641,7 @@ function detalheCategoria(dados, cat, total, id, gh, compras = comprasDaFatura(d
   const nome = nomeCategoria(cat);
   const itens = compras.filter(i => i.categoria === nome).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const soma = itens.reduce((s, i) => s - i.valor, 0), resto = Math.round((total - soma) * 100) / 100;
-  const linhas = itens.map(i => { const [k, v] = Object.entries(i.abrir || {})[0] || []; return linhaCv({ titulo: i.descricao, sub: esc([i.data ? `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}` : '', i.detalhe].filter(Boolean).join(' · ')),
+  const linhas = itens.map(i => { const [k, v] = Object.entries(i.abrir || {})[0] || []; return linhaCv({ titulo: i.descricao, sub: esc([i.data && !/^parcela/.test(i.detalhe || '') ? `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}` : '', i.detalhe].filter(Boolean).join(' · ')),
     valor: `${i.valor > 0 ? '−' : ''}${esc(brl(Math.abs(i.valor)))}`, attr: gh && ABRIR_FATURA[k] ? `${ABRIR_FATURA[k]}="${esc(v)}"` : '' }); });
   return detalheCv(id, nome, `<p class="cv-resumo"><b>${esc(brl(total))}</b> no cartão este mês${itens.length ? ` · ${itens.length} ${itens.length === 1 ? 'lançamento' : 'lançamentos'}` : ''}</p>
     ${linhas.length ? listaCv(linhas) : ''}${resto > 0.01 ? `<p class="cv-nota">${esc(brl(resto))} o Claude registrou só como total, sem cada compra (vem assim da fatura do Itaú).</p>` : ''}${!linhas.length && resto <= 0.01 ? '<p class="cv-nota">Nenhuma compra nesta categoria.</p>' : ''}${gh && linhas.length ? '<p class="cv-nota">Toque numa compra para corrigir.</p>' : ''}`);
@@ -2649,9 +2650,20 @@ function detalheCategoria(dados, cat, total, id, gh, compras = comprasDaFatura(d
 const comprasDaFatura = dados => composicaoFatura(dados).grupos.flatMap(g => g.itens);
 
 // a data da compra de uma parcela do painel (o nome dela é o começo do texto do parcelamento guardado)
-function dataDaParcela(dados, nome) {
+// v11.20: duas compras com o mesmo nome (as duas da Samsung): o valor da parcela decide qual é — antes valia sempre a primeira
+function indiceParcelamento(lista, nome, valor) {
+  const base = String(nome || '').replace(/\s*—\s*parcela.*$/i, '');
+  const cands = lista.map((x, i) => [x, i]).filter(([x]) => String(x.item || '').startsWith(base));
+  if (cands.length > 1 && Number.isFinite(valor)) {
+    const v = Number(valor).toFixed(2).replace('.', ',');
+    const certo = cands.find(([x]) => (Number.isFinite(x.valor) ? Math.abs(x.valor - valor) < 0.005 : String(x.item).replace(/\./g, '').includes(v)));
+    if (certo) return certo[1];
+  }
+  return cands.length ? cands[0][1] : -1;
+}
+function dataDaParcela(dados, nome, valor) {
   const lista = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau')?.parcelamentos || [];
-  const p = lista.find(x => String(x.item || '').startsWith(String(nome || '').replace(/\s*—\s*parcela.*$/i, '')));
+  const p = lista[indiceParcelamento(lista, nome, valor)];
   return p ? p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual) : '';
 }
 

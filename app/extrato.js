@@ -15,13 +15,25 @@ const dataDoDia = (periodo, dia) => (dia ? `${periodo}-${String(dia).padStart(2,
 // caixa em novembro) é deste ano/do próximo — antes virava o mesmo mês do ano passado e ia para o fim da lista
 export function dataDaCompra(item, periodo, atual = '') {
   const m = String(item || '').match(/compra\s+(\d{1,2})\/(\d{1,2})/i);
-  if (!m || !periodo) return '';
+  if (!periodo) return '';
+  if (!m) {
+    // v11.20 (o Bruno: "você sabe quando foi feita a compra pelo número da parcela"): a parcela n na fatura do mês do
+    // painel → a 1ª foi n − 1 meses antes, e a fatura de um mês tem as compras daquele mês. Só o mês ("AAAA-MM"; o dia
+    // não dá para saber); o Bruno pode pôr o dia certo no editor da parcela.
+    const n = Number(String(atual).match(/^(\d+)\s*\//)?.[1]);
+    if (!n) return '';
+    const [a0, m0] = periodo.split('-').map(Number), k = a0 * 12 + m0 - 1 - (n - 1);
+    return `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
+  }
   const [a, mp] = periodo.split('-').map(Number);
   const mes = Number(m[2]);
   const seguinte = mes === (mp % 12) + 1 && /^1\//.test(String(atual));
   const ano = seguinte ? (mp === 12 ? a + 1 : a) : mes > mp ? a - 1 : a;
   return `${ano}-${String(mes).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
+// v11.20: a data da compra para mostrar — "06/10/26" ou, quando só o mês é conhecido (pela parcela), "jun/25"
+const MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+export const quandoCompra = d => (!d ? '' : d.length === 7 ? `${MESES3[Number(d.slice(5, 7)) - 1]}/${d.slice(2, 4)}` : `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`);
 // "Loja — parcela R$X" ou, sem a palavra parcela, o último valor do texto ("Leiturinha — Theo — R$42,19")
 const valorParcela = p => (Number.isFinite(p.valor) ? p.valor : Number((String(p.item || '').match(/parcela\s*R\$\s*([\d.]+,\d{2})/i) || String(p.item || '').match(/R\$\s*([\d.]+,\d{2})(?!.*R\$)/))?.[1].replace(/\./g, '').replace(',', '.')) || 0);
 
@@ -58,7 +70,8 @@ export function extratoDoMes(dados) {
       const loja = String(p.item || '').replace(/\s*—\s*parcela.*$/i, '');
       // v9.6: categoria gravada ou, sem ela, o palpite pelo nome da loja (o Bruno pode trocar no editor)
       const cat = p.cat || adivinharCategoria(loja.replace(/\s*\(compra.*$/, ''));
-      itens.push({ chave: `parcela|${p.item}`, tipo: 'cartao', data: p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual), descricao: loja, detalhe: `parcela ${p.atual || ''}`.trim(), categoria: cat ? nomeCategoria(cat) : '', valor: -v, abrir: { parcelamento: ip } });
+      const dataP = p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual);
+      itens.push({ chave: `parcela|${p.item}`, tipo: 'cartao', data: dataP, descricao: loja, detalhe: [`parcela ${p.atual || ''}`.trim(), quandoCompra(dataP) && `compra ${quandoCompra(dataP)}`].filter(Boolean).join(' · '), categoria: cat ? nomeCategoria(cat) : '', valor: -v, abrir: { parcelamento: ip } });
     }
     for (const [ia, s] of (cartao.assinaturas || []).entries()) {
       if (app.some(r => r.recorrente && r.descricao === s.nome) || s.foraDoMes === dados.periodo) continue; // fora só deste mês: não está nesta fatura
