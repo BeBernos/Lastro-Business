@@ -36,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.17.0';
+const VERSAO_APP = '11.18.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -1601,6 +1601,8 @@ async function configHtml() {
     ${itemChave('lembretes', 'sino', 'Lembretes de contas', 'Na véspera e no dia de cada conta', !!estado.lembretes)}
     ${itemMenu('protecao', 'cadeado', 'Proteção do app', estado.salvo?.modo === 'senha' ? 'Senha da família a cada abertura' : 'Digital a cada abertura · trancar agora')}
     ${itemMenu('senha', 'chave', 'Senha da família', estado.cofre?.senha ? 'Ver, copiar ou enviar para o outro celular' : 'Criar uma nova senha')}
+    ${DEMO ? '' : estado.github || estado.pluggy || estado.binance ? itemMenu('levar', 'enviar', 'Levar para outro aparelho', 'Publicação, Itaú e Binance, com um código') : ''}
+    ${DEMO ? '' : itemMenu('trazer', 'atualizar', 'Trazer de outro aparelho', 'Digite o código do aparelho já configurado')}
     ${estado.instalar ? itemMenu('instalar', 'instalar', 'Instalar na tela inicial', 'Abre como app, sem barra do navegador') : ''}
     ${DEMO ? '' : estado.github ? `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Token do GitHub', token)}` : `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Configurar publicação', 'Só no celular de quem lança (token do GitHub)')}`}
     <p class="grupo">Suporte</p>
@@ -1650,6 +1652,8 @@ function ligarMenu(folha) {
     projeto: abrirInstrucoesProjeto,
     conector: () => abrirConector(),
     paineisTeste: mandarPaineis,
+    levar: abrirLevarAparelho,
+    trazer: abrirTrazerAparelho,
     senha: abrirSenhaFamilia,
     sair: async () => {
       if (!(await confirmar({ titulo: 'Apagar os dados deste aparelho?', texto: 'O painel e a senha saem deste celular. A versão publicada continua intacta.', sim: 'Apagar deste aparelho', perigo: true }))) return;
@@ -3231,10 +3235,71 @@ async function enviarFeedback(gh, entradas) {
 async function enviarPeloConector(entradas) {
   const c = estado.cofre;
   const ideias = entradas.map(({ em, texto, tela, versao, imagens }) => ({ em, texto, tela, versao, imagens }));
-  const envelope = await cifrar({ ideias }, c.chave, b64.para(c.sal), c.iteracoes);
-  const r = await fetch('mcp/ideia', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ envelope }) });
+  await pedirSemToken('ideia', { envelope: await cifrar({ ideias }, c.chave, b64.para(c.sal), c.iteracoes) });
+}
+// v11.18: rotas do Worker que não pedem o token do GitHub (a prova é a chave da família no envelope)
+async function pedirSemToken(acao, corpo) {
+  const r = await fetch(`mcp/${acao}`, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `o servidor respondeu ${r.status}`);
+  return j;
+}
+
+// ---------- v11.18 (A3, parte 2): levar a configuração deste aparelho para outro ----------
+// Publicação (token do GitHub), Itaú e Binance — e a ordem dos valores e da faixa do Hoje — vão cifrados com a chave da
+// família para o Worker, sob um código de 6 números que vale 10 minutos e uma vez só. O outro aparelho, já aberto com a
+// senha da família, digita o código, abre e guarda tudo como se tivesse sido configurado nele.
+const LOCAIS_LEVAR = ['lastro-ordem-itau', 'lastro-ordem-relance', 'lastro-conector'];
+async function abrirLevarAparelho() {
+  const folha = abrirFolha(`<h2>Levar para outro aparelho</h2>
+    <p class="meta">Leva a publicação (token do GitHub), o Itaú e a Binance deste aparelho para outro, cifrados com a senha da família. No outro aparelho, abra o Lastro com a senha da família.</p>
+    <div id="levarCorpo"><p class="meta">Preparando…</p></div>`);
+  const corpo = folha.querySelector('#levarCorpo');
+  try {
+    const gh = await lerGithub().catch(() => null);
+    const pacote = { github: gh?.token ? { repo: gh.repo, branch: gh.branch, caminho: gh.caminho, token: gh.token } : null,
+      pluggy: await banco.ler('pluggy').catch(() => null), binance: await banco.ler('binance').catch(() => null), locais: {} };
+    for (const k of LOCAIS_LEVAR) { try { const v = localStorage.getItem(k); if (v != null) pacote.locais[k] = v; } catch { /* sem armazenamento */ } }
+    const itens = [pacote.github && 'publicação', pacote.pluggy && 'Itaú', pacote.binance && 'Binance'].filter(Boolean);
+    if (!itens.length) throw new Error('este aparelho não tem publicação, Itaú nem Binance para levar');
+    const c = estado.cofre;
+    const { codigo } = await pedirSemToken('levar', { envelope: await cifrar(pacote, c.chave, b64.para(c.sal), c.iteracoes) });
+    corpo.innerHTML = `<p class="codigo-levar num">${esc(codigo.replace(/(\d{3})(\d{3})/, '$1 $2'))}</p>
+      <p class="meta">No outro aparelho: menu ⋮ → Configurações → <b>Trazer de outro aparelho</b> e digite este código. Vale 10 minutos e uma vez só. Vai junto: ${esc(itens.join(', '))}.</p>`;
+  } catch (e) {
+    corpo.innerHTML = `<p class="erro">Não deu: ${esc(e.message)}.</p>`;
+  }
+}
+function abrirTrazerAparelho() {
+  const folha = abrirFolha(`<h2>Trazer de outro aparelho</h2>
+    <p class="meta">No aparelho que já está configurado: menu ⋮ → Configurações → Levar para outro aparelho. Ele mostra um código de 6 números.</p>
+    <form id="formTrazer"><label for="trazerCod">Código</label>
+      <input class="campo num" id="trazerCod" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+      <p class="erro" id="trazerErro"></p><button class="btn prim">Trazer</button></form>`);
+  folha.querySelector('#formTrazer').onsubmit = async e => {
+    e.preventDefault();
+    const botao = e.currentTarget.querySelector('button'), erro = folha.querySelector('#trazerErro');
+    const codigo = folha.querySelector('#trazerCod').value.replace(/\D/g, '');
+    if (codigo.length !== 6) { erro.textContent = 'O código tem 6 números.'; return; }
+    botao.disabled = true;
+    erro.textContent = '';
+    try {
+      const { envelope } = await pedirSemToken('trazer', { codigo });
+      let p;
+      try { p = await decifrar(envelope, estado.cofre.chave); } catch { throw new Error('o código veio de um aparelho com outra senha da família'); }
+      const feito = [];
+      if (p.github?.token) { await gravarGithub(p.github); estado.github = true; feito.push('publicação'); }
+      if (p.pluggy) { await banco.gravar('pluggy', p.pluggy); estado.pluggy = true; feito.push('Itaú'); }
+      if (p.binance) { await banco.gravar('binance', p.binance); estado.binance = true; feito.push('Binance'); }
+      for (const [k, v] of Object.entries(p.locais || {})) { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } }
+      fecharFolha();
+      aviso({ titulo: 'Aparelho configurado', detalhe: `Veio: ${feito.join(', ') || 'nada novo'}.` }, { tom: 'ok' });
+      renderizarApp(estado.aba, { remendo: true });
+    } catch (err) {
+      botao.disabled = false;
+      erro.textContent = `Não deu: ${err.message}.`;
+    }
+  };
 }
 async function abrirFeedback() {
   const lista = (await banco.ler('feedback').catch(() => null)) || [];

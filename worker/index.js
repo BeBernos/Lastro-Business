@@ -71,6 +71,25 @@ export class Avisos extends DurableObject {
     await this.ctx.storage.delete(`rascunho:${arquivo}`);
   }
 
+  // v11.18: configuração levada de um aparelho para outro (cifrada com a chave da família), por um código de 6 números
+  // que vale 10 minutos e uma vez só; os vencidos saem a cada gravação
+  async guardarLevar(envelope) {
+    const agora = Date.now();
+    const velhos = [...(await this.ctx.storage.list({ prefix: 'levar:' })).entries()].filter(([, v]) => v.ate < agora).map(([k]) => k);
+    if (velhos.length) await this.ctx.storage.delete(velhos.slice(0, 128));
+    let codigo;
+    do codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
+    while (await this.ctx.storage.get(`levar:${codigo}`));
+    await this.ctx.storage.put(`levar:${codigo}`, { envelope, ate: agora + 10 * 60000 });
+    return codigo;
+  }
+
+  async tomarLevar(codigo) {
+    const v = await this.ctx.storage.get(`levar:${codigo}`);
+    if (v) await this.ctx.storage.delete(`levar:${codigo}`);
+    return v && v.ate >= Date.now() ? v.envelope : null;
+  }
+
   // Par de chaves VAPID, criado no primeiro uso e guardado aqui (nada para configurar à mão).
   async vapid() {
     let k = await this.ctx.storage.get('vapid');
@@ -244,7 +263,7 @@ export default {
       if (pathname.startsWith('/pluggy/')) return repassarPluggy(request, env);
       // v9.10: conector MCP do Claude (mcp.js). Ligar/ver/desligar vêm do app com o token do GitHub; o servidor MCP fica
       // em /mcp/<segredo>, o endereço que o Bruno cola em claude.ai → Conectores.
-      const conector = pathname.match(/^\/mcp\/(ligar|estado|desligar|rascunho|ideia)$/); // v11.17: ideia = de aparelho sem token
+      const conector = pathname.match(/^\/mcp\/(ligar|estado|desligar|rascunho|ideia|levar|trazer)$/); // v11.17–18: ideia, levar e trazer = de aparelho sem token
       if (conector && request.method === 'POST') return await rotaConector(conector[1], request, env, caixa(env));
       const mcp = pathname.match(/^\/mcp\/([A-Za-z0-9_-]{20,})$/);
       if (mcp) return await servidorMcp(mcp[1], request, caixa(env));

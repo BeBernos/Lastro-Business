@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.18.0': [
+    ['Levar a configuração para outro aparelho', 'Em menu ⋮ → Configurações → Levar para outro aparelho, o Lastro mostra um código de 6 números. No outro aparelho (aberto com a senha da família): Configurações → Trazer de outro aparelho e digite o código. Vão juntos a publicação, o Itaú e a Binance, cifrados. O código vale 10 minutos e uma vez só.', 'nova'],
+  ],
   '11.17.0': [
     ['Ideias de qualquer aparelho', 'Ideias e feedback (menu ⋮) agora chegam à lista do Claude de qualquer aparelho — o celular do Rafael ou um computador sem o token do GitHub. Vão cifradas com a senha da família; sem internet, ficam guardadas e vão na próxima.', 'nova'],
   ],

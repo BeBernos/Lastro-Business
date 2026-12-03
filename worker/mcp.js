@@ -87,14 +87,30 @@ async function publicar(cfg, arquivos, mensagem) {
 // Quem não tem o token do GitHub manda as ideias cifradas com a chave da família; abrir com a chave do conector é a prova
 // de que vêm da família. Vão para feedback/ideias.md (e os prints para feedback/imagens/) num commit só.
 const erroComStatus = (msg, status) => Object.assign(new Error(msg), { status });
-export async function anotarIdeias(cfg, envelope) {
+async function abrirDaFamilia(cfg, envelope, oque) {
   if (!cfg) throw erroComStatus('o conector do Claude está desligado', 409);
-  let conteudo;
   try {
-    conteudo = await decifrar(envelope, await importarChave(b64.para(cfg.chave)));
+    return await decifrar(envelope, await importarChave(b64.para(cfg.chave)));
   } catch {
-    throw erroComStatus('esta ideia não veio com a chave da família', 403);
+    throw erroComStatus(`${oque} não veio com a chave da família`, 403);
   }
+}
+// v11.18 (A3, parte 2): levar a configuração (cifrada) para outro aparelho por um código; o Worker não a lê, só confere
+// que abre com a chave da família (assim ninguém de fora enche o armazém)
+export async function semToken(acao, cfg, corpo, armazem) {
+  if (acao === 'ideia') return anotarIdeias(cfg, corpo.envelope);
+  if (acao === 'levar') {
+    if (JSON.stringify(corpo.envelope || '').length > 100000) throw erroComStatus('configuração grande demais', 413);
+    await abrirDaFamilia(cfg, corpo.envelope, 'esta configuração');
+    return { codigo: await armazem.guardarLevar(corpo.envelope) };
+  }
+  if (!/^\d{6}$/.test(String(corpo.codigo || ''))) throw erroComStatus('o código tem 6 números', 400);
+  const envelope = await armazem.tomarLevar(String(corpo.codigo));
+  if (!envelope) throw erroComStatus('código não encontrado ou vencido — gere outro no aparelho configurado', 404);
+  return { envelope };
+}
+export async function anotarIdeias(cfg, envelope) {
+  const conteudo = await abrirDaFamilia(cfg, envelope, 'esta ideia');
   const ideias = (conteudo?.ideias || []).filter(x => typeof x?.texto === 'string' && x.texto.trim()).slice(0, 20)
     .map(x => ({ em: String(x.em || new Date().toISOString()), texto: x.texto.slice(0, 1500), tela: x.tela ? String(x.tela).slice(0, 120) : null, versao: String(x.versao || '?').slice(0, 20), imagens: (x.imagens || []).slice(0, 3) }));
   if (!ideias.length) throw erroComStatus('nenhuma ideia para anotar', 400);
@@ -139,9 +155,9 @@ export async function rotaConector(acao, request, env, armazem) {
     await armazem.gravarConector(cfg);
     return json({ ligado: true, url: `${origem}/mcp/${cfg.segredo}`, em: cfg.em });
   }
-  if (acao === 'ideia') { // v11.17: sem token — a prova é a chave da família (anotarIdeias)
+  if (['ideia', 'levar', 'trazer'].includes(acao)) { // v11.17–18: sem token — a prova é a chave da família no envelope
     try {
-      return json(await anotarIdeias(guardado, corpo.envelope));
+      return json(await semToken(acao, guardado, corpo, armazem));
     } catch (e) {
       return json({ erro: String(e.message || e) }, e.status && e.status < 500 ? e.status : 502);
     }
