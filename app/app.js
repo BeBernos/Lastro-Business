@@ -3,6 +3,7 @@ import { banco } from './banco.js';
 import { aplicarDados, extrairDados, lerArquivo, mesBonito, resumo } from './painel.js';
 import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
 import { ligarOrdenar } from './ordenar.js';
+import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from './feedback.js';
 import { aplicarCarteira, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
 import { contexto, lerMotor, proximasContas } from './resumo.js';
 import { ABAS, htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, situacoesMais, SUBABAS, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
@@ -35,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.16.0';
+const VERSAO_APP = '11.17.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -3185,15 +3186,9 @@ function mostrarNovidades() {
 
 // ---------- v8.6: ideias e feedback ----------
 // O Bruno anota melhorias no app; vão para feedback/ideias.md no repositório (fora de app/: não fica no site), que o
-// Claude lê antes de mexer no app (CLAUDE.md). Sem token (Rafael) ficam no celular, com Compartilhar para mandar ao Bruno.
-const CAMINHO_FEEDBACK = 'feedback/ideias.md';
-const CABECALHO_FEEDBACK = '# Ideias e feedback do Lastro\n\nAnotadas no app (menu ⋮ → Ideias e feedback). O Claude lê esta lista no começo de cada sessão\ne marca [x] o que já entrou numa versão (com o número dela).\n';
-const linhaFeedback = f => {
-  const d = new Date(f.em);
-  const quando = `${d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} ${d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}`;
-  const prints = (f.links || []).map((l, i) => ` ![print ${i + 1}](${l})`).join('');
-  return `- [ ] ${f.texto.replace(/\s*\n\s*/g, ' / ')}${prints}\n  <sub>${quando} · v${f.versao}${f.tela ? ` · ${f.tela}` : ''}</sub>`;
-};
+// Claude lê antes de mexer no app (CLAUDE.md). Sem token (Rafael, computador sem configurar): desde a v11.17 vão cifradas
+// com a chave da família para o Worker, que grava na mesma lista pelo conector (enviarPeloConector); sem o conector
+// ligado, ficam no aparelho, com Compartilhar. O formato da lista está em feedback.js (o Worker usa o mesmo).
 // v9.15: prints junto da ideia (pedido do Bruno, 07/11). Encolhe para JPEG de até 1280 px antes de guardar/enviar.
 const MAX_PRINTS = 3;
 async function encolherImagem(arquivo) {
@@ -3220,7 +3215,7 @@ function ideiasAbertas(md) {
 async function enviarFeedback(gh, entradas) {
   // os prints vão antes, num commit só; a lista (com os links) vai depois pelo caminho de sempre, que confere o sha
   const prints = entradas.flatMap(f => (f.imagens || []).map((base64, i) => {
-    const nome = `imagens/${f.em.replace(/[^0-9]/g, '').slice(0, 14)}-${i + 1}.jpg`;
+    const nome = nomePrint(f.em, i);
     (f.links = f.links || [])[i] = nome;
     return { caminho: `feedback/${nome}`, base64 };
   }));
@@ -3232,6 +3227,15 @@ async function enviarFeedback(gh, entradas) {
   const resp = await fetch(url, { method: 'PUT', headers: cab, body: JSON.stringify(corpo) });
   if (!resp.ok) throw erroGithub(resp);
 }
+// v11.17 (A3): a ideia vai cifrada com a chave da família; o Worker só aceita o que ele consegue abrir com a chave do conector
+async function enviarPeloConector(entradas) {
+  const c = estado.cofre;
+  const ideias = entradas.map(({ em, texto, tela, versao, imagens }) => ({ em, texto, tela, versao, imagens }));
+  const envelope = await cifrar({ ideias }, c.chave, b64.para(c.sal), c.iteracoes);
+  const r = await fetch('mcp/ideia', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ envelope }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `o servidor respondeu ${r.status}`);
+}
 async function abrirFeedback() {
   const lista = (await banco.ler('feedback').catch(() => null)) || [];
   const r = $('resumo');
@@ -3240,16 +3244,16 @@ async function abrirFeedback() {
   const pendentes = lista.filter(f => !f.enviado);
   const folha = abrirFolha(`
     <h2>Ideias e feedback</h2>
-    <p class="meta">${DEMO ? 'Na demonstração, fica neste aparelho.' : estado.github ? 'Vai para a lista que o Claude lê antes de cada versão nova do app.' : 'Fica neste celular; toque em Compartilhar para mandar ao Bruno.'} Não escreva senhas nem números da conta.</p>
+    <p class="meta">${DEMO ? 'Na demonstração, fica neste aparelho.' : estado.github ? 'Vai para a lista que o Claude lê antes de cada versão nova do app.' : 'Vai para a lista que o Claude lê (pelo conector do Claude). Sem internet ou com o conector desligado, fica neste aparelho.'} Não escreva senhas nem números da conta.</p>
     <form id="formFb">
       <label for="fbTexto">O que melhorar?</label>
       <textarea class="campo area-nota" id="fbTexto" rows="4" maxlength="1500" placeholder="Ex.: na Agenda, queria ver o total da semana" required></textarea>
       <label for="fbImg">Prints (opcional, até ${MAX_PRINTS})</label>
       <input type="file" class="campo" id="fbImg" accept="image/*" multiple>
-      <p class="nota" id="fbImgNota">${estado.github ? 'Vão para o repositório privado, junto da ideia.' : 'Ficam neste celular e vão junto ao compartilhar.'}</p>
+      <p class="nota" id="fbImgNota">${estado.github ? 'Vão para o repositório privado, junto da ideia.' : 'Vão junto da ideia, cifradas.'}</p>
       ${tela ? `<label class="marcar"><input type="checkbox" id="fbTela" checked><span>Sobre a tela que estava aberta<small>${esc(tela)}</small></span></label>` : ''}
       <p class="erro" id="fbErro"></p>
-      <button class="btn prim" id="fbOk">${estado.github ? 'Enviar' : 'Guardar'}</button>
+      <button class="btn prim" id="fbOk">${DEMO ? 'Guardar' : 'Enviar'}</button>
     </form>
     ${!estado.github && lista.length && navigator.share ? '<button type="button" class="btn" id="fbCompartilhar">Compartilhar as anotações</button>' : ''}
     ${!estado.github && lista.length ? `<p class="grupo">Anotadas neste celular</p>
@@ -3297,6 +3301,16 @@ async function abrirFeedback() {
     const todas = [...lista, nova];
     await banco.gravar('feedback', todas);
     if (!estado.github || DEMO) {
+      // v11.17 (A3): sem token, vai cifrada pelo Worker (o conector grava na lista); sem conector ou sem internet, fica aqui
+      if (!DEMO && estado.cofre?.chave) {
+        const aEnviar = todas.filter(f => !f.enviado);
+        try {
+          await enviarPeloConector(aEnviar);
+          await banco.gravar('feedback', todas.filter(f => !aEnviar.includes(f)));
+          fecharFolha();
+          return aviso({ titulo: aEnviar.length === 1 ? 'Ideia enviada' : `${aEnviar.length} ideias enviadas`, detalhe: 'Está na lista do Claude para a próxima versão.' }, { tom: 'ok' });
+        } catch { /* fica guardada neste aparelho, como antes */ }
+      }
       fecharFolha();
       return aviso({ titulo: 'Ideia guardada neste aparelho', detalhe: DEMO ? 'Na demonstração, nada sai do aparelho.' : 'Menu ⋮ → Ideias e feedback → Compartilhar para mandar ao Bruno.' }, { tom: 'ok' });
     }

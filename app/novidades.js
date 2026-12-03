@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.17.0': [
+    ['Ideias de qualquer aparelho', 'Ideias e feedback (menu ⋮) agora chegam à lista do Claude de qualquer aparelho — o celular do Rafael ou um computador sem o token do GitHub. Vão cifradas com a senha da família; sem internet, ficam guardadas e vão na próxima.', 'nova'],
+  ],
   '11.16.0': [
     ['"Tudo do painel" virou Detalhes', 'No fim de cada tela, Detalhes traz tudo o que o Claude escreveu. Agora tem uma busca e atalhos para cada assunto, que ficam no topo enquanto você rola.', 'melhoria'],
     ['Sem número repetido', 'Os Detalhes não repetem mais o saldo da conta, as categorias e as recorrentes, que já estão no Mês. O saldo que aparece lá é o mesmo do topo.', 'correcao'],

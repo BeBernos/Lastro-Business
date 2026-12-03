@@ -244,7 +244,7 @@ export default {
       if (pathname.startsWith('/pluggy/')) return repassarPluggy(request, env);
       // v9.10: conector MCP do Claude (mcp.js). Ligar/ver/desligar vêm do app com o token do GitHub; o servidor MCP fica
       // em /mcp/<segredo>, o endereço que o Bruno cola em claude.ai → Conectores.
-      const conector = pathname.match(/^\/mcp\/(ligar|estado|desligar|rascunho)$/);
+      const conector = pathname.match(/^\/mcp\/(ligar|estado|desligar|rascunho|ideia)$/); // v11.17: ideia = de aparelho sem token
       if (conector && request.method === 'POST') return await rotaConector(conector[1], request, env, caixa(env));
       const mcp = pathname.match(/^\/mcp\/([A-Za-z0-9_-]{20,})$/);
       if (mcp) return await servidorMcp(mcp[1], request, caixa(env));

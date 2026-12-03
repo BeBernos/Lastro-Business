@@ -12,6 +12,7 @@
 
 import { b64, cifrar, decifrar, importarChave, salDo } from '../app/cofre.js';
 import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial } from '../app/parcial.js';
+import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
 const VERSAO = '9.17.0';
 const ARQ = { caixa: { re: /(<script[^>]*id=["']cashflow-data["'][^>]*>)([\s\S]*?)(<\/script>)/i }, carteira: { re: /(<script[^>]*id=["']carteira-data["'][^>]*>)([\s\S]*?)(<\/script>)/i } };
@@ -69,7 +70,9 @@ async function publicar(cfg, arquivos, mensagem) {
     const ref = await api(`/git/ref/heads/${encodeURIComponent(cfg.branch)}`);
     const pai = ref.object.sha;
     const base = await api(`/git/commits/${pai}`);
-    const arvore = await api('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: base.tree.sha, tree: arquivos.map(a => ({ path: a.caminho, mode: '100644', type: 'blob', content: JSON.stringify(a.envelope) })) }) });
+    // v11.17: arquivos pode ser uma função do commit de base (a lista de ideias é lida dele); blob = já enviado (print)
+    const lista = typeof arquivos === 'function' ? await arquivos(pai) : arquivos;
+    const arvore = await api('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: base.tree.sha, tree: lista.map(a => ({ path: a.caminho, mode: '100644', type: 'blob', ...(a.blob ? { sha: a.blob } : { content: a.texto ?? JSON.stringify(a.envelope) }) })) }) });
     const commit = await api('/git/commits', { method: 'POST', body: JSON.stringify({ message: mensagem, tree: arvore.sha, parents: [pai] }) });
     try {
       await api(`/git/refs/heads/${encodeURIComponent(cfg.branch)}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
@@ -78,6 +81,40 @@ async function publicar(cfg, arquivos, mensagem) {
       if (e.status !== 422 || tentativa) throw e;
     }
   }
+}
+
+// ---------- v11.17 (A3): ideias de qualquer aparelho ----------
+// Quem não tem o token do GitHub manda as ideias cifradas com a chave da família; abrir com a chave do conector é a prova
+// de que vêm da família. Vão para feedback/ideias.md (e os prints para feedback/imagens/) num commit só.
+const erroComStatus = (msg, status) => Object.assign(new Error(msg), { status });
+export async function anotarIdeias(cfg, envelope) {
+  if (!cfg) throw erroComStatus('o conector do Claude está desligado', 409);
+  let conteudo;
+  try {
+    conteudo = await decifrar(envelope, await importarChave(b64.para(cfg.chave)));
+  } catch {
+    throw erroComStatus('esta ideia não veio com a chave da família', 403);
+  }
+  const ideias = (conteudo?.ideias || []).filter(x => typeof x?.texto === 'string' && x.texto.trim()).slice(0, 20)
+    .map(x => ({ em: String(x.em || new Date().toISOString()), texto: x.texto.slice(0, 1500), tela: x.tela ? String(x.tela).slice(0, 120) : null, versao: String(x.versao || '?').slice(0, 20), imagens: (x.imagens || []).slice(0, 3) }));
+  if (!ideias.length) throw erroComStatus('nenhuma ideia para anotar', 400);
+  const api = gh(cfg);
+  const prints = [];
+  for (const x of ideias) {
+    x.links = [];
+    for (const [i, base64] of x.imagens.entries()) {
+      const b = await api('/git/blobs', { method: 'POST', body: JSON.stringify({ content: String(base64), encoding: 'base64' }) });
+      const nome = nomePrint(x.em, i);
+      x.links.push(nome);
+      prints.push({ caminho: `feedback/${nome}`, blob: b.sha });
+    }
+  }
+  await publicar(cfg, async pai => {
+    let md = CABECALHO_FEEDBACK;
+    try { md = await api(`/contents/${CAMINHO_FEEDBACK}?ref=${pai}`, { raw: true }); } catch (e) { if (e.status !== 404) throw e; }
+    return [...prints, { caminho: CAMINHO_FEEDBACK, texto: `${md.trimEnd()}\n\n${ideias.map(linhaFeedback).join('\n')}\n` }];
+  }, `Lastro: ${ideias.length === 1 ? 'ideia anotada' : `${ideias.length} ideias anotadas`} no app (sem token)`);
+  return { ok: true, anotadas: ideias.length };
 }
 
 // ---------- ligar / ver / desligar (chamadas do app, com o token do GitHub) ----------
@@ -101,6 +138,13 @@ export async function rotaConector(acao, request, env, armazem) {
     cfg.em = new Date().toISOString();
     await armazem.gravarConector(cfg);
     return json({ ligado: true, url: `${origem}/mcp/${cfg.segredo}`, em: cfg.em });
+  }
+  if (acao === 'ideia') { // v11.17: sem token — a prova é a chave da família (anotarIdeias)
+    try {
+      return json(await anotarIdeias(guardado, corpo.envelope));
+    } catch (e) {
+      return json({ erro: String(e.message || e) }, e.status && e.status < 500 ? e.status : 502);
+    }
   }
   const nome = await conferirToken({ repo: corpo.repo, token: corpo.token });
   if (guardado && nome !== guardado.repo.toLowerCase()) {
