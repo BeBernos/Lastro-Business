@@ -2106,9 +2106,10 @@ function cartaoTelaCv(m, dados, ctx, o) {
     let orc = [];
     try { orc = orcamentoDoMes(dados, ctx); } catch { /* sem orçamento */ }
     const todas = o.abertos?.has('cats-mes');
+    const compras = comprasDaFatura(dados);
     const linhas = cats.slice(0, todas ? cats.length : 5).map((x, i) => {
       const ob = orc.find(z => z.cat === x.cat || z.nome === nomeCategoria(x.cat));
-      modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-catc-${i}`, gh));
+      modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-catc-${i}`, gh, compras));
       return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, detalhe: `det-catc-${i}`,
         tom: ob ? (ob.pct >= 1 ? 'ruim' : ob.pct >= 0.8 ? 'atencao' : '') : '',
         nota: ob ? (ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}` : `orçamento ${brl(ob.limite)} · sobram ${brl(ob.sobra)}`) : '' };
@@ -2230,10 +2231,11 @@ function mesCv(m, dados, ctx, o) {
   try { orc = orcamentoDoMes(dados, ctx); } catch { /* sem orçamento */ }
   const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
   const cats = (it?.categorias || []).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
+  const compras = cats.length ? comprasDaFatura(dados) : [];
   const linhasCat = cats.map((x, i) => {
     const ob = orc.find(z => z.cat === x.cat || z.nome === nomeCategoria(x.cat));
     const tom = !ob ? '' : ob.pct >= 1 ? 'ruim' : ob.ritmo > ob.limite ? 'atencao' : '';
-    modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-cat-${i}`, !!o.github));
+    modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-cat-${i}`, !!o.github, compras));
     return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, tom, detalhe: `det-cat-${i}`,
       nota: !ob ? '' : ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}` : ob.ritmo > ob.limite ? `vai passar: no ritmo fecha em ${brl(ob.ritmo)} (orçamento ${brl(ob.limite)})` : `no ritmo · sobram ${brl(ob.sobra)}` };
   });
@@ -2633,15 +2635,18 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
 
 // v11.12 (o Bruno: "gastei ~R$ 1.250 de supermercado: tocar na categoria e ver exatamente onde"): a gaveta de uma
 // categoria do cartão com cada compra, parcela e recorrente dela; o que o Claude registrou só como total fecha a conta
-function detalheCategoria(dados, cat, total, id, gh) {
+// v11.19 (A1): `compras` = os itens da fatura, calculados uma vez por desenho (antes cada categoria refazia a fatura inteira)
+function detalheCategoria(dados, cat, total, id, gh, compras = comprasDaFatura(dados)) {
   const nome = nomeCategoria(cat);
-  const itens = composicaoFatura(dados).grupos.flatMap(g => g.itens).filter(i => i.categoria === nome).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+  const itens = compras.filter(i => i.categoria === nome).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const soma = itens.reduce((s, i) => s - i.valor, 0), resto = Math.round((total - soma) * 100) / 100;
   const linhas = itens.map(i => { const [k, v] = Object.entries(i.abrir || {})[0] || []; return linhaCv({ titulo: i.descricao, sub: esc([i.data ? `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}` : '', i.detalhe].filter(Boolean).join(' · ')),
     valor: `${i.valor > 0 ? '−' : ''}${esc(brl(Math.abs(i.valor)))}`, attr: gh && ABRIR_FATURA[k] ? `${ABRIR_FATURA[k]}="${esc(v)}"` : '' }); });
   return detalheCv(id, nome, `<p class="cv-resumo"><b>${esc(brl(total))}</b> no cartão este mês${itens.length ? ` · ${itens.length} ${itens.length === 1 ? 'lançamento' : 'lançamentos'}` : ''}</p>
     ${linhas.length ? listaCv(linhas) : ''}${resto > 0.01 ? `<p class="cv-nota">${esc(brl(resto))} o Claude registrou só como total, sem cada compra (vem assim da fatura do Itaú).</p>` : ''}${!linhas.length && resto <= 0.01 ? '<p class="cv-nota">Nenhuma compra nesta categoria.</p>' : ''}${gh && linhas.length ? '<p class="cv-nota">Toque numa compra para corrigir.</p>' : ''}`);
 }
+
+const comprasDaFatura = dados => composicaoFatura(dados).grupos.flatMap(g => g.itens);
 
 // a data da compra de uma parcela do painel (o nome dela é o começo do texto do parcelamento guardado)
 function dataDaParcela(dados, nome) {

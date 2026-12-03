@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.19.0': [
+    ['Mês mais leve', 'A tela do Mês abre de 3 a 5 vezes mais rápido: a fatura do cartão agora é conferida uma vez só, em vez de uma vez para cada categoria. Nada muda no que aparece.', 'melhoria'],
+  ],
   '11.18.0': [
     ['Levar a configuração para outro aparelho', 'Em menu ⋮ → Configurações → Levar para outro aparelho, o Lastro mostra um código de 6 números. No outro aparelho (aberto com a senha da família): Configurações → Trazer de outro aparelho e digite o código. Vão juntos a publicação, o Itaú e a Binance, cifrados. O código vale 10 minutos e uma vez só.', 'nova'],
   ],
