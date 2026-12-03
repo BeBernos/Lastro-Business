@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.21.0': [
+    ['Organizar com movimento', 'Ao segurar a alça, o item sobe e segue o dedo; os outros deslizam para abrir espaço, o celular vibra de leve a cada troca e, ao soltar, ele assenta no lugar. Perto da borda a lista rola sozinha. Vale no Hoje e em Atualizar valores.', 'melhoria'],
+  ],
   '11.20.1': [
     ['Atualizar valores abre de novo', 'O botão Atualizar valores (Patrimônio) voltou a abrir a lista dos investimentos, na ordem do Itaú. E Aporte, Resgate e Dividendo voltaram a mostrar os investimentos para escolher.', 'correcao'],
   ],
