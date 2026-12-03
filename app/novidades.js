@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.20.1': [
+    ['Atualizar valores abre de novo', 'O botão Atualizar valores (Patrimônio) voltou a abrir a lista dos investimentos, na ordem do Itaú. E Aporte, Resgate e Dividendo voltaram a mostrar os investimentos para escolher.', 'correcao'],
+  ],
   '11.20.0': [
     ['Fechar o caixa igual a fechar a carteira', 'Com o conector ligado, o fechamento do caixa não pede mais para baixar e importar arquivo: o Claude grava o mês novo, ele aparece no Hoje em Fechamento pronto e vai para a família quando você toca em Aplicar — como a carteira.', 'melhoria'],
     ['Organizar funciona', 'Segurar a alça e arrastar agora move o item até onde você soltar (antes ele andava uma casa e parava). Vale no Hoje e na ordem dos investimentos.', 'correcao'],

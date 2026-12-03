@@ -324,7 +324,7 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
     if (rec) return rec.valor;
     return pj[t] && !pj[t].pago ? pj[t].total : null;
   };
-  const grupos = ordemItau(ativos, lerOrdemItau()); // v11.9: como no app do Itaú
+  const grupos = [...new Set(ativos.map(a => a.rotulo))];
   const opcoes = grupos.map(g => `<optgroup label="${esc(g)}">${ativos.filter(a => a.rotulo === g).map(a =>
     `<option value="${esc(a.chave)}"${a.chave === r.ativo ? ' selected' : ''}>${esc(a.nome)}${tipo === 'dividendo' ? (previsto(a.chave) ? ` · previsto ${brlTexto(previsto(a.chave))}` : '') : ` · ${brlTexto(a.valor)}`}</option>`).join('')}</optgroup>`).join('');
   const textos = {
@@ -483,7 +483,7 @@ export function abrirValores() {
   const lim = cart.limites_entrada || {};
   const limite = a => (a.classe === 'renda_fixa' ? lim.renda_fixa_pct : a.classe === 'fiis' || a.classe === 'etfs' || a.chave === 'gldi11' ? lim.cotas_pct : a.classe === 'cripto' ? lim.cripto_usd_pct : lim.fundos_pct) || 20;
   const pos = posicao(cart);
-  const grupos = [...new Set(ativos.map(a => a.rotulo))];
+  const grupos = ordemItau(ativos, lerOrdemItau()); // v11.9: como no app do Itaú (a v11.9.0 pôs esta linha no abrirInvestir por engano)
   const folha = abrirFolha(`
     <h2>Atualizar valores</h2>
     <p class="meta">Digite o valor de hoje de cada investimento (app do Itaú). Última posição: ${esc(dataCurta(pos.data))}. O que você não mudar continua igual. Ganho ou perda fica na carteira — o caixa não muda. Os marcados como automáticos se atualizam sozinhos; se mudar um deles aqui, vale o seu valor até o banco mostrar um saldo mais novo.</p>
