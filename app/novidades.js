@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.22.0': [
+    ['Barra de baixo equilibrada', 'Hoje, Mês, Patrimônio e Plano ocupam o mesmo espaço na barra, e a aba aberta fica marcada só atrás do ícone, do mesmo tamanho em todas (antes o Patrimônio ficava maior e encostava no ＋).', 'correcao'],
+    ['Tela de abrir centralizada', 'O "Boa noite" saiu de cima dos círculos e, quando o Lastro pede a senha, a marca, a saudação e o campo ficam juntos no meio da tela, no celular e no computador.', 'melhoria'],
+  ],
   '11.21.0': [
     ['Organizar com movimento', 'Ao segurar a alça, o item sobe e segue o dedo; os outros deslizam para abrir espaço, o celular vibra de leve a cada troca e, ao soltar, ele assenta no lugar. Perto da borda a lista rola sozinha. Vale no Hoje e em Atualizar valores.', 'melhoria'],
   ],

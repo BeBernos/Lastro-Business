@@ -139,9 +139,9 @@ export function htmlTopoCarvao(info, { esconder = false } = {}) {
 // Mais abre o menu de hoje (#appMenu); o ＋ (#appLancar) só no celular de quem publica
 export function htmlNavV10(abaAtual, { lancar = false } = {}) {
   const botao = d => `<button type="button" class="aba v10-aba ${d.aba === abaAtual ? 'on' : ''}" data-aba="${d.aba}" aria-current="${d.aba === abaAtual ? 'page' : 'false'}">${ic(d.icone)}<span>${d.nome}</span></button>`; // v9.28: o nome à vista
-  const [hoje, mes, patrimonio, plano] = DESTINOS;
   const meio = lancar ? `<button type="button" class="v10-mais" id="appLancar" aria-label="Lançar" aria-haspopup="dialog">${ic('<path d="M12 5v14M5 12h14"/>')}</button>` : '';
-  return `<nav class="abas v10-nav" aria-label="Seções">${botao(hoje)}${botao(mes)}${meio}${botao(patrimonio)}${botao(plano)}</nav>`;
+  const metade = Math.ceil(DESTINOS.length / 2); // v11.22: o ＋ no meio com quantas abas houver
+  return `<nav class="abas v10-nav" aria-label="Seções">${DESTINOS.slice(0, metade).map(botao).join('')}${meio}${DESTINOS.slice(metade).map(botao).join('')}</nav>`;
 }
 
 // ---------- v9.20 (etapa 3): o Cartão — composição da fatura e o ritmo até o limite saudável ----------

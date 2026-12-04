@@ -615,17 +615,20 @@ html.lastro .folha-v10::before { content: ''; display: block; width: 36px; heigh
 html.lastro .folha-v10 .subabas { position: static; }
 
 /* barra de vidro flutuante com o ＋ no meio */
-html.lastro .abas.v10-nav { left: 50%; right: auto; top: auto; bottom: calc(var(--base, 0px) + 12px); width: auto; max-width: calc(100vw - 20px); height: 66px; margin: 0;
-  display: flex; align-items: center; gap: 0; padding: 6px; border-radius: 26px; transform: translateX(-50%);
+/* v11.22 (o Bruno, de novo: a aba ativa ficava maior que as outras e encostava no ＋): cada aba ganha a mesma fatia da
+   barra (grid de colunas iguais; mais abas = fatias menores, nada a mudar aqui) e a marca da aba ativa é só a pílula atrás
+   do ícone, do mesmo tamanho em todas, seja qual for o tamanho do nome */
+html.lastro .abas.v10-nav { left: 50%; right: auto; top: auto; bottom: calc(var(--base, 0px) + 12px); width: calc(100vw - 24px); max-width: 460px; height: 66px; margin: 0;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; gap: 2px; padding: 6px; border-radius: 26px; transform: translateX(-50%);
   background: rgba(20, 16, 13, .97); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid rgba(var(--cv-creme-rgb), .1);
   box-shadow: 0 10px 30px -8px rgba(0, 0, 0, .7), 0 0 0 10px rgba(12, 10, 9, .55); }
-html.lastro .v10-nav .v10-aba { flex: none; width: 64px; min-width: 0; height: 54px; padding: 0; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--v10-mut); }
-html.lastro .v10-nav .v10-aba span { font: 600 12px/1 var(--sans); white-space: nowrap; }
-html.lastro .v10-nav .v10-aba svg { width: 20px; height: 20px; }
+html.lastro .v10-nav .v10-aba { width: auto; min-width: 0; height: 54px; padding: 0; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--v10-mut); background: none; }
+html.lastro .v10-nav .v10-aba span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: 600 12px/1 var(--sans); white-space: nowrap; }
+html.lastro .v10-nav .v10-aba svg { box-sizing: content-box; width: 20px; height: 20px; padding: 4px 14px; border-radius: 14px; transition: background-color .2s; }
 html.lastro .v10-nav .v10-aba::before { display: none; }
-html.lastro .v10-nav .v10-aba.on { color: #fff; background: rgba(var(--cv-creme-rgb), .09); }
-html.lastro .v10-nav .v10-aba.on svg { color: var(--cv-brasa-tx); }
-html.lastro .v10-mais { flex: none; width: 54px; height: 54px; margin: 0 7px; border-radius: 50%; display: grid; place-items: center; color: var(--cv-tinta);
+html.lastro .v10-nav .v10-aba.on { color: #fff; background: none; }
+html.lastro .v10-nav .v10-aba.on svg { color: var(--cv-brasa-tx); background: rgba(var(--cv-creme-rgb), .12); }
+html.lastro .v10-mais { justify-self: center; width: 54px; height: 54px; margin: 0; border-radius: 50%; display: grid; place-items: center; color: var(--cv-tinta);
   background: var(--v10-brasa); border: 0; }
 html.lastro .v10-mais svg { width: 24px; height: 24px; stroke-width: 2.4; }
 html.lastro .resumo.abas-fora .v10-nav { transform: translate(-50%, calc(100% + 24px + var(--base, 0px))); }
@@ -699,7 +702,8 @@ html.lastro .secao-v10 { margin: 26px 4px 10px; font-size: 12px; font-weight: 70
 /* v9.23 (etapa 6): a abertura — a marca no anel em brasa, a saudação e a digital embaixo */
 html.lastro #trava { background: radial-gradient(120% 70% at 50% 0%, #2a1609 0%, var(--v10-chao) 60%); }
 html.lastro .abertura-v10 { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 14vh) 24px calc(env(safe-area-inset-bottom, 0px) + 28px); text-align: center; color: var(--v10-tx); }
-html.lastro .abertura-marca { position: relative; width: 112px; height: 112px; display: grid; place-items: center; margin-bottom: 34px; }
+/* v11.22 (o Bruno: o "Boa noite" colado nos círculos): o anel de fora sai 42px da marca, então a margem conta com ele */
+html.lastro .abertura-marca { position: relative; width: 112px; height: 112px; display: grid; place-items: center; margin: 42px 0 72px; }
 html.lastro .abertura-marca img { width: 84px; height: 84px; border-radius: 26px; position: relative; }
 html.lastro .anel-v10 { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(var(--cv-brasa-rgb), .5); }
 html.lastro .anel-v10.a2 { inset: -20px; border-color: rgba(var(--cv-brasa-rgb), .28); }
@@ -715,6 +719,10 @@ html.lastro .abertura-dica { display: grid; place-items: center; width: 58px; he
 html.lastro .abertura-dica .ic-cv, html.lastro .abertura-dica svg { width: 28px; height: 28px; color: var(--cv-brasa-tx); }
 html.lastro .abertura-v10 form { width: 100%; text-align: left; }
 html.lastro .abertura-v10 .link { color: var(--v10-tx2); }
+/* v11.22: com a senha à vista, marca, saudação e campo formam um bloco só, no meio da tela (antes o campo ia para o pé) */
+html.lastro .abertura-v10:has(#formTrava:not([hidden])) { justify-content: center; padding-top: calc(env(safe-area-inset-top, 0px) + 24px); }
+html.lastro .abertura-v10:has(#formTrava:not([hidden])) .abertura-toque { flex: none; padding: 0; }
+html.lastro .abertura-v10:has(#formTrava:not([hidden])) .abertura-acoes { margin-top: 40px; }
 
 /* ===== v9.25 — o sistema Carvão para TODO o conteúdo (cartões do app e blocos do painel) =====
    Pedido do Bruno (15/11): "era pra ter refeito tudo" — nada do desenho antigo dentro da interface nova.
@@ -1209,11 +1217,12 @@ html.lastro .cartao-cv.classe-outro::before { background: linear-gradient(140deg
   html.lastro .grafico-cv { max-width: 640px; margin-inline: auto; }
   /* barra lateral */
   html.lastro .abas.v10-nav, html.lastro .resumo.abas-fora .abas.v10-nav { left: 16px; top: 16px; bottom: 16px; right: auto; width: var(--lateral); height: auto; max-width: none;
-    transform: none; flex-direction: column; align-items: stretch; gap: 4px; padding: 18px 12px; border-radius: 24px; box-shadow: none; opacity: 1; pointer-events: auto; }
+    transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 18px 12px; border-radius: 24px; box-shadow: none; opacity: 1; pointer-events: auto; }
   html.lastro .abas.v10-nav::before { order: -1; color: var(--v10-tx); }
   html.lastro .v10-nav .v10-aba { order: 1; width: auto; height: 48px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; border-radius: 14px; }
   html.lastro .v10-nav .v10-aba span { font-size: 15px; }
-  html.lastro .v10-nav .v10-aba svg { width: 21px; height: 21px; }
+  html.lastro .v10-nav .v10-aba svg, html.lastro .v10-nav .v10-aba.on svg { width: 21px; height: 21px; padding: 0; background: none; }
+  html.lastro .v10-nav .v10-aba.on { background: rgba(var(--cv-creme-rgb), .09); }
   /* v11.20 (o Bruno: "os botões da barra precisam ser melhor alinhados"): o Lançar com o ícone e o texto na mesma linha
      dos outros (antes ficava centralizado) */
   html.lastro .v10-mais { order: 0; width: auto; height: 48px; margin: 0 0 12px; padding: 0 14px; border-radius: 14px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; font: 700 15px var(--sans); }
