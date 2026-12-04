@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.24.0': [
+    ['13º e PPR todo ano', 'A projeção passa a contar o 13º (as duas parcelas) e o PPR em todos os anos que vêm, no mesmo mês e com os valores de 2026, até você mudar de emprego ou o Claude atualizar os valores. Vale nos 12 meses e na projeção de 5 anos, que antes não tinha nenhum dos dois.', 'melhoria'],
+  ],
   '11.23.1': [
     ['Barra de baixo sem animação extra', 'A marca da aba aberta aparece na hora, sem esmaecer, como pede a regra de "reduzir movimento" do app. Nada muda no que aparece.', 'correcao'],
   ],
