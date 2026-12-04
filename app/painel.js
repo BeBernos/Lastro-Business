@@ -54,6 +54,9 @@ export const mesBonito = s => (typeof s === 'string' && s === s.toUpperCase() ? 
 //    conhecidosNaProjecao preenche) e entradasFuturasApp entra no mês dela.
 // 2. recorrente do cartão fora só deste mês (foraDoMes): o painel somava no agendado da fatura aberta e o gasto livre
 //    caía o mesmo tanto. Agora a fatura aberta deixa a recorrente de fora e as próximas (agendadoTodas) continuam com ela.
+// 3. 13º e PPR todo ano (v11.24, o Bruno: "é um direito, tem que ter"): a data de projecaoDecimoTerceiroEPPR só valia no
+//    ano dela; agora repete no mesmo mês dos anos seguintes, com os valores de hoje (sem chutar dissídio), na projeção de
+//    12 meses e na de 5 anos (que antes não tinha nenhum dos dois).
 const REMENDOS = [
   [[
     "salarios.forEach(r=> add(r.descricao, r.valor, r.dia, 'receita'));",
@@ -62,6 +65,16 @@ const REMENDOS = [
   [[
     "state.receitas.filter(r=>r.categoria==='salario').reduce((s,r)=>s+r.valor,0)",
     "state.receitas.filter(r=>r.categoria==='salario').reduce((s,r)=>s+(r.valorBaseFuturo!==undefined?r.valorBaseFuturo:r.valor),0)",
+  ]],
+  [[
+    'if(p && p.dia && p.dia.slice(0,7)===ym)',
+    'if(p && p.dia && ym>=p.dia.slice(0,7) && p.dia.slice(5,7)===ym.slice(5,7))',
+  ], [
+    'if(ppr.dia && ppr.dia.slice(0,7)===ym)',
+    'if(ppr.dia && ym>=ppr.dia.slice(0,7) && ppr.dia.slice(5,7)===ym.slice(5,7))',
+  ], [
+    'const receita=receitaBase;',
+    "const receita=receitaBase+(function(){ const x=state.projecaoDecimoTerceiroEPPR||{}, d=x.decimoTerceiro||{}; let t=0; [[d.parcela1,'valor'],[d.parcela2,'valor'],[x.ppr,'liquido']].forEach(([p,k])=>{ if(p&&p.dia&&chave>=p.dia.slice(0,7)&&p.dia.slice(5,7)===chave.slice(5,7)) t+=p[k]||0; }); return t; })();",
   ]],
   [[
     'const somaAssin = (it.assinaturas||[]).reduce((s,a)=>s+a.valor,0);',
