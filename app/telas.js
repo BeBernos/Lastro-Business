@@ -13,7 +13,7 @@ import { posicao, reserva } from './carteira.js';
 import { adivinharCategoria, categoriaDoItem, EM_PORTUGUES, iconeCategoria, nomeCategoria } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
-import { composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
+import { cobrancasEmDobro, composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
 import { alertasPlano, alocacaoVsAlvo, rendimentoRendaFixa } from './estrategia.js';
 import { gatilhos, INDICADORES, pausa, textoItem } from './ficha.js';
 import { aLiquidar, prazoResgate } from './liquidez.js';
@@ -479,7 +479,7 @@ function agendadosFuturos(dados, opcoes = {}) {
     <div class="cartao-topo"><h2>Agendado nos próximos meses</h2></div>
     <p class="cartao-sub">Saídas já combinadas que entram na projeção${opcoes.github ? ' · toque para tirar' : ''}.</p>
     <ul class="recorrentes lista-rec">${lista.map(linha).join('')}${entradas.map(e => {
-      const dentro = `<span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>entrada em ${esc(mm(e.mes))} · fora da projeção até o mês abrir</small></span><b class="bom">+${brl(e.valor)}</b>`;
+      const dentro = `<span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>entrada em ${esc(mm(e.mes))}</small></span><b class="bom">+${brl(e.valor)}</b>`;
       return opcoes.github ? `<li><button type="button" class="rec-linha" data-entrada-futura="${esc(e.id)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
     }).join('')}</ul>
   </section>`;
@@ -963,7 +963,7 @@ function valoresConhecidos(dados) {
   if (!l.length) return '';
   return `<section class="cartao">
     <div class="cartao-topo"><h2>Valores já conhecidos</h2></div>
-    <p class="cartao-sub">${dados.valoresConhecidosLidos ? 'Já estão na projeção acima.' : 'Entram na projeção acima depois do próximo fechamento com o Claude.'}</p>
+    <p class="cartao-sub">Já estão na projeção acima.</p>
     <ul class="linhas">${l.map(v => { const [a, mm] = v.mes.split('-').map(Number); return linha(`${esc(v.descricao)} · ${MES3[mm - 1]}/${String(a).slice(2)}`, brl(v.valor)); }).join('')}</ul>
   </section>`;
 }
@@ -2092,6 +2092,12 @@ function cartaoTelaCv(m, dados, ctx, o) {
         .sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(x => x.html),
       ...[...(m.cf.recorrentes || [])].sort((a, b) => (b.dia || 0) - (a.dia || 0)).map(r => linhaCv({ titulo: nomeCurto(r.cat || r.nome || 'Recorrente'), sub: esc(`todo mês${r.dia ? ` · dia ${r.dia}` : ''}`), valor: esc(brl(r.media ?? r.valor ?? 0)) })),
     ])}`)));
+  // v11.22: a mesma compra duas vezes na fatura aberta (cobrada ou lançada em dobro) — tocar mostra as duas, que abrem o editor
+  const dobro = ctx.mesPassou ? [] : cobrancasEmDobro(dados);
+  if (dobro.length) {
+    partes.push(`<button type="button" class="aviso11" data-detalhe="det-dobro"><span><b>${dobro.length === 1 ? `${esc(nomeCurto(dobro[0].descricao))} aparece duas vezes` : `${dobro.length} compras aparecem duas vezes`}</b><small>${dobro.length === 1 ? `${esc(brl(dobro[0].valor))} em ${dobro[0].itens.map(i => ddmm(i.data)).join(' e ')} — ` : ''}confira na fatura do Itaú: se foi cobrada uma vez só, apague a repetida</small></span><em>Ver</em></button>`);
+    modelos.push(detalheCv('det-dobro', 'Pode estar em dobro', listaCv(dobro.flatMap(x => x.itens.map(i => linhaCompra(i, true))))));
+  }
   partes.push(secao(() => htmlComposicaoV10({ c, limite })));
   const faturas = futuras.map((f, i) => cartaoCv({
     codigo: maiuscula(MESES[f.mes - 1]), nome: String(f.ano), valor: esc(brl(f.total)), classe: 'fatura', destaque: i === 0, attr: `data-detalhe="det-fatura-${i + 1}"`,
@@ -2448,6 +2454,8 @@ function planoCv(m, dados, ctx, o) {
   let dsc = null;
   try { dsc = ctx.mesPassou ? null : descasamento(m, dados); } catch { /* sem agenda */ }
   if (dsc?.sugestao) notas.push([`dia ${dsc.venc}`, 'A fatura vence antes do dinheiro entrar', `Bancário: mudar o vencimento para o dia ${dsc.sugestao} tira a conta do negativo (e do cheque especial) todo mês.`]);
+  const dobro = ctx.mesPassou ? [] : cobrancasEmDobro(dados);
+  if (dobro.length) notas.push([brl0(dobro.reduce((t, x) => t + x.valor, 0)), dobro.length === 1 ? `${nomeCurto(dobro[0].descricao)} duas vezes no cartão` : `${dobro.length} compras duas vezes no cartão`, `Mesma loja e mesmo valor com até 3 dias de diferença (${dobro.map(x => x.itens.map(i => ddmm(i.data)).join(' e ')).join('; ')}). Confira na fatura do Itaú; está em Mês › Cartão.`]);
   const cc = cart ? comeCotas(hoje, cart) : null;
   if (cc) notas.push([ddmmIso(cc.data), 'Come-cotas nos fundos de renda fixa', 'Contador: no último dia útil de maio e novembro esses fundos adiantam o IR. O líquido cai um pouco; é imposto, não perda.']);
   if (notas.length) partes.push(secaoCv('O Claude notou', { contagem: notas.length }), `<div class="notou11">${notas.map(([n, t, s]) => `<div><b class="num">${esc(n)}</b><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`).join('')}</div>`);
@@ -2614,13 +2622,21 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
     }
     return null;
   };
-  const evs = x.evs.map(e => {
+  // v11.22: as entradas agendadas no app entram na projeção (remendarMotor); tocar tira, como na lista de agendados
+  const entradasApp = (dados.entradasFuturasApp || []).filter(e => e.mes === mes);
+  const daApp = e => e.valor > 0 && entradasApp.find(a => a.descricao === e.desc && Math.abs(a.valor - e.valor) < 0.005);
+  const evs = x.evs.filter(e => Math.abs(e.valor) >= 0.005).map(e => { // conta que não se repete fica com 0 no motor
+    const app = daApp(e);
+    if (app) {
+      const dentro = `<span class="conta-dia"><b>${pad(e.dia)}</b></span><span class="rec-nome">${esc(e.desc)}<small>lançada no app${gh ? ' · toque para tirar' : ''}</small></span><b class="bom">+${brl(e.valor)}</b>`;
+      return gh ? `<li><button type="button" class="rec-linha" data-entrada-futura="${esc(app.id)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
+    }
     const ref = gh && itemDe(e.desc);
     const sabido = ref && conhecidos.some(v => v.lista === ref.lista && v.id === ref.id && v.mes === mes);
     const dentro = `<span class="conta-dia"><b>${pad(e.dia)}</b></span><span class="rec-nome">${esc(nomeCurto(e.desc))}<small>${sabido ? 'valor deste mês já informado' : e.est ? 'estimado' : ref ? 'toque para mudar só este mês' : ''}</small></span><b class="${e.valor > 0 ? 'bom' : ''}">${e.valor > 0 ? '+' : ''}${brl(e.valor)}</b>`;
     return ref ? `<li><button type="button" class="rec-linha" data-valor-futuro="${esc(`${ref.lista}|${ref.id}|${mes}`)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
   }).join('');
-  const entradasApp = (dados.entradasFuturasApp || []).filter(e => e.mes === mes);
+  const foraDoMotor = entradasApp.filter(a => !x.evs.some(e => daApp(e) === a)); // painel com outro código: lista à parte
   const dia = pad(Math.min(Number((opcoes.hoje || '').slice(8, 10)) || 1, new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate()));
   return `<section class="cartao hero"><p class="rotulo">Sobra prevista · ${esc(nome)}</p>
     <p class="hero-valor${x.sobra < 0 ? ' ruim' : ''}">${x.sobra > 0 ? '+' : ''}${brl0(x.sobra)}</p>
@@ -2630,7 +2646,7 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
   </section>
   <section class="cartao"><div class="cartao-topo"><h2>O que entra e o que sai</h2></div>
     <p class="cartao-sub">${gh ? 'Contas que se repetem: toque para mudar o valor só deste mês.' : 'Previsto para o mês.'}</p>
-    <ul class="recorrentes lista-rec">${evs}${entradasApp.map(e => `<li class="rec-linha"><span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>lançada no app · fora da projeção até o mês abrir</small></span><b class="bom">+${brl(e.valor)}</b></li>`).join('')}</ul>
+    <ul class="recorrentes lista-rec">${evs}${foraDoMotor.map(e => `<li class="rec-linha"><span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>lançada no app · entra quando o painel do Claude abrir o mês</small></span><b class="bom">+${brl(e.valor)}</b></li>`).join('')}</ul>
   </section>${cartaoDoMesFuturo(m, dados, mes, nome, gh)}`;
 }
 

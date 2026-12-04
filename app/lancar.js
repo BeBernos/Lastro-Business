@@ -221,7 +221,7 @@ export function abrirValorFuturo(ref, mesEscolhido = null) {
   const meses = Array.from({ length: 12 }, (_, i) => { const t = a * 12 + m + i; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; });
   const folha = abrirFolha(`
     <h2>${esc(it.descricao)}</h2>
-    <p class="meta">Previsto pelo agente: ${brlTexto(Math.abs(it.valor))} por mês. O valor que você informar entra na projeção dos 12 meses${d.valoresConhecidosLidos ? '' : ' depois do próximo fechamento com o Claude'} e vale só para o mês escolhido.</p>
+    <p class="meta">Previsto pelo agente: ${brlTexto(Math.abs(it.valor))} por mês. O valor que você informar ${lista === 'obrigacoesCaixa' ? 'fica guardado para o Claude usar quando o mês abrir' : 'entra na projeção dos 12 meses na hora'} e vale só para o mês escolhido.</p>
     <form id="formLanc">
       <label for="fMes">Mês</label>
       <select class="campo" id="fMes">${meses.map(x => `<option value="${x}"${x === mesEscolhido ? ' selected' : ''}>${esc(mesCurto(x))}</option>`).join('')}</select>

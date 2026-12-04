@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.23.0': [
+    ['Salário e entradas dos próximos meses na projeção', 'Mudou o salário só deste mês, só dos próximos ou de um mês que vem, ou agendou uma entrada (ex.: uma venda em março)? A projeção dos 12 meses e o mês futuro no Mês já contam com isso na hora, sem esperar o fechamento. Conta que você tirou "só deste mês" volta nos meses seguintes, e a que não se repete mais sai deles.', 'melhoria'],
+    ['Recorrente fora só deste mês', 'Quando uma recorrente do cartão fica fora só desta fatura, o painel não a soma mais nos fixos: o gasto do mês e os blocos da fatura ficam certos. As próximas faturas continuam com ela.', 'correcao'],
+    ['Cobrança em dobro', 'Se a mesma loja aparece duas vezes na fatura aberta com o mesmo valor e até 3 dias de diferença, o Lastro avisa no Mês › Cartão, no Hoje e no Plano. Confira na fatura do Itaú; se foi cobrada uma vez só, apague a repetida.', 'nova'],
+  ],
   '11.22.0': [
     ['Barra de baixo equilibrada', 'Hoje, Mês, Patrimônio e Plano ocupam o mesmo espaço na barra, e a aba aberta fica marcada só atrás do ícone, do mesmo tamanho em todas (antes o Patrimônio ficava maior e encostava no ＋).', 'correcao'],
     ['Tela de abrir centralizada', 'O "Boa noite" saiu de cima dos círculos e, quando o Lastro pede a senha, a marca, a saudação e o campo ficam juntos no meio da tela, no celular e no computador.', 'melhoria'],
