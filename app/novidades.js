@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.23.1': [
+    ['Barra de baixo sem animação extra', 'A marca da aba aberta aparece na hora, sem esmaecer, como pede a regra de "reduzir movimento" do app. Nada muda no que aparece.', 'correcao'],
+  ],
   '11.23.0': [
     ['Salário e entradas dos próximos meses na projeção', 'Mudou o salário só deste mês, só dos próximos ou de um mês que vem, ou agendou uma entrada (ex.: uma venda em março)? A projeção dos 12 meses e o mês futuro no Mês já contam com isso na hora, sem esperar o fechamento. Conta que você tirou "só deste mês" volta nos meses seguintes, e a que não se repete mais sai deles.', 'melhoria'],
     ['Recorrente fora só deste mês', 'Quando uma recorrente do cartão fica fora só desta fatura, o painel não a soma mais nos fixos: o gasto do mês e os blocos da fatura ficam certos. As próximas faturas continuam com ela.', 'correcao'],
