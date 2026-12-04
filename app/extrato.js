@@ -177,6 +177,24 @@ export function composicaoFatura(dados) {
   return { grupos, total: Math.round(grupos.reduce((s, g) => s + g.total, 0) * 100) / 100 };
 }
 
+// v11.22 (o Claude notou, aprovado pelo Bruno): a mesma loja com o mesmo valor duas vezes na fatura aberta, com até
+// 3 dias entre as duas — o banco cobrou duas vezes ou a compra foi lançada duas vezes (app/SMS e a fatura do Itaú).
+// Parcelas e estornos ficam de fora. Devolve [{ descricao, valor, itens: [o mais novo, o outro] }].
+export function cobrancasEmDobro(dados, comp = composicaoFatura(dados)) {
+  const itens = comp.grupos.filter(g => ['compra', 'fatura', 'assinatura'].includes(g.k)).flatMap(g => g.itens)
+    .filter(i => i.valor < 0 && i.data && !/parcela/.test(i.detalhe));
+  const chave = i => `${norm(i.descricao).replace(/[^a-z]/g, '')}|${Math.round(-i.valor * 100)}`;
+  const dia = d => Date.parse(`${d}T12:00:00Z`) / 864e5;
+  const achados = [], usados = new Set();
+  itens.forEach((a, ia) => itens.forEach((b, ib) => {
+    if (ib <= ia || usados.has(a) || usados.has(b) || chave(a) !== chave(b) || !chave(a).split('|')[0]) return;
+    if (Math.abs(dia(a.data) - dia(b.data)) > 3) return;
+    usados.add(a).add(b);
+    achados.push({ descricao: a.descricao, valor: -a.valor, itens: [a, b].sort((x, y) => y.data.localeCompare(x.data)) });
+  }));
+  return achados;
+}
+
 // ---------- planilha da fatura para conferir com o Itaú (v7.6; v9.9.11 em Excel de verdade, linha por linha) ----------
 // Aba 1: cada item que compõe a fatura do mês (a mesma lista de "O que compõe a fatura": compras, fatura do Itaú,
 // parcelas, recorrentes e o que o Claude registrou só como total), com a linha de total = fatura. Aba 2: por categoria.

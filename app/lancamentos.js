@@ -903,13 +903,19 @@ export function valorConhecido(dados, { lista, id, mes, valor }, hoje) {
 
 // v11.6.5 (o Bruno: "editei IOF e internet de dezembro e a projeção não mudou"): o painel do agente não lê
 // valoresConhecidos, mas já lê `valoresPorMes[AAAA-MM]` nas contas fixas (valorFixaNoMes). Só para o cálculo (o iframe):
-// o que o Bruno informou para um mês que vem entra ali, por cima do que houver; o que fica salvo não muda.
+// os dados guardados não mudam. v11.22: também as entradas (salário; o motor lê o mesmo campo com remendarMotor, painel.js)
+// e o que vale "depois deste mês": valorProximos (mudou ou saiu "só dos próximos") e valorBase (mudou ou saiu "só deste
+// mês", editado neste período) viram valorBaseFuturo — antes os meses depois do seguinte usavam o valor deste mês.
+const LISTAS_PROJECAO = ['despesasFixas', 'receitas'];
 export function conhecidosNaProjecao(dados) {
-  const l = (dados.valoresConhecidos || []).filter(v => v.lista === 'despesasFixas' && v.mes > dados.periodo);
-  if (!l.length) return dados;
+  const l = (dados.valoresConhecidos || []).filter(v => LISTAS_PROJECAO.includes(v.lista) && v.mes > dados.periodo);
+  const futuro = it => it.valorBaseFuturo === undefined && (it.valorProximos !== undefined
+    || (it.valorBase !== undefined && (it.puladoApp === dados.periodo || String(it.editadoApp || '') >= dados.periodo)));
+  if (!l.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(futuro))) return dados;
   const d = structuredClone(dados);
+  for (const k of LISTAS_PROJECAO) for (const it of d[k] || []) if (futuro(it)) it.valorBaseFuturo = centavos(Math.abs(it.valorProximos ?? it.valorBase));
   for (const v of l) {
-    const it = (d.despesasFixas || []).find(x => x.id === v.id);
+    const it = (d[v.lista] || []).find(x => x.id === v.id);
     if (it) (it.valoresPorMes ||= {})[v.mes] = v.valor;
   }
   return d;

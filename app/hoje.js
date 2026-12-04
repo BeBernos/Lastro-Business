@@ -8,6 +8,7 @@ import { rendaPassiva, ritmoLivre } from './indicadores.js';
 import { tickerDividendo } from './lancamentos.js';
 import { saudeCarteira } from './v10.js';
 import { ALCA } from './ordenar.js';
+import { cobrancasEmDobro } from './extrato.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -115,6 +116,10 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
       ? { titulo: `O cartão já passou ${brl(cartao.fatura - limite)} do limite`, sub: `no ritmo de hoje fecha em ${brl(cartao.ritmo)}`, tom: 'ruim', attr: 'data-aba="cartao"' }
       : { titulo: `Segurar o cartão em ${brl(cartao.porDia)} por dia`, sub: `até o fechamento · senão passa ${brl(cartao.acima)} do limite`, tom: 'atencao', attr: 'data-aba="cartao"' });
   }
+  // v11.22: compra que aparece duas vezes na fatura aberta (mesma loja, mesmo valor, até 3 dias)
+  let dobro = [];
+  try { dobro = ctx.mesPassou ? [] : cobrancasEmDobro(dados); } catch { /* sem fatura */ }
+  if (dobro.length) fazer.push({ titulo: dobro.length === 1 ? `Conferir ${dobro[0].descricao.replace(/\s*\([^)]*\)/g, '')} em dobro no cartão` : `Conferir ${dobro.length} compras em dobro no cartão`, sub: dobro.map(x => `${brl(x.valor)} em ${x.itens.map(i => `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}`).join(' e ')}`).join('; '), tom: 'atencao', attr: 'data-aba="cartao"' });
   for (const l of linhas) if ((l.tom === 'ruim' || l.tom === 'atencao') && !/^Plano:/.test(l.texto)) fazer.push({ titulo: l.texto, sub: '', tom: l.tom, attr: l.attr || `data-ir-aba="${esc(l.ir || 'inicio')}"` });
   const feitos = passos.filter(x => /conclu/i.test(x.status || '')).length;
   const plano = passos.length ? { feitos, total: passos.filter(x => !/cancel/i.test(x.status || '')).length } : null;

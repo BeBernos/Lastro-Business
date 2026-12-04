@@ -1,6 +1,6 @@
 import { b64, cifrar, decifrar, derivarBruta, gerarSenha, importarChave, novoSal, ITERACOES } from './cofre.js';
 import { banco } from './banco.js';
-import { aplicarDados, extrairDados, lerArquivo, mesBonito, resumo } from './painel.js';
+import { aplicarDados, extrairDados, lerArquivo, mesBonito, remendarMotor, resumo } from './painel.js';
 import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
 import { ligarOrdenar } from './ordenar.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from './feedback.js';
@@ -36,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.22.0';
+const VERSAO_APP = '11.23.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -319,7 +319,7 @@ const SONDA = '<script>window.__errosPainel=[];'
   + '<\/script>';
 const comSonda = html => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + SONDA) : SONDA + html);
 // v11.6.5: o valor de um mês que vem informado no app entra na projeção do painel (só no cálculo; lancamentos.js)
-const comConhecidos = html => { try { const d = extrairDados(html), d2 = conhecidosNaProjecao(d); return d2 === d ? html : aplicarDados(html, d2); } catch { return html; } };
+const comConhecidos = html => { try { const d = extrairDados(html), d2 = conhecidosNaProjecao(d), h = remendarMotor(html); return d2 === d ? h : aplicarDados(h, d2); } catch { return html; } };
 
 // Categorias editadas (v6.3) ficam no painel (categoriasApp); a cópia no aparelho cobre um painel novo do agente
 // que venha sem elas: o app continua mostrando a lista do Bruno e a devolve ao painel no próximo lançamento.
