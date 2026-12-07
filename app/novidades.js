@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.26.1': [
+    ['Organizar sem sair da tela', 'Ao arrastar um investimento em Atualizar valores (ou a faixa do Hoje), a tela de organizar continua aberta e sem o aviso de "Salvo" a cada troca. A ordem vai para os outros aparelhos do mesmo jeito.', 'correcao'],
+  ],
   '11.26.0': [
     ['A ordem vale em todos os aparelhos', 'A ordem que você arrasta em Atualizar valores e na faixa do Hoje agora vai junto com os dados: aparece igual no celular, no computador e no celular do Rafael. Na primeira vez, arraste uma vez no aparelho com a ordem que você quer.', 'correcao'],
     ['Carteira sem erro na estratégia', 'O painel da carteira dava erro ao ler a estratégia (prioridade de aporte e o que evitar resgatar), desde que ela passou a citar cada investimento pelo nome. Isso deixava de fora pedaços da análise e o simulador de aporte. Agora ele lê normalmente.', 'correcao'],

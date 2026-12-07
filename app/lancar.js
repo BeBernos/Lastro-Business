@@ -11,7 +11,7 @@ import { ALCA, ligarOrdenar } from './ordenar.js';
 export const lerOrdemItau = () => { const pub = estado?.dados?.ordemApp?.valores; if (Array.isArray(pub)) return pub; try { return JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { return []; } };
 const gravarOrdemItau = ids => {
   try { localStorage.setItem('lastro-ordem-itau', JSON.stringify(ids)); } catch { /* fica só nesta abertura */ }
-  if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'valores', ids), 'Ordem dos investimentos').catch(e => aviso(e.message, { erro: true }));
+  if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'valores', ids), 'Ordem dos investimentos', { quieto: true }).catch(e => aviso(e.message, { erro: true }));
 };
 import { conselhoAtivo, ordemAportes } from './ficha.js';
 import { posicao } from './carteira.js';
