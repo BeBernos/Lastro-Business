@@ -36,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.26.0';
+const VERSAO_APP = '11.26.1';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -338,7 +338,7 @@ let painelPronto = Promise.resolve();
 const esperarPainel = () => Promise.race([painelPronto, new Promise(r => setTimeout(r, 15000))]);
 
 // suave: depois de um lançamento — a tela atual fica (sem "carregando") e é redesenhada no lugar, na mesma rolagem
-function mostrarPainel(conteudo, { recarga = false, suave = false } = {}) {
+function mostrarPainel(conteudo, { recarga = false, suave = false, manterFolha = false } = {}) {
   estado.conteudo = conteudo;
   if (!painelProntoOk) painelPronto = new Promise(r => { painelProntoOk = r; });
   if (!recarga) estado.recarregouPainel = false;
@@ -350,7 +350,7 @@ function mostrarPainel(conteudo, { recarga = false, suave = false } = {}) {
     return;
   }
   estado.painelPendente = false;
-  fecharFolha();
+  if (!manterFolha) fecharFolha();
   $('tela').hidden = true;
   const moldura = $('moldura');
   moldura.hidden = false;
@@ -900,10 +900,10 @@ async function salvarEnvelope(envelope, origem) {
   await banco.gravar('origem', origem);
 }
 
-async function guardarLocal(conteudo, { suave = false } = {}) {
+async function guardarLocal(conteudo, { suave = false, manterFolha = false } = {}) {
   const envelope = await cifrar(conteudo, estado.cofre.chave, b64.para(estado.cofre.sal), estado.cofre.iteracoes);
   await salvarEnvelope(envelope, 'local');
-  mostrarPainel(conteudo, { suave });
+  mostrarPainel(conteudo, { suave, manterFolha });
 }
 
 // ---------- importação ----------
@@ -2201,14 +2201,15 @@ function marcarPasso(n, como = 'feito') {
   }, `Plano: passo ${n} ${cancelar ? 'não vou fazer' : 'feito'}`);
 }
 
-function aplicarLancamento(alterar, rotulo) {
-  const vez = filaLancamentos.then(() => executarLancamento(alterar, rotulo));
+// quieto (v11.26.1, a ordem arrastada): sem os avisos de "Salvando…/Salvo" e sem fechar a folha nem a tela em que se está
+function aplicarLancamento(alterar, rotulo, { quieto = false } = {}) {
+  const vez = filaLancamentos.then(() => executarLancamento(alterar, rotulo, { quieto }));
   filaLancamentos = vez.catch(() => {});
   return vez;
 }
 
-async function executarLancamento(alterar, rotulo) {
-  aviso({ titulo: rotulo, detalhe: 'Salvando…' }, { tom: 'carregando' });
+async function executarLancamento(alterar, rotulo, { quieto = false } = {}) {
+  if (!quieto) aviso({ titulo: rotulo, detalhe: 'Salvando…' }, { tom: 'carregando' });
   let sinc;
   try {
     const base = await baseParaEditar();
@@ -2234,7 +2235,7 @@ async function executarLancamento(alterar, rotulo) {
     banco.gravar('orcamentosCopia', estado.orcamentosCopia).catch(() => {});
     if (r.cart) { estado.metasCopia = r.cart.metas || null; banco.gravar('metasCopia', estado.metasCopia).catch(() => {}); }
     if (r.cart?.fichas_ativos) { estado.fichasCopia = r.cart.fichas_ativos; banco.gravar('fichasCopia', estado.fichasCopia).catch(() => {}); }
-    await guardarLocal({ ...base, html: aplicarDados(base.html, r.cf), arquivo: 'lançamento no app', importadoEm: new Date().toISOString() }, { suave: true });
+    await guardarLocal({ ...base, html: aplicarDados(base.html, r.cf), arquivo: 'lançamento no app', importadoEm: new Date().toISOString() }, { suave: true, manterFolha: quieto });
     const lista = (await banco.ler('desfazer')) || [];
     lista.push({ quando: new Date().toISOString(), rotulo, antes, depois: estado.envelope.publicadoEm, ...(cartMudou ? { cartAntes, cartDepois: estado.cart.envelope.publicadoEm } : {}) });
     await banco.gravar('desfazer', lista.slice(-MAX_DESFAZER));
@@ -2244,7 +2245,7 @@ async function executarLancamento(alterar, rotulo) {
   }
   // v8.11: o envio vai para a fila (vários lançamentos seguidos viram um envio só; falha de rede tenta de novo sozinha)
   const extra = sinc.aviso ? `A carteira não mudou: ${sinc.aviso}` : sinc.resumo || '';
-  aviso({ titulo: rotulo, detalhe: ['Salvo · vai para a família em instantes', extra].filter(Boolean).join(' · ') }, { tom: 'ok', acao: { rotulo: 'Desfazer', fn: desfazerUltimo }, duracao: 6000 });
+  if (!quieto) aviso({ titulo: rotulo, detalhe: ['Salvo · vai para a família em instantes', extra].filter(Boolean).join(' · ') }, { tom: 'ok', acao: { rotulo: 'Desfazer', fn: desfazerUltimo }, duracao: 6000 });
   agendarEnvio(rotulo);
 }
 
@@ -4620,7 +4621,7 @@ function prepararAmbiente() {
   });
   ligarOrdenar($('resumo'), { grupo: '.rl11.organizando', item: '.rl11-item', aoMudar: ids => {
     try { localStorage.setItem('lastro-ordem-relance', JSON.stringify(ids)); } catch { /* sem armazenamento */ }
-    if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'hoje', ids), 'Ordem da faixa do Hoje').catch(e => aviso(e.message, { erro: true })); // v11.25: vai para os outros aparelhos
+    if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'hoje', ids), 'Ordem da faixa do Hoje', { quieto: true }).catch(e => aviso(e.message, { erro: true })); // v11.25: vai para os outros aparelhos
   } });
   ligarApp($('resumo'));
   $('veu').addEventListener('click', e => { if (e.target === $('veu')) fecharFolha(); });
