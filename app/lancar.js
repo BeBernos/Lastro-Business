@@ -154,6 +154,8 @@ export function abrirConta(ref, rascunho = null) {
     b.onclick = () => {
       pago = b.dataset.pago === '1';
       folha.querySelectorAll('[data-pago]').forEach(o => o.classList.toggle('on', o === b));
+      // v11.25: marcar pago aqui põe a data de hoje (o dia do pagamento); voltar a "a pagar" devolve o vencimento
+      if (it.status !== 'confirmado' && hojeBrasil().slice(0, 7) === d.periodo) $c('#lData').value = pago ? hojeBrasil() : r.data;
     };
   });
   const estadoC = () => ({ desc: $c('#cDesc').value, valor: $c('#lValor').value, data: $c('#lData').value, pago, cat: $c('#cCat')?.value ?? r.cat, nota: $c('#cNota').value });
@@ -168,8 +170,9 @@ export function abrirConta(ref, rascunho = null) {
     const mudouValor = Math.abs(v - Math.abs(it.valor)) >= 0.005;
     // v9.8.4 (regra do app): mudou valor ou data de algo que se repete ou tem parcelas → pergunta de quando vale
     let alcance = 'todos';
-    if ((repete || parcelado) && (mudouValor || dia !== it.dia)) {
-      alcance = await escolherAlcance({ titulo: `Mudar ${it.descricao} de quando?`, texto: [mudouValor ? `${brlTexto(Math.abs(it.valor))} → ${brlTexto(v)}` : '', dia !== it.dia ? `dia ${it.dia} → ${dia}` : ''].filter(Boolean).join(' · '), rotulos: parcelado ? ALCANCES_PARCELA : ALCANCES_EDITAR });
+    const mudouDia = dia !== it.dia && !(f.pago && it.status !== 'confirmado'); // dia do pagamento vale só para este mês
+    if ((repete || parcelado) && (mudouValor || mudouDia)) {
+      alcance = await escolherAlcance({ titulo: `Mudar ${it.descricao} de quando?`, texto: [mudouValor ? `${brlTexto(Math.abs(it.valor))} → ${brlTexto(v)}` : '', mudouDia ? `dia ${it.dia} → ${dia}` : ''].filter(Boolean).join(' · '), rotulos: parcelado ? ALCANCES_PARCELA : ALCANCES_EDITAR });
       if (!alcance) { abrirConta(ref, f); return null; }
     }
     return [x => {
@@ -274,6 +277,8 @@ export function abrirNovaConta(tipo = 'receita', preenchido = {}) {
     b.onclick = () => {
       pago = b.dataset.pago === '1';
       folha.querySelectorAll('[data-pago]').forEach(o => o.classList.toggle('on', o === b));
+      // v11.25: marcar pago aqui põe a data de hoje (o dia do pagamento); voltar a "a pagar" devolve o vencimento
+      if (it.status !== 'confirmado' && hojeBrasil().slice(0, 7) === d.periodo) $c('#lData').value = pago ? hojeBrasil() : r.data;
     };
   });
   const nAg = $c('#lAgendaNota');

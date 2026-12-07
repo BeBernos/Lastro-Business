@@ -93,7 +93,10 @@ Os ids `cashflow-data` e `carteira-data` e o formato dos dois JSONs são o contr
 
 **Edições do app que valem para os meses seguintes (v9.5).** Ao gerar o mês novo: conta com `valorBase` foi mudada
 **só naquele mês** — no mês seguinte use o `valorBase` (e apague o campo); conta com `valorProximos` vale **do mês
-seguinte em diante** — use esse valor e apague o campo. Assinatura editada "só nesta fatura" já ficou com o valor de
+seguinte em diante** — use esse valor e apague o campo. O mesmo vale para o dia: `diaBase` = mudou de dia só naquele mês
+(inclusive quando foi paga num dia diferente do vencimento: conta paga fica no dia em que foi paga) — no mês seguinte
+use o `diaBase`; `diaProximos` = dia novo do mês seguinte em diante. Apague os dois e `diaAntesApp` ao gerar o mês. Ao
+marcar uma conta como paga (fechamento ou ajuste), use o dia em que foi paga de verdade, não o vencimento. Assinatura editada "só nesta fatura" já ficou com o valor de
 sempre. Assinatura com `foraDoMes` igual ao período foi tirada **só da fatura daquele mês** (o app já tirou o valor da
 categoria e do agendado): nesse mês ela não entra no agendado, na soma das assinaturas nem no que falta cobrar; no mês
 novo apague o campo e ela volta normal. Parcelamento com `editadoApp` foi corrigido pelo Marina (nome, valor, contagem): mantenha como está. Em todo

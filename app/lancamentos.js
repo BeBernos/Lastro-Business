@@ -102,7 +102,8 @@ export function marcarPago(dados, { lista, id, valor, data }, hoje) {
   conferirValor(valor);
   conferirData(d, data, hoje);
   const antes = it.valor;
-  Object.assign(it, { status: 'confirmado', valor: centavos(valor), dia: diaDe(data), confirmadoApp: hoje });
+  pagoNoDia(it, diaDe(data), LISTAS_CONHECIDAS.includes(lista));
+  Object.assign(it, { status: 'confirmado', valor: centavos(valor), confirmadoApp: hoje });
   const verbo = lista === 'receitas' ? 'recebido' : 'pago';
   const dif = Math.abs(antes - valor) > 0.004 ? ` (previsto ${brl(antes)})` : '';
   return registrar(d, hoje, `${it.descricao}: ${verbo} ${brl(valor)} em ${ddmm(data)}${dif}.`);
@@ -542,6 +543,22 @@ function achar(d, lista, id) {
   return (d[lista] || []).find(x => x.id === id) || null;
 }
 
+// v11.25 (o Bruno, 07/12/2026): pago fica no dia em que foi pago. O painel mostra o confirmado na data real (só o que
+// está a pagar desloca do fim de semana para o dia útil), então manter o vencimento punha o pagamento de segunda no sábado.
+// O vencimento de sempre fica em diaBase (o Claude volta a ele no mês seguinte: o futuro não muda) e diaAntesApp desfaz.
+function pagoNoDia(it, dia, repete) {
+  if (dia === it.dia) return;
+  it.diaAntesApp = it.dia ?? null;
+  if (repete && it.diaAntesApp !== null) it.diaBase ??= it.diaAntesApp;
+  it.dia = dia;
+}
+function voltarAoVencimento(it) {
+  if (it.diaAntesApp === undefined) return;
+  if (it.diaBase === it.diaAntesApp) delete it.diaBase;
+  it.dia = it.diaAntesApp;
+  delete it.diaAntesApp;
+}
+
 function conferirDia(d, dia) {
   if (!Number.isInteger(dia) || dia < 1 || dia > diasDo(d.periodo)) throw new Error(`O dia precisa estar entre 1 e ${diasDo(d.periodo)}.`);
 }
@@ -566,13 +583,15 @@ export function editarItem(dados, { lista, id, descricao, valor, dia, pago, cate
   // idCaixa): 'mes' = só esta parcela, 'todos' = esta e as próximas, 'proximos' = só as próximas.
   const futuras = (d.parcelamentosExternos || []).filter(p => p.idCaixa === it.id);
   const repete = LISTAS_CONHECIDAS.includes(lista);
+  // pagar num dia diferente do vencimento é a data do pagamento, não um vencimento novo (só este mês, sem perguntar)
+  const pagando = pago && it.status !== 'confirmado';
   if (futuras.length && alcance !== 'mes') {
     for (const p of futuras) {
       if (Math.abs(centavos(valor) - p.valor) > 0.004) {
         p.valor = centavos(valor);
         p.item = String(p.item || '').replace(/parcela R\$\s?[\d.,]+/, `parcela ${brl(valor).replace(' ', '')}`);
       }
-      p.dia = dia;
+      if (!pagando) p.dia = dia;
     }
     mud.push(alcance === 'proximos' ? 'próximas parcelas' : 'esta e as próximas parcelas');
   }
@@ -590,7 +609,8 @@ export function editarItem(dados, { lista, id, descricao, valor, dia, pago, cate
       it.valor = novoValor;
     }
   }
-  if (mexeNoMes && dia !== it.dia) {
+  if (pagando && dia !== it.dia) { mud.push(`dia ${it.dia ?? '—'} → ${dia} (data do pagamento)`); pagoNoDia(it, dia, repete); }
+  else if (mexeNoMes && dia !== it.dia) {
     if (repete && alcance === 'proximos') { it.diaProximos = dia; mud.push(`do mês que vem em diante: dia ${it.dia ?? '—'} → ${dia}`); }
     else if (repete && alcance === 'mes') { it.diaBase ??= it.dia; mud.push(`só neste mês: dia ${it.dia ?? '—'} → ${dia} (depois volta ao dia ${it.diaBase})`); it.dia = dia; }
     else { delete it.diaBase; delete it.diaProximos; mud.push(`dia ${it.dia ?? '—'} → ${dia}`); it.dia = dia; }
@@ -602,6 +622,7 @@ export function editarItem(dados, { lista, id, descricao, valor, dia, pago, cate
     it.confirmadoApp = hoje;
     mud.push(entrada ? 'recebido' : 'pago');
   } else if (!pago && it.status === 'confirmado') {
+    if (dia === it.dia) voltarAoVencimento(it); // sem dia novo escolhido, volta ao vencimento de antes do pagamento
     it.status = it.statusAntesApp || 'pendente';
     delete it.statusAntesApp;
     delete it.confirmadoApp;
@@ -763,7 +784,8 @@ export function alternarPago(dados, { lista, id }, hoje) {
   const it = achar(dados, lista, id);
   if (!it || it.id === 'var-itau') throw new Error('Essa conta não está mais no painel — busque a atualização.');
   const pago = it.status !== 'confirmado';
-  const dia = pago && (it.dia ?? 0) > diaDe(hoje) ? diaDe(hoje) : it.dia ?? diaDe(hoje);
+  // pago hoje (no mês do caixa); mês já virado sem fechamento: fica no vencimento, que é o que cabe no mês
+  const dia = pago && hoje.slice(0, 7) === dados.periodo ? diaDe(hoje) : it.dia ?? Math.min(diaDe(hoje), diasDo(dados.periodo));
   return editarItem(dados, { lista, id, descricao: it.descricao, valor: Math.abs(it.valor), dia, pago }, hoje);
 }
 
