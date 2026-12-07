@@ -4,7 +4,7 @@ import { aplicarDados, extrairDados, lerArquivo, mesBonito, remendarMotor, resum
 import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
 import { ligarOrdenar } from './ordenar.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from './feedback.js';
-import { aplicarCarteira, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
+import { aplicarCarteira, carteiraParaOPainel, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
 import { contexto, lerMotor, proximasContas } from './resumo.js';
 import { ABAS, htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, situacoesMais, SUBABAS, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
 import { dataDaCompra, extratoDoMes, filtrarExtrato, TIPOS } from './extrato.js';
@@ -17,7 +17,7 @@ import { creditoResgate, emTransito, linhasFicha, prazoResgate, textoFichas } fr
 import { cdiAnualDe, simularTroca } from './rendafixa.js';
 import { traduzirFragmento } from './traduzir.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
-import { conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, comprasApp, excluirCompra, editarParcelaCompra, categoriasCartao, categoriasConta, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, excluirCategoria, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, validar } from './lancamentos.js';
+import { conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, comprasApp, excluirCompra, editarParcelaCompra, categoriasCartao, categoriasConta, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, excluirCategoria, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
 import { chaveLoja, lerSms, marcaSms, separarSms } from './sms.js';
 import { acharCategoria, adivinharCategoria, categoriasAtivas, CORES, definirCategorias, GRUPOS, ICONES as ICONES_CAT, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, norm } from './categorias.js';
@@ -36,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.25.0';
+const VERSAO_APP = '11.26.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -1334,7 +1334,7 @@ function mostrarCarteira(conteudo) {
     atualizarCotacoes();
     atualizarCdiHist(); // v9.6
   }, { once: true });
-  frame.srcdoc = comSonda(conteudo.html);
+  frame.srcdoc = comSonda(carteiraParaOPainel(conteudo.html));
   $('moldura-carteira').replaceChildren(frame);
 }
 
@@ -4021,7 +4021,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '11.25.0';
+const VERSAO_PROJETO = '11.26.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
@@ -4618,7 +4618,10 @@ function prepararAmbiente() {
     const nada = document.querySelector('#resumo .tudo-nada');
     if (nada) nada.hidden = algum;
   });
-  ligarOrdenar($('resumo'), { grupo: '.rl11.organizando', item: '.rl11-item', aoMudar: ids => { try { localStorage.setItem('lastro-ordem-relance', JSON.stringify(ids)); } catch { /* sem armazenamento */ } } });
+  ligarOrdenar($('resumo'), { grupo: '.rl11.organizando', item: '.rl11-item', aoMudar: ids => {
+    try { localStorage.setItem('lastro-ordem-relance', JSON.stringify(ids)); } catch { /* sem armazenamento */ }
+    if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'hoje', ids), 'Ordem da faixa do Hoje').catch(e => aviso(e.message, { erro: true })); // v11.25: vai para os outros aparelhos
+  } });
   ligarApp($('resumo'));
   $('veu').addEventListener('click', e => { if (e.target === $('veu')) fecharFolha(); });
   // ao sair: cobre a tela; 1 minuto fora: tranca e apaga da memória (antes de voltar, se o Android

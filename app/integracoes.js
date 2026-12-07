@@ -182,7 +182,7 @@ export async function mostrarItau(r, cred) {
   const rev = revisarLigacoes(r.investimentos, cred?.ligacoes || {}, ativos, cred?.foraDoItau || []);
   const lig = rev.ligacoes;
   // v11.9: na ordem do app do Itaú (a mesma de Atualizar valores); o que não está ligado vai no fim
-  let manual = []; try { manual = JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { /* sem armazenamento */ }
+  let manual = estado.dados?.ordemApp?.valores; if (!Array.isArray(manual)) try { manual = JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { manual = []; }
   const ordem = ordemItau(ativos, manual).flatMap(g => g.itens.map(a => a.chave));
   const posInv = i => { const k = ordem.indexOf(lig[i.id]); return k < 0 ? 1e6 : k; };
   r = { ...r, investimentos: [...r.investimentos].sort((a, b) => posInv(a) - posInv(b)) };

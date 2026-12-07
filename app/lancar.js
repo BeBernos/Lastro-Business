@@ -1,14 +1,18 @@
 // O "+" de lançar (saiu do app.js em 14/11/2026): as opções em cartões (v8.5), as abas do "+" (cartão, Pix/débito,
 // entrada, investir), contas do Caixa, valores futuros, investir e atualizar valores. O que precisa do app.js chega por
 // configurarLancar, chamado no fim do app.js.
-import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
+import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
 import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, escolherAlcance, fecharFolha } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau } from './investimentos.js';
 import { ALCA, ligarOrdenar } from './ordenar.js';
 // v11.9: a ordem que o Bruno arrastou em Atualizar valores (só neste aparelho)
-export const lerOrdemItau = () => { try { return JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { return []; } };
-const gravarOrdemItau = ids => { try { localStorage.setItem('lastro-ordem-itau', JSON.stringify(ids)); } catch { /* fica só nesta abertura */ } };
+// v11.25: a ordem publicada (ordemApp, igual em todos os aparelhos) vale antes da guardada neste aparelho
+export const lerOrdemItau = () => { const pub = estado?.dados?.ordemApp?.valores; if (Array.isArray(pub)) return pub; try { return JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { return []; } };
+const gravarOrdemItau = ids => {
+  try { localStorage.setItem('lastro-ordem-itau', JSON.stringify(ids)); } catch { /* fica só nesta abertura */ }
+  if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'valores', ids), 'Ordem dos investimentos').catch(e => aviso(e.message, { erro: true }));
+};
 import { conselhoAtivo, ordemAportes } from './ficha.js';
 import { posicao } from './carteira.js';
 import { abrirConfigBinance, abrirConfigItau, credenciaisItau, mostrarItau, saldoBinance } from './integracoes.js';
@@ -277,8 +281,6 @@ export function abrirNovaConta(tipo = 'receita', preenchido = {}) {
     b.onclick = () => {
       pago = b.dataset.pago === '1';
       folha.querySelectorAll('[data-pago]').forEach(o => o.classList.toggle('on', o === b));
-      // v11.25: marcar pago aqui põe a data de hoje (o dia do pagamento); voltar a "a pagar" devolve o vencimento
-      if (it.status !== 'confirmado' && hojeBrasil().slice(0, 7) === d.periodo) $c('#lData').value = pago ? hojeBrasil() : r.data;
     };
   });
   const nAg = $c('#lAgendaNota');
