@@ -66,6 +66,15 @@ function conferirData(d, data, hoje) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '') || data.slice(0, 7) !== d.periodo) throw new Error(`A data precisa ser de ${d.periodoLabel || d.periodo}.`);
 }
 
+// v11.25 (o Bruno, 07/12/2026): a ordem arrastada (Atualizar valores, faixa do Hoje) vai junto com os dados, para ser a
+// mesma em todos os aparelhos. qual: 'valores' (chaves dos ativos) ou 'hoje' (abas da faixa). Não entra no histórico do mês.
+export function gravarOrdem(dados, qual, ids) {
+  if (!['valores', 'hoje'].includes(qual) || !Array.isArray(ids) || !ids.every(x => typeof x === 'string')) throw new Error('Não deu para guardar a ordem.');
+  const d = structuredClone(dados);
+  d.ordemApp = { ...(d.ordemApp || {}), [qual]: ids };
+  return d;
+}
+
 // Avança o "hoje" do painel e registra a ação no histórico do mês
 // (nunca além do último dia do período: o painel usa o dia 1 se a data for de outro mês)
 export function registrar(d, hoje, texto) {

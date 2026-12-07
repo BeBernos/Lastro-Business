@@ -1651,8 +1651,8 @@ function relanceHoje(m, dados, cart, agora = new Date()) {
     um('carteira', 'Investido', ps => ps.find(p => /a liquidar/.test(txt(p).texto)) || ps.find(p => / no mês/.test(txt(p).texto)) || ps[0]),
     um('analises', 'Plano', ps => ps.find(p => /Próximo/.test(txt(p).texto)) || ps[0]),
   ].filter(Boolean);
-  // v11.15: a ordem arrastada (Organizar, neste aparelho)
-  let ordem = []; try { ordem = JSON.parse(localStorage.getItem('lastro-ordem-relance') || '[]'); } catch { /* sem armazenamento */ }
+  // v11.15: a ordem arrastada (Organizar); v11.25: a publicada (ordemApp, igual em todos os aparelhos) vale antes da deste aparelho
+  let ordem = dados?.ordemApp?.hoje; if (!Array.isArray(ordem)) try { ordem = JSON.parse(localStorage.getItem('lastro-ordem-relance') || '[]'); } catch { ordem = []; }
   const pos = a => { const i = ordem.indexOf(a); return i < 0 ? 99 : i; };
   return faixa.sort((a, b) => pos(a.aba) - pos(b.aba));
 }

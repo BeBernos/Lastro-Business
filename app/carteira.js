@@ -25,6 +25,19 @@ export function aplicarCarteira(htmlBase, dados) {
   return htmlBase.replace(RE_CARTEIRA, (_, abre, _velho, fecha) => abre + json + fecha);
 }
 
+// v11.26: o contrato do Lastro aceita {ativo, nome} nas listas da estratégia (ficha.js), mas o código do painel da carteira
+// faz .toLowerCase()/.join() em cada item e quebrava ("s.toLowerCase is not a function"). Só a cópia do iframe vira texto.
+const LISTAS_TEXTO = ['evitar_retirar_de', 'prioridade_aporte', 'prioridade_resgate'];
+export function carteiraParaOPainel(html) {
+  try {
+    const d = extrairCarteira(html), est = d?.estrategia;
+    const tortas = LISTAS_TEXTO.filter(k => Array.isArray(est?.[k]) && est[k].some(x => typeof x !== 'string'));
+    if (!tortas.length) return html;
+    for (const k of tortas) est[k] = est[k].map(x => (typeof x === 'string' ? x : String(x?.nome || x?.ativo || '')));
+    return aplicarCarteira(html, d);
+  } catch { return html; }
+}
+
 // Aceita o .html completo da carteira ou só o .json (usando htmlBase como molde).
 export function lerArquivoCarteira(texto, htmlBase) {
   if (ehCarteira(texto)) {

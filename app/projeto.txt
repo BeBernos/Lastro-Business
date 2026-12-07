@@ -84,7 +84,7 @@ Se perceber que o outro lado precisa de um ajuste (uma data, um valor, um status
 - Ao sugerir onde aportar, compare em linguagem simples ETF na B3 com exposição ao dólar e conta no exterior: custo,
   imposto, câmbio e liquidez.
 
-**Campos do Lastro que não podem sumir.** No cashflow: `categoriasApp`, `lancamentosApp`, `faturaProximoCiclo`,
+**Campos do Lastro que não podem sumir.** No cashflow: `categoriasApp`, `ordemApp` (ordem que o Marina arrastou), `lancamentosApp`, `faturaProximoCiclo`,
 `valoresConhecidos`, `valoresPagos` nas contas fixas (histórico do que foi pago, para a média de 3 meses), `capacidadeAporte`, `orcamentos`, `var-itau.compras`, `origem`, `editadoApp`, `cat`, `nota` e `foraDoMes` nas assinaturas, `cat` nos parcelamentos, `parcelamentosExternos` (Pix/débito parcelado pelo app: uma despesa por mês, no `dia`, de
 `primeiraParcela` a `ultimaParcela`; a 1ª já está nas despesas do mês do lançamento), `recorrenteApp` nas `despesasFixas`
 (Pix/débito recorrente: repete todo mês), `ativo` nos aportes

@@ -92,7 +92,7 @@ export function juntarRentabilidade(base, novo) {
 // do Lastro que atravessam os meses (a lista "não podem sumir" do projeto.txt; os de cada mês, como lancamentosApp, podem
 // recomeçar ao abrir o mês novo).
 export const CAMPOS_PROTEGIDOS = {
-  caixa: ['categoriasApp', 'orcamentos', 'capacidadeAporte', 'valoresConhecidos'],
+  caixa: ['categoriasApp', 'orcamentos', 'capacidadeAporte', 'valoresConhecidos', 'ordemApp'],
   carteira: ['meta_dolarizacao', 'plano_aportes', 'metas', 'fichas_ativos', 'estrategia', 'rentabilidade_banco'],
 };
 
