@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.25.0': [
+    ['Pago fica no dia em que você pagou', 'Ao marcar uma conta como paga (ou uma entrada como recebida), ela fica com a data de hoje, o dia do pagamento. Antes, uma conta que vencia no sábado e foi paga na segunda voltava para o sábado. O vencimento de sempre continua igual nos próximos meses e, se você desmarcar, ela volta para ele. No Paguei e na edição da conta dá para escolher outra data.', 'correcao'],
+  ],
   '11.24.0': [
     ['13º e PPR todo ano', 'A projeção passa a contar o 13º (as duas parcelas) e o PPR em todos os anos que vêm, no mesmo mês e com os valores de 2026, até você mudar de emprego ou o Claude atualizar os valores. Vale nos 12 meses e na projeção de 5 anos, que antes não tinha nenhum dos dois.', 'melhoria'],
   ],
