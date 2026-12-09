@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.27.0': [
+    ['Descrições que você já usou, em todo aparelho', 'Ao lançar um gasto, as descrições que você já usou aparecem em botões logo abaixo do campo, filtrando enquanto você digita. Um toque preenche a descrição e a categoria. Elas vão junto com os dados: o que você lançou no celular aparece no computador também.', 'melhoria'],
+    ['Hoje, ontem e anteontem', 'Acima da data dos lançamentos agora há os botões Hoje, Ontem e Anteontem. Para outro dia, toque na data como antes.', 'melhoria'],
+  ],
   '11.26.1': [
     ['Organizar sem sair da tela', 'Ao arrastar um investimento em Atualizar valores (ou a faixa do Hoje), a tela de organizar continua aberta e sem o aviso de "Salvo" a cada troca. A ordem vai para os outros aparelhos do mesmo jeito.', 'correcao'],
   ],

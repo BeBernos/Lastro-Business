@@ -17,7 +17,7 @@ import { creditoResgate, emTransito, linhasFicha, prazoResgate, textoFichas } fr
 import { cdiAnualDe, simularTroca } from './rendafixa.js';
 import { traduzirFragmento } from './traduzir.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
-import { conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, comprasApp, excluirCompra, editarParcelaCompra, categoriasCartao, categoriasConta, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, excluirCategoria, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, validar } from './lancamentos.js';
+import { conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, categoriasConta, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, excluirCategoria, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, sugerirDescricoes, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
 import { chaveLoja, lerSms, marcaSms, separarSms } from './sms.js';
 import { acharCategoria, adivinharCategoria, categoriasAtivas, CORES, definirCategorias, GRUPOS, ICONES as ICONES_CAT, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, norm } from './categorias.js';
@@ -36,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.26.1';
+const VERSAO_APP = '11.27.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -2286,21 +2286,61 @@ async function enviarFila() {
 }
 
 // Formulário de lançamento: montar() lê os campos e devolve [alterar, rotulo] (ou lança erro)
-// v8.11: descrições lembradas (IDB 'descricoes': {chave: {texto, cat, n, em}}) — sugestões ao digitar, com a categoria junto
+// v8.11: descrições lembradas (IDB 'descricoes': {chave: {texto, cat, n, em}}); v11.27: também no JSON (descricoesApp),
+// iguais em todos os aparelhos, e sugeridas em botões logo abaixo do campo (a lista do navegador ficava escondida)
 function ligarDescricoes(folha) {
   const campo = folha.querySelector('#lDesc, #cDesc');
-  const lista = Object.values(estado.descricoes || {}).sort((a, b) => b.n - a.n || String(b.em).localeCompare(String(a.em))).slice(0, 60);
-  if (!campo || !lista.length) return;
-  folha.insertAdjacentHTML('beforeend', `<datalist id="descAnt">${lista.map(x => `<option value="${esc(x.texto)}"></option>`).join('')}</datalist>`);
-  campo.setAttribute('list', 'descAnt');
-  campo.addEventListener('change', () => {
-    const x = estado.descricoes[chaveLoja(campo.value)];
+  if (!campo) return;
+  const todas = descricoesConhecidas(estado.dados, estado.descricoes);
+  if (!todas.length) return;
+  campo.insertAdjacentHTML('afterend', '<div class="sugestoes" id="lSugestoes" aria-label="Já usadas"></div>');
+  const caixa = folha.querySelector('#lSugestoes');
+  const mostrar = () => {
+    // editando algo que já tem nome: só sugere depois que mudar o texto
+    const lista = campo.id === 'cDesc' && campo.value === campo.defaultValue ? [] : sugerirDescricoes(todas, campo.value);
+    caixa.innerHTML = lista.map((x, i) => `<button type="button" class="sugestao" data-sug="${i}">${esc(x.texto)}</button>`).join('');
+    caixa.hidden = !lista.length;
+    caixa.onclick = e => {
+      const x = lista[e.target.closest('[data-sug]')?.dataset.sug];
+      if (!x) return;
+      campo.value = x.texto;
+      porCategoria(x.cat);
+      mostrar();
+    };
+  };
+  const porCategoria = c => {
     const cat = folha.querySelector('#lCat');
-    if (!x?.cat || !cat || cat.value) return;
-    cat.value = x.cat;
+    if (!c || !cat || cat.value) return;
+    cat.value = c;
     const btn = folha.querySelector('#lCatBtn');
-    if (btn) btn.innerHTML = `${iconeCategoria(x.cat)}<span>${esc(nomeCategoria(x.cat))}</span>`;
-  });
+    if (btn) btn.innerHTML = `${iconeCategoria(c)}<span>${esc(nomeCategoria(c))}</span>`;
+  };
+  campo.addEventListener('input', mostrar);
+  campo.addEventListener('change', () => porCategoria(todas.find(x => chaveLoja(x.texto) === chaveLoja(campo.value))?.cat));
+  mostrar();
+}
+// v11.27 (ideia de 08/12): Hoje · Ontem · Anteontem acima do calendário, em todo campo de data dos lançamentos
+const menosDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+function ligarDatasRapidas(folha) {
+  const hoje = hojeBrasil();
+  for (const el of folha.querySelectorAll('#formLanc input[type="date"]')) {
+    const opcoes = [['Hoje', 0], ['Ontem', 1], ['Anteontem', 2]].map(([nome, n]) => [nome, menosDias(hoje, n)])
+      .filter(([, d]) => (!el.min || d >= el.min) && (!el.max || d <= el.max));
+    if (opcoes.length < 2) continue;
+    el.insertAdjacentHTML('beforebegin', `<div class="sugestoes datas-rapidas">${opcoes.map(([nome, d]) => `<button type="button" class="sugestao" data-dia="${d}">${nome}</button>`).join('')}</div>`);
+    const caixa = el.previousElementSibling;
+    const marcar = () => caixa.querySelectorAll('[data-dia]').forEach(b => b.classList.toggle('on', b.dataset.dia === el.value));
+    caixa.onclick = e => {
+      const b = e.target.closest('[data-dia]');
+      if (!b) return;
+      el.value = b.dataset.dia;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    el.addEventListener('change', marcar);
+    el.addEventListener('input', marcar);
+    marcar();
+  }
 }
 async function lembrarDescricao(texto, cat) {
   texto = String(texto || '').trim();
@@ -2319,6 +2359,7 @@ function ligarFormLanc(folha, montar) {
   const erro = folha.querySelector('#lErro');
   const botao = folha.querySelector('#lOk');
   ligarDescricoes(folha);
+  ligarDatasRapidas(folha);
   folha.querySelector('#formLanc').onsubmit = async e => {
     e.preventDefault();
     erro.textContent = '';
@@ -2330,7 +2371,9 @@ function ligarFormLanc(folha, montar) {
       if (!montado) return; // desistiu na pergunta "de quando?"
       const [alterar, rotulo, depois] = montado;
       const desc = folha.querySelector('#lDesc, #cDesc')?.value, cat = folha.querySelector('#lCat, #cCat')?.value;
-      await aplicarLancamento(alterar, rotulo);
+      // a descrição vai junto no mesmo envio (descricoesApp), para o outro aparelho sugerir também
+      const lembrar = cf => lembrarDescricoes(cf, { texto: desc, cat, locais: estado.descricoes }, hojeBrasil());
+      await aplicarLancamento((cf, cart) => { const r = alterar(cf, cart); return r?.cf ? { ...r, cf: lembrar(r.cf) } : lembrar(r); }, rotulo);
       await lembrarDescricao(desc, cat);
       await depois?.();
     } catch (err) {
@@ -4022,7 +4065,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '11.26.0';
+const VERSAO_PROJETO = '11.27.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';

@@ -668,6 +668,14 @@ html.lastro #formLanc .cat-rapida { display: flex; flex-direction: column; align
   background: var(--cv-campo); border: 1px solid rgba(var(--cv-creme-rgb), .08); color: var(--v10-tx2); font-size: 12px; }
 html.lastro #formLanc .cat-rapida.on { border-color: var(--v10-brasa); color: #fff; background: rgba(var(--cv-brasa-rgb), .1); }
 html.lastro #formLanc .cat-rapida span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* v11.27: descrições já usadas (abaixo do campo) e Hoje/Ontem/Anteontem (acima do calendário) */
+html.lastro #formLanc .sugestoes { display: flex; gap: 8px; overflow-x: auto; margin: 8px -2px 0; padding: 0 2px 2px; scrollbar-width: none; }
+html.lastro #formLanc .sugestoes::-webkit-scrollbar { display: none; }
+html.lastro #formLanc .sugestoes[hidden] { display: none; }
+html.lastro #formLanc .datas-rapidas { margin: 0 -2px 8px; }
+html.lastro #formLanc .sugestao { flex: none; max-width: 70%; min-height: 36px; padding: 0 14px; border-radius: 99px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: var(--cv-campo); border: 1px solid rgba(var(--cv-creme-rgb), .1); color: var(--v10-tx2); font-size: 13px; font-weight: 600; }
+html.lastro #formLanc .sugestao.on { border-color: var(--v10-brasa); color: #fff; background: rgba(var(--cv-brasa-rgb), .1); }
 html.lastro #formLanc .marcar { display: flex; gap: 12px; align-items: flex-start; text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 500;
   color: var(--v10-tx); margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: #1a1512; border: 1px solid rgba(var(--cv-creme-rgb), .06); }
 html.lastro #formLanc .marcar small { display: block; font-size: 12px; color: var(--v10-mut); margin-top: 2px; }
