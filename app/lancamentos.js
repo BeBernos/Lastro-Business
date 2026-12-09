@@ -820,6 +820,61 @@ export function acertarComBanco(dados, { saldo, aLiquidar = 0 }, hoje, agora = D
   return d;
 }
 
+// ---------- v11.27: descrições já usadas, iguais em todos os aparelhos (ideia de 08/12/2026) ----------
+// `descricoesApp` ({chave: {texto, cat, n, em}}) vai no JSON publicado: o que foi lançado no celular aparece no computador.
+// As sugestões juntam isso, a memória antiga do aparelho (IDB 'descricoes', v8.11) e o que o painel já tem (compras,
+// assinaturas, parcelas, contas) — assim nada some se o agente esquecer o campo num fechamento.
+const MAX_DESCRICOES = 150;
+const chaveDesc = t => norm(t).replace(/\s+/g, ' ');
+const nomeDoItem = t => String(t || '').split(/ \(| — /)[0].trim();
+
+export function lembrarDescricoes(dados, { texto, cat, locais = null }, hoje) {
+  texto = String(texto || '').trim();
+  if (!dados || !texto) return dados;
+  const m = {};
+  for (const x of Object.values(locais || {})) if (x?.texto) m[chaveDesc(x.texto)] = { ...x };
+  Object.assign(m, dados.descricoesApp || {});
+  const k = chaveDesc(texto);
+  m[k] = { texto: m[k]?.texto || texto, cat: cat || m[k]?.cat || '', n: (m[k]?.n || 0) + 1, em: hoje };
+  const fica = Object.entries(m).sort(([, a], [, b]) => (b.n || 0) - (a.n || 0) || String(b.em || '').localeCompare(String(a.em || ''))).slice(0, MAX_DESCRICOES);
+  return { ...dados, descricoesApp: Object.fromEntries(fica) };
+}
+
+export function descricoesConhecidas(d, locais = null) {
+  const m = {};
+  const por = (texto, cat, n = 0, em = '') => {
+    texto = String(texto || '').trim();
+    if (texto.length < 2) return;
+    const k = chaveDesc(texto), a = m[k];
+    m[k] = { texto: a?.texto || texto, cat: a?.cat || cat || '', n: (a?.n || 0) + n, em: a?.em > em ? a.em : em };
+  };
+  for (const x of Object.values(d?.descricoesApp || {})) por(x.texto, x.cat, x.n || 1, x.em);
+  for (const x of Object.values(locais || {})) if (!m[chaveDesc(x.texto || '')]) por(x.texto, x.cat, x.n || 1, x.em);
+  const it = cartaoDo(d || {});
+  for (const c of it?.lancamentosApp || []) por(c.descricao, c.cat, 0, c.data);
+  for (const c of it?.compras || []) por(c.loja || c.descricao, c.cat, 0, c.data);
+  for (const a of it?.assinaturas || []) por(a.nome, a.cat);
+  for (const p of it?.parcelamentos || []) por(nomeDoItem(p.item), p.cat);
+  for (const c of d?.faturaProximoCiclo?.comprasNovas || []) por(c.descricao, c.cat, 0, c.data);
+  for (const x of [...(d?.despesasVariaveis || []), ...(d?.despesasFixas || [])]) if (x.id !== 'var-itau') por(x.descricao, x.categoria);
+  for (const p of d?.parcelamentosExternos || []) por(p.descricao || nomeDoItem(p.item), p.categoria);
+  return Object.values(m).sort((a, b) => b.n - a.n || String(b.em).localeCompare(String(a.em)) || a.texto.localeCompare(b.texto, 'pt-BR'));
+}
+
+// O que mostrar enquanto digita: começa com o texto antes de só conter; sem texto, as mais usadas
+export function sugerirDescricoes(lista, digitado, max = 5) {
+  const q = chaveDesc(digitado);
+  if (!q) return lista.filter(x => x.n > 0).slice(0, max);
+  const comeca = [], contem = [];
+  for (const x of lista) {
+    const k = chaveDesc(x.texto);
+    if (k === q) continue;
+    if (k.startsWith(q) || k.includes(` ${q}`)) comeca.push(x);
+    else if (k.includes(q)) contem.push(x);
+  }
+  return [...comeca, ...contem].slice(0, max);
+}
+
 // ---------- v7.5: compras do cartão lançadas pelo app — ver, editar e excluir ----------
 // Cada compra fica em `var-itau.lancamentosApp`. Excluir desfaz tudo o que lancarCartao fez: tira da categoria
 // (ou da próxima fatura), do parcelamento, das assinaturas (recorrente) e das pontuais, e refaz os totais.
