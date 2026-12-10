@@ -2400,7 +2400,7 @@ function planoCv(m, dados, ctx, o) {
   let rev = [];
   try { rev = revisaoDoMes(m, dados, cart, ctx, o.hoje || undefined); } catch { /* sem motor */ }
   if (rev.length) {
-    const fmt = x => (x.pct != null ? pct1v(x.pct * 100) : x.meses != null ? `${String(Math.round(x.meses * 10) / 10).replace('.', ',')} meses` : x.dif != null ? `${x.dif > 0 ? '+' : '−'}${brl0(Math.abs(x.dif))}` : brl0(x.valor));
+    const fmt = x => (x.pct != null ? pct1v(x.pct * 100) : x.meses != null ? `${String(Math.round(x.meses * 10) / 10).replace('.', ',')} meses` : x.dif != null ? brl0(Math.abs(x.dif)) : brl0(x.valor));
     const exp = {
       poup: x => [[['Sobra projetada do mês', esc(brl(m.c.saldoProj ?? m.c.saldo))], ['Entrou no mês', esc(brl(m.c.receitas))]], 'Taxa de poupança: quanto do que entrou sobra. Consultores olham a média do ano — meses com 13º e PPR puxam para cima.'],
       pl: x => [[['Patrimônio líquido', esc(brl(x.valor))], ['Investido', esc(brl(m.c.patInvest ?? 0))]], 'Tudo o que vocês têm (investido e conta) menos o que devem (a fatura). Vale olhar a direção a cada fechamento.'],
@@ -2410,7 +2410,7 @@ function planoCv(m, dados, ctx, o) {
     };
     partes.push(secaoCv('Como estamos', { link: '<span class="cv-nota">revisão do mês</span>' }), `<div class="sinais11">${rev.map(x => {
       const [ls, nota] = exp[x.id](x);
-      modelos.push(detalheCv(`det-rev-${x.id}`, `${x.rotulo}: ${fmt(x)}`, `${linhasDet(ls)}<p class="cv-texto">${esc(nota)}</p>`));
+      modelos.push(detalheCv(`det-rev-${x.id}`, `${x.rotulo}: ${fmt(x)}${x.id === 'ritmo' ? (x.dif > 0 ? ' acima do ritmo' : ' abaixo do ritmo') : ''}`, `${linhasDet(ls)}<p class="cv-texto">${esc(nota)}</p>`));
       return `<button type="button" class="sinal11 tom-${x.tom}" data-detalhe="det-rev-${x.id}"><span><i></i>${esc(x.rotulo)}</span><b class="num">${esc(fmt(x))}</b><small>${esc(x.sub)}</small></button>`;
     }).join('')}</div>`);
   }

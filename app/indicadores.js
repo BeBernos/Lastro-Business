@@ -344,7 +344,8 @@ export function revisaoDoMes(m, dados, cart, ctx, hoje = ctx?.ano ? `${ctx.ano}-
   if (r && c.fixas > 0) { const meses = r.atual / c.fixas; out.push({ id: 'res', rotulo: 'Reserva', meses, sub: 'das contas fixas', atual: r.atual, alvo: r.alvo, tom: meses >= 3 ? 'bom' : 'atencao' }); }
   if (limite) { const p = (c.itau || 0) / limite; out.push({ id: 'cart', rotulo: 'Cartão', pct: p, sub: 'do limite', tom: p > 1 ? 'ruim' : p > 0.8 ? 'atencao' : 'bom' }); }
   const rt = ritmoLivre(c, limite, ctx);
-  if (rt) out.push({ id: 'ritmo', rotulo: 'Gasto livre', dif: rt.dif, sub: 'contra o ritmo', tom: rt.dif > 0 ? 'atencao' : 'bom', ...rt });
+  // v11.32: "+R$ 1.290 contra o ritmo" não dizia se era sobra ou estouro — o valor sai sem sinal e a frase diz o lado
+  if (rt) out.push({ id: 'ritmo', rotulo: 'Gasto livre', dif: rt.dif, sub: rt.dif > 0 ? 'acima do ritmo: sai da sobra' : 'abaixo do ritmo: sobrando', tom: rt.dif > 0 ? 'ruim' : 'bom', ...rt });
   return out;
 }
 // A sobra com destino: os aportes pendentes do plano e, se eles passam do pior dia do mês que vem, a sugestão de adiar

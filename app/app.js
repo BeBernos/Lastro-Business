@@ -36,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.31.0';
+const VERSAO_APP = '11.32.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -780,7 +780,7 @@ function ligarApp(r) {
     if (el.dataset.importarCarteira !== undefined) return escolherArquivo();
     if (el.hasAttribute('data-copiar')) return exportarTexto(el, false);
     if (el.hasAttribute('data-baixar')) return exportarTexto(el, true);
-    if (el.hasAttribute('data-expandir')) el.classList.toggle('aberto');
+    if (el.hasAttribute('data-expandir')) { el.classList.toggle('aberto'); encaixarColunas(r); }
   });
   // "Ler mais" e "Ver todos": abre/fecha e lembra (a tela é redesenhada depois de cada toque no painel)
   r.addEventListener('click', e => {
@@ -793,6 +793,7 @@ function ligarApp(r) {
     encaixarColunas(r); // o bloco cresceu ou encolheu: as duas colunas se arrumam de novo
   });
   r.addEventListener('change', e => {
+    if (e.target.matches('.app-aba input[type=radio]')) encaixarColunas(r); // v11.32: filtros e vistas só de CSS (Próximos, Cartão…) mudam a altura
     if (e.target.matches('select[data-proxy], input[data-proxy]')) {
       clearTimeout(timerCampo);
       repassar(e.target, 'valor');

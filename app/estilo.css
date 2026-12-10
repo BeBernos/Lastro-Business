@@ -914,6 +914,15 @@ html.lastro .ba-nota { grid-column: 1 / -1; margin-top: -2px; font-size: 12px; c
 html.lastro .cat-ic.micro { width: 26px; height: 26px; flex: none; } html.lastro .cat-ic.micro svg { width: 15px; height: 15px; }
 
 html.lastro .lista-cv { list-style: none; margin: 0; padding: 0; }
+/* v11.32 (o Bruno: "esteticamente tá feio", lista esticada na largura toda do computador, o valor longe do nome): cada
+   quadro da tela é um contêiner; lista em quadro de 720 px ou mais vira duas colunas, como dois celulares lado a lado.
+   Regra para telas novas: CLAUDE.md › Visual. */
+html.lastro :is(.app-aba > *, .tudo-assunto) { container-type: inline-size; }
+@container (min-width: 720px) {
+  html.lastro :is(.lista-cv, .barras-cv):has(> li:nth-child(2)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  html.lastro :is(.lista-cv, .barras-cv) > li:nth-child(2) { border-top: 0; }
+  html.lastro .barras-cv > li:nth-child(2) { padding-top: 2px; }
+}
 html.lastro .linha-cv { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--v10-linha); }
 html.lastro .linha-cv:first-child { border-top: 0; }
 html.lastro .li-corpo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
@@ -1536,6 +1545,7 @@ html.lastro .sinal11:focus-visible { outline: 2px solid var(--cv-brasa-tx); outl
 html.lastro .sinal11 span { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--cv-mut); }
 html.lastro .sinal11 span i { width: 7px; height: 7px; border-radius: 50%; background: var(--cv-sobe); }
 html.lastro .sinal11.tom-atencao span i { background: var(--cv-coral); } html.lastro .sinal11.tom-ruim span i { background: var(--cv-cai); }
+html.lastro .sinal11.tom-ruim b { color: var(--cv-cai); } /* v11.32: o número ruim também na cor, não só a bolinha */
 html.lastro .sinal11 b { display: block; margin-top: 5px; font: 800 19px var(--display); color: var(--cv-tx); letter-spacing: -.02em; }
 html.lastro .sinal11 small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--cv-mut); }
 html.lastro .sobra11 { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--v10-linha); font-size: 14px; color: var(--cv-tx2); }
@@ -2408,10 +2418,11 @@ html.esconder body > .dica{display:none}
   html.lastro .tudo-colunas :is(.secao-cv, span[id], .tudo-bloco > h3) { break-after: avoid; }
   html.lastro .tudo-colunas .tudo-assunto:first-child .secao-cv { margin-top: 0; }
   html.lastro .app-aba > :is(.secao-cv, span[id], .gr11, .prog11), html.lastro .app-aba > :has(+ .cv-legenda) { break-after: avoid; }
-  html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .mes11-filtros)) { column-span: all; }
+  html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje)) { column-span: all; }
   html.lastro .hoje-cv.hj11 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; }
   html.lastro .hj11 > :is(.hj11-frase, .hj11-sub, .rl11, .rl11-org), html.lastro .hj11 > .hj11-sec:has(.hj11-prox) { grid-column: 1 / -1; }
-  html.lastro .hj11-prox { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; margin: 12px 0 0; padding: 0; }
+  html.lastro .hj11-prox { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: visible; margin: 12px 0 0; padding: 0; } /* v11.32: os dias que houver ocupam a linha toda */
+  html.lastro .hj11.encaixe { row-gap: 0; grid-auto-rows: 1px; } /* v11.32: o Hoje também no encaixe (carvao.js) */
 }
 
 /* v11.8: a faixa "num relance" do Hoje — o número de cima de cada aba, num bloco só com divisórias (não um cartão por
