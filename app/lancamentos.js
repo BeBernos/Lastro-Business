@@ -334,7 +334,8 @@ export function excluirExterno(dados, { indice, itemAntes }, hoje) {
 
 // O que já foi lançado pelo app neste mês (mais recente primeiro), para o histórico
 export function historicoApp(d) {
-  return (d.atualizacoes || []).filter(a => String(a.acao).startsWith('[app] '))
+  // v11.32.1: só o mês do painel (a tela diz "neste mês"; atualizacoes passou a guardar os meses anteriores também)
+  return (d.atualizacoes || []).filter(a => String(a.acao).startsWith('[app] ') && String(a.data).startsWith(d.periodo))
     .map(a => ({ data: a.data, texto: a.acao.slice(6) })).reverse();
 }
 

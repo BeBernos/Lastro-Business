@@ -2418,7 +2418,7 @@ function planoCv(m, dados, ctx, o) {
   let sal = null;
   try { sal = padroesDoMes(dados, ctx).find(x => x.id === 'salario'); } catch { /* sem meses fechados */ }
   if (sal) {
-    modelos.push(detalheCv('det-salario', sal.titulo, `${linhasDet(linhasDoPadrao(sal).map(([n, v]) => [n, `<span class="cai">${esc(v)}</span>`]))}<p class="cv-texto">O que o salário deixou de cobrir em cada mês fechado (entradas do salário menos contas fixas e cartão). ${esc(sal.texto.charAt(0).toUpperCase() + sal.texto.slice(1))}. Enquanto isso não mudar, cada mês sem extra consome a reserva ou pede resgate.</p>`));
+    modelos.push(detalheCv('det-salario', sal.titulo, `${linhasDet(linhasDoPadrao(sal).map(([n, v, nota]) => [n, `<span class="cai">${esc(v)}</span>`, esc(nota)]))}<p class="cv-texto"><b>Só com o salário</b> = o salário (adiantamento e 2ª parcela) menos as contas fixas e os gastos variáveis (cartão, Pix e o resto), pelo fechamento de cada mês. <b>Sobra do mês</b> = a mesma conta somando também as outras entradas (13º, PPR, dividendos) — é o número que aparece no Mês e no fechamento. Os dois estão em cada linha acima. Enquanto o "só com o salário" ficar negativo, cada mês sem extra consome a reserva ou pede resgate.</p>`));
     partes.push(`<button type="button" class="aviso11" data-detalhe="det-salario"><span><b>${esc(sal.titulo)}</b><small>${esc(sal.texto)}</small></span><em>Mês a mês</em></button>`);
   }
   // 2. a sobra com destino: os aportes do plano e se eles cabem no pior dia do mês que vem

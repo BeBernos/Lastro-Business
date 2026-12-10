@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.32.1': [
+    ['Lançamentos do app só do mês', 'Menu › Lançamentos do app diz "o que foi lançado neste mês", mas mostrava também os meses anteriores (mais de 200 itens). Agora mostra só o mês aberto.', 'correcao'],
+    ['A conta do salário, mês a mês', 'No Plano, tocar em "O salário não fechou o mês" agora mostra a conta de cada mês: salário menos contas fixas menos gastos variáveis (cartão, Pix e o resto), e ao lado a sobra do mês com as outras entradas (13º, PPR, dividendos). São duas contas diferentes, e o aviso agora diz "Só com o salário" para não confundir.', 'melhoria'],
+  ],
   '11.32.0': [
     ['Computador sem buracos nem linhas esticadas', 'As listas que ocupam a largura toda (como os Próximos do Mês) agora se dividem em duas colunas, com o valor perto do nome. O Hoje e o Mês também se encaixam: no Mês, o calendário fica com "O que o app notou" e os baldes com os Próximos, sem espaço vazio embaixo de nenhum lado.', 'melhoria'],
     ['Gasto livre explicado', 'Em Plano › Como estamos, o Gasto livre agora diz "acima do ritmo: sai da sobra" (em vermelho) ou "abaixo do ritmo: sobrando", em vez de um "+R$" que não dizia se era bom ou ruim.', 'melhoria'],
