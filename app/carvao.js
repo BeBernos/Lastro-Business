@@ -213,3 +213,80 @@ export function treemap(itens, w, h) {
   if (fila.length) coloca(fila);
   return out;
 }
+
+// v11.31 (o Bruno: "não deixar nenhum espaço vazio"): no computador largo as duas colunas do CSS (columns: 2) enchem a
+// esquerda e depois a direita, e um quadro alto, que não se parte, deixava um buraco embaixo da outra. Aqui cada seção
+// (título + o que vem até o próximo título) é medida e vai para a coluna mais curta, numa grade de linhas de 1 px; o
+// que é largo (avisos, filtros, Detalhes) fica na largura toda. Depois testa abrir seções na largura toda e fica com a
+// arrumação de menos espaço vazio. A ordem no DOM não muda (leitor de tela e Tab seguem iguais). Sem 2 colunas, nada.
+const FIXOS = '.hoje-cv, .aviso11, .sinais11, .seletor-mes, .sm-hoje, .mes11-filtros, .tudo-cv';
+const TITULO = '.secao-cv, span[id]';
+
+function arrumar(unidades, largos) {
+  let e = 0, d = 0, vazio = 0;
+  const pos = unidades.map((u, i) => {
+    if (u.fixo || largos.has(i)) {
+      const y = Math.max(e, d);
+      vazio += 2 * y - e - d;
+      e = d = y + u.largo;
+      return { col: '1 / -1', y, alt: u.altLargo };
+    }
+    if (e <= d) { const y = e; e += u.meio; return { col: '1', y, alt: u.altMeio }; }
+    const y = d; d += u.meio; return { col: '2', y, alt: u.altMeio };
+  });
+  const h = Math.max(e, d);
+  vazio += 2 * h - e - d;
+  return { pos, custo: vazio + h }; // buraco e rolagem pesam igual: abrir na largura toda que só alonga a tela não compensa
+}
+
+export function arrumarColunas(unidades) {
+  const largos = new Set();
+  let melhor = arrumar(unidades, largos);
+  for (let volta = 0; volta < 6; volta++) {
+    let escolha = null;
+    unidades.forEach((u, i) => {
+      if (u.fixo || largos.has(i)) return;
+      largos.add(i);
+      const r = arrumar(unidades, largos);
+      largos.delete(i);
+      if (r.custo < melhor.custo - 16 && (!escolha || r.custo < escolha.r.custo)) escolha = { i, r };
+    });
+    if (!escolha) break;
+    largos.add(escolha.i);
+    melhor = escolha.r;
+  }
+  return melhor.pos;
+}
+
+export function encaixarColunas(raiz) {
+  const aba = raiz?.querySelector('.app-aba');
+  if (!aba) return;
+  aba.classList.remove('encaixe');
+  const filhos = [...aba.children].filter(el => el.tagName !== 'TEMPLATE');
+  for (const el of filhos) { el.style.gridColumn = ''; el.style.gridRow = ''; }
+  if (getComputedStyle(aba).columnCount !== '2') return; // celular, Detalhes e telas de uma coluna: nada muda
+  const unidades = [];
+  let u = null;
+  for (const el of filhos) {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none') continue;
+    const fixo = el.matches(FIXOS) || cs.columnSpan === 'all';
+    const soTitulos = u && !u.fixo && u.els.every(x => x.matches(TITULO));
+    if (!u || (el.matches(TITULO) && !soTitulos) || (fixo && !soTitulos) || (u.fixo && !el.matches('.cv-legenda'))) unidades.push(u = { els: [], fixo: false });
+    u.els.push(el);
+    if (fixo) u.fixo = true;
+  }
+  if (unidades.filter(x => !x.fixo).length < 2) return;
+  aba.classList.add('encaixe');
+  const medir = largo => {
+    for (const x of unidades) for (const el of x.els) el.style.gridColumn = x.fixo || largo ? '1 / -1' : '1';
+    return unidades.map(x => x.els.map(el => { const cs = getComputedStyle(el); return Math.ceil(el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom)); }));
+  };
+  const meio = medir(false), largo = medir(true);
+  unidades.forEach((x, i) => Object.assign(x, { altMeio: meio[i], altLargo: largo[i], meio: meio[i].reduce((a, b) => a + b, 0), largo: largo[i].reduce((a, b) => a + b, 0) }));
+  arrumarColunas(unidades).forEach(({ col, y, alt }, i) => unidades[i].els.forEach((el, j) => {
+    el.style.gridColumn = col;
+    el.style.gridRow = `${y + 1} / span ${Math.max(1, alt[j])}`;
+    y += alt[j];
+  }));
+}
