@@ -35,7 +35,7 @@ export function dataDaCompra(item, periodo, atual = '') {
 const MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const quandoCompra = d => (!d ? '' : d.length === 7 ? `${MESES3[Number(d.slice(5, 7)) - 1]}/${d.slice(2, 4)}` : `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`);
 // "Loja — parcela R$X" ou, sem a palavra parcela, o último valor do texto ("Leiturinha — Theo — R$42,19")
-const valorParcela = p => (Number.isFinite(p.valor) ? p.valor : Number((String(p.item || '').match(/parcela\s*R\$\s*([\d.]+,\d{2})/i) || String(p.item || '').match(/R\$\s*([\d.]+,\d{2})(?!.*R\$)/))?.[1].replace(/\./g, '').replace(',', '.')) || 0);
+export const valorParcela = p => (Number.isFinite(p.valor) ? p.valor : Number((String(p.item || '').match(/parcela\s*R\$\s*([\d.]+,\d{2})/i) || String(p.item || '').match(/R\$\s*([\d.]+,\d{2})(?!.*R\$)/))?.[1].replace(/\./g, '').replace(',', '.')) || 0);
 
 // Cada item: { chave, tipo, data, descricao, detalhe, categoria, valor (entrada +, saída −), abrir }
 // abrir: { conta: 'lista|id' } | { compra: indice } | { aba: 'cartao/fatura' } — o que tocar no item abre

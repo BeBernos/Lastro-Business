@@ -6,6 +6,7 @@ import { anel, barrasH, brl, brl0, colunas, compacto, empilhada, esc, icTom, lin
 import { contexto, proximasContas } from './resumo.js';
 import { htmlComposicaoV10, numerosDoTopo, saudeCarteira } from './v10.js';
 import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
+import { linhasDoPadrao, padroesDoMes } from './padroes.js';
 import { treemap, acoesCv, areaCv, barrasAlvoCv, blocoCv, carrosselCv, CHECK, colunasCv, cartaoCv, codigoAtivo, diaCv, linhaCv, linkCv, listaCv, secaoCv, tudoDoPainelCv, variacaoCv } from './carvao.js';
 import { blocosDoPainel } from './traduzir.js';
 import { mesBonito } from './painel.js';
@@ -1628,7 +1629,7 @@ function hojeV10(m, dados, cart, ctx, opcoes) {
   // v11.0: o Hoje é um briefing (o número de cima é o "Livre de verdade")
   try {
     const r = resumoHoje(m, dados, cart, ctx, { linhas, extras, hoje: opcoes.hoje || hojeBrasil(), github: !!opcoes.github });
-    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), organizar: !!opcoes.organizar, desde: opcoes.desde || null });
+    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), organizar: !!opcoes.organizar, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx) });
   } catch (e) {
     console.warn('Hoje indisponível:', e);
     return blocoCv('<p class="cv-nota">Não deu para montar o Hoje com estes dados. O Mês, o Patrimônio e o Plano continuam abertos.</p>');
@@ -2236,6 +2237,16 @@ function mesCv(m, dados, ctx, o) {
       <div><span><b>Livre</b><b class="num">${esc(brl(livre))}</b></span><i class="tr11"><i class="livre" style="width:${pc(livre)}"></i></i><small>o gasto do dia a dia no cartão${c.itauDia ? ` até o dia ${c.itauDia}` : ''}</small></div>
       <div><span><b>Sobra</b><b class="num ${sobra < 0 ? 'cai' : 'sobe'}">${esc(brl(sobra))} · ${Math.round((sobra / rec) * 100)}%</b></span><i class="tr11"><i class="${sobra < 0 ? 'neg' : 'sobra'}" style="width:${pc(sobra)}"></i></i><small>projetada — é a taxa de poupança do mês</small></div></div>`);
   }
+  // 3b. v11.30 (pedido do Bruno): o que o app notou comparando com o histórico (padroes.js); tocar abre mês a mês
+  let pads = [];
+  try { pads = padroesDoMes(dados, ctx); } catch { /* sem histórico */ }
+  if (pads.length) {
+    const todos = o.abertos?.has('padroes-mes'), vis = todos ? pads : pads.slice(0, 4);
+    partes.push(secaoCv('O que o app notou', { id: 'v10-mes-padroes', contagem: pads.length }), blocoCv(`${listaCv(vis.map((p, i) => {
+      modelos.push(detalheCv(`det-pad-${i}`, p.titulo, `${linhasDet(linhasDoPadrao(p).map(([n, v, nota]) => [n, esc(v), esc(nota)]))}<p class="cv-texto">${esc(p.texto)}.</p>`));
+      return linhaCv({ icone: tomTile(p.tom), titulo: p.titulo, sub: esc(p.texto), attr: `data-detalhe="det-pad-${i}"` });
+    }))}${pads.length > 4 && !todos ? linkCv(`Ver todos (${pads.length})`, 'data-abrir="padroes-mes"') : ''}<p class="cv-legenda">comparando com os seus meses fechados · atualiza sozinho</p>`));
+  }
   // 4. os filtros: Próximos (contas com Paguei), Cartão (a tela do cartão inteira), Categorias (no ritmo), Conta
   let orc = [];
   try { orc = orcamentoDoMes(dados, ctx); } catch { /* sem orçamento */ }
@@ -2402,6 +2413,13 @@ function planoCv(m, dados, ctx, o) {
       modelos.push(detalheCv(`det-rev-${x.id}`, `${x.rotulo}: ${fmt(x)}`, `${linhasDet(ls)}<p class="cv-texto">${esc(nota)}</p>`));
       return `<button type="button" class="sinal11 tom-${x.tom}" data-detalhe="det-rev-${x.id}"><span><i></i>${esc(x.rotulo)}</span><b class="num">${esc(fmt(x))}</b><small>${esc(x.sub)}</small></button>`;
     }).join('')}</div>`);
+  }
+  // 1b. v11.30 (o Bruno pediu, 10/12): o salário contra o mês nos meses fechados — o padrão de fundo do caixa
+  let sal = null;
+  try { sal = padroesDoMes(dados, ctx).find(x => x.id === 'salario'); } catch { /* sem meses fechados */ }
+  if (sal) {
+    modelos.push(detalheCv('det-salario', sal.titulo, `${linhasDet(linhasDoPadrao(sal).map(([n, v]) => [n, `<span class="cai">${esc(v)}</span>`]))}<p class="cv-texto">O que o salário deixou de cobrir em cada mês fechado (entradas do salário menos contas fixas e cartão). ${esc(sal.texto.charAt(0).toUpperCase() + sal.texto.slice(1))}. Enquanto isso não mudar, cada mês sem extra consome a reserva ou pede resgate.</p>`));
+    partes.push(`<button type="button" class="aviso11" data-detalhe="det-salario"><span><b>${esc(sal.titulo)}</b><small>${esc(sal.texto)}</small></span><em>Mês a mês</em></button>`);
   }
   // 2. a sobra com destino: os aportes do plano e se eles cabem no pior dia do mês que vem
   let sd = null;

@@ -1397,7 +1397,7 @@ html.lastro .hj11-frase b { font-weight: 800; color: var(--cv-tx); }
 html.lastro .hj11-sub { margin: -18px 0 0; padding: 0 4px; font-size: 14px; line-height: 1.55; color: var(--cv-tx2); }
 html.lastro .hj11-sub b { color: var(--cv-tx); } html.lastro .hj11-sub b.sobe { color: var(--cv-sobe); } html.lastro .hj11-sub b.cai { color: var(--cv-cai); }
 html.lastro .hj11-sec .fz-linha:first-of-type { border-top: 1px solid var(--v10-linha); margin-top: 8px; }
-html.lastro .hj11 .fz-linha.tom-atencao .fz-ponto { background: var(--cv-coral); } html.lastro .hj11 .fz-linha.tom-atencao .fz-txt small { color: var(--cv-coral); }
+html.lastro .hj11 .fz-linha.tom-atencao .fz-ponto { background: var(--cv-coral); } html.lastro .hj11 .fz-linha.tom-bom .fz-ponto { background: var(--v10-sobe); } html.lastro .hj11 .fz-linha.tom-info .fz-ponto { background: var(--v10-linha); } html.lastro .hj11 .fz-linha.tom-atencao .fz-txt small { color: var(--cv-coral); }
 html.lastro .hj11-ritmo { display: block; width: 100%; height: auto; margin-top: 10px; overflow: visible; }
 html.lastro .hr-ideal { stroke: var(--cv-mut); stroke-width: 2; stroke-dasharray: 5 5; }
 html.lastro .hr-real { stroke: var(--cv-sobe); stroke-width: 3; stroke-linecap: round; } html.lastro .hr-real.acima { stroke: var(--cv-coral); }
