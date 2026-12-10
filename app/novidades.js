@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.29.2': [
+    ['"Aguardando envio" resolve sozinho', 'Quando um envio para a família falhava (sem internet ou o GitHub fora do ar) e o app trancava em seguida, a faixa "Aguardando envio" podia ficar horas na tela. Agora o app tenta de novo sozinho ao destrancar, ao voltar para ele e quando a internet volta.', 'correcao'],
+  ],
   '11.29.1': [
     ['Os propósitos da carteira', 'O veredito da análise agora julga a carteira pelos quatro propósitos dela, um por um: diversificar, proteger diante do cenário brasileiro, crescer o patrimônio e ter liquidez (reserva à mão sem vender no prejuízo), dizendo se cada um está sendo cumprido e por quê. Aparece em Plano › Mercado hoje.', 'melhoria'],
   ],

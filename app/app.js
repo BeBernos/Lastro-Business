@@ -36,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.29.1';
+const VERSAO_APP = '11.29.2';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -524,7 +524,7 @@ function montarResumo(frame) {
   setTimeout(buscarRascunhos, 1500); // v9.17: fechamento que o Claude deixou pronto pelo conector
   if (estado.cart.dados) setTimeout(() => atualizarCriptoBinance().then(depoisDoAviso).then(() => atualizarItau()), 2500); // v9.3 / v9.9
   // v8.11: lançamento que ficou só neste celular (sem rede) volta para a fila ao abrir
-  if (pendente() && !precisaDoBruno(estado.publicacao?.erro) && !envio.timer) agendarEnvio(null, 5000);
+  if (!envio.timer) retomarEnvio(5000);
   avisarToken();
   painelProntoOk?.();
   painelProntoOk = null;
@@ -2278,8 +2278,16 @@ function agendarEnvio(rotulo, atraso = ESPERA_ENVIO) {
   clearTimeout(envio.timer);
   envio.timer = setTimeout(enviarFila, atraso);
 }
+// v11.29.2: volta a tentar o envio pendente (ao abrir, ao destrancar, ao voltar para o app e quando a internet volta).
+// Antes, a tentativa que caía com o app trancado falhava (os dados saem da memória) e a seguinte só vinha até 10 min depois.
+function retomarEnvio(atraso) {
+  const local = estado.origem === 'local' || estado.cart.origem === 'local';
+  if (!estado.github || !local || estado.travado || precisaDoBruno(estado.publicacao?.erro)) return;
+  agendarEnvio(null, atraso);
+}
 async function enviarFila() {
   envio.timer = null;
+  if (estado.travado || !estado.conteudo) return; // trancado: retomarEnvio manda ao destrancar
   const rotulos = envio.rotulos.slice();
   const mensagem = rotulos.length > 1 ? `Lastro: ${rotulos.length} lançamentos — ${rotulos.slice(0, 3).join('; ')}${rotulos.length > 3 ? '…' : ''}` : `Lastro: ${rotulos[0] || 'lançamentos pendentes deste celular'}`;
   // na mesma fila dos lançamentos: nunca envia enquanto outro lançamento está sendo salvo
@@ -4635,6 +4643,7 @@ function prepararAmbiente() {
       vai();
     });
   }
+  addEventListener('online', () => { if (estado.conteudo) retomarEnvio(1500); });
   addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     estado.instalar = e;
@@ -4712,6 +4721,7 @@ function prepararAmbiente() {
     if (estado.travado) return; // trancou em segundo plano: a digital só ao tocar na tela (v9.27)
     if (estado.cofre && fora > tempoFora()) return trancarEVoltar();
     descobrir();
+    retomarEnvio(1500);
     if (estado.painelPendente && estado.conteudo) mostrarPainel(estado.conteudo);
     if (estado.cart.pendente && estado.cart.conteudo) mostrarCarteira(estado.cart.conteudo);
     if (estado.conteudo && fora > 10 * 60 * 1000) {
