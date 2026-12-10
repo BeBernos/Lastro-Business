@@ -9,6 +9,7 @@ import { tickerDividendo } from './lancamentos.js';
 import { saudeCarteira } from './v10.js';
 import { ALCA } from './ordenar.js';
 import { cobrancasEmDobro } from './extrato.js';
+import { linhasDoPadrao } from './padroes.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -155,7 +156,7 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
 // para fazer hoje, o ritmo do gasto livre e os próximos dias. Os 5 números do consultor vão para a revisão do mês (Plano,
 // v11.3). Tocar no número de cima, no ritmo ou num dia abre a gaveta com o porquê (data-detalhe + <template>).
 const tpl = (id, titulo, linhas, nota) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2><ul class="hj11-det">${linhas.filter(Boolean).map(([n, v, cls = '']) => `<li><span>${esc(n)}</span><b class="${cls}">${esc(v)}</b></li>`).join('')}</ul>${nota ? `<p class="hj11-nota"><b>Claude:</b> ${esc(nota)}</p>` : ''}</template>`;
-export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, relance = [], desde = null, organizar = false }) {
+export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, relance = [], desde = null, organizar = false, padroes = [] }) {
   const mesNome = maiuscula(MESES[ctx.mes - 1]);
   const p = [];
   // a frase do dia: a sobra já tem dono quando há aportes no plano; o ponto fraco vem da leitura de sempre
@@ -178,6 +179,11 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   const tres = fazer.map((f, i) => ({ f, i })).sort((a, b) => peso(a.f) - peso(b.f) || a.i - b.i).slice(0, 3).map(x => x.f);
   if (tres.length) p.push(`<section class="hj11-sec"><div class="tit-hoje"><h2>Hoje</h2><span>${tres.length} ${tres.length === 1 ? 'coisa' : 'coisas'}</span></div>
     ${tres.map(f => `<div class="fz-linha tom-${f.tom}">${f.passo != null && github ? `<button type="button" class="fz-check" data-passo="${esc(f.passo)}" aria-label="Marcar como feito"></button>` : '<i class="fz-ponto"></i>'}<button type="button" class="fz-txt" ${f.attr || ''}><b>${esc(f.titulo)}</b>${f.sub ? `<small>${esc(f.sub)}</small>` : ''}</button></div>`).join('')}</section>`);
+  // v11.30 (pedido do Bruno): o que o app notou comparando com o histórico — os 3 primeiros; a lista inteira fica no Mês
+  const notou = padroes.filter(x => !x.fixo).slice(0, 3);
+  if (notou.length) p.push(`<section class="hj11-sec"><div class="tit-hoje"><h2>O app notou</h2><button type="button" class="link-cv" data-ir-aba="mes/padroes">Ver todos</button></div>
+    ${notou.map((x, i) => `<div class="fz-linha tom-${esc(x.tom)}"><i class="fz-ponto"></i><button type="button" class="fz-txt" data-detalhe="det-padh-${i}"><b>${esc(x.titulo)}</b><small>${esc(x.texto)}</small></button></div>`).join('')}
+    ${notou.map((x, i) => tpl(`det-padh-${i}`, x.titulo, linhasDoPadrao(x).map(([n, v, nota]) => [nota ? `${n} · ${nota}` : n, v]), '')).join('')}</section>`);
   // o ritmo do gasto livre (cartão + Pix sem as contas fixas) contra a linha que fecha no limite
   const rt = ctx.mesPassou ? null : ritmoLivre(c, limite, ctx);
   if (rt) {

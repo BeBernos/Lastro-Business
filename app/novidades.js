@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.30.0': [
+    ['O app nota padrões', 'O Lastro agora compara o mês com o histórico de vocês e conta o que notou: a categoria que passou do normal ou está no ritmo de passar, a que sobe (ou cai) há 3 meses, quantas vezes e onde vocês mais compram, a conta fixa que veio acima ou abaixo da média, a compra que se repete todo mês e não está nas recorrentes, e quantos meses o salário não fechou o mês (esse fica também no Plano). Os três mais importantes aparecem no Hoje, em "O app notou"; a lista inteira fica no Mês. Toque num deles para ver mês a mês.', 'nova'],
+  ],
   '11.29.2': [
     ['"Aguardando envio" resolve sozinho', 'Quando um envio para a família falhava (sem internet ou o GitHub fora do ar) e o app trancava em seguida, a faixa "Aguardando envio" podia ficar horas na tela. Agora o app tenta de novo sozinho ao destrancar, ao voltar para ele e quando a internet volta.', 'correcao'],
   ],
