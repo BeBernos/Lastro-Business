@@ -1494,7 +1494,7 @@ html.lastro .cdi11 b { display: block; font: 750 20px/1.2 var(--display); letter
 html.lastro .cdi11 b.ruim { color: var(--cv-cai); } html.lastro .cdi11 b.bom { color: var(--cv-sobe); }
 /* v11.9: a legenda do mapa — cada classe com a cor do quadro, a % e o valor (as pequenas também aparecem) */
 html.lastro .mapa11-lista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 2px 18px; }
-@media (min-width: 560px) { html.lastro .mapa11-lista { grid-template-columns: 1fr 1fr; } }
+html.lastro .mapa11-lista { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); } /* v11.31: 2 por linha só onde cabem (na meia coluna do computador vazava) */
 html.lastro .mapa11-lista button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 10px; }
 html.lastro .mapa11-lista button:focus-visible { outline: 2px solid var(--cv-brasa-tx); }
 @media (hover: hover) { html.lastro .mapa11-lista button:hover { background: rgba(var(--cv-creme-rgb), .05); } }
@@ -2400,6 +2400,8 @@ html.esconder body > .dica{display:none}
   html.lastro .app-aba > .secao-cv { margin-top: 0; padding-top: 24px; min-height: 28px; align-items: center; box-sizing: content-box; }
   html.lastro .app-aba > .mes11-vista { padding-top: 24px; }
   html.lastro .app-aba > * { break-inside: avoid; }
+  /* v11.31: encaixarColunas (carvao.js) põe cada seção na coluna mais curta, numa grade de linhas de 1 px */
+  html.lastro .app-aba.encaixe { display: grid; columns: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; row-gap: 0; grid-auto-rows: 1px; align-items: start; }
   html.lastro .app-aba:has(> .tudo-indice) { columns: auto; } /* v11.16: o índice fixo fica fora das colunas… */
   html.lastro .tudo-colunas { columns: 2; column-gap: 32px; } /* v11.20: …e os assuntos dos Detalhes em duas (o Bruno pediu) */
   html.lastro .tudo-colunas :is(.tudo-bloco, .tudo-item) { break-inside: avoid; }

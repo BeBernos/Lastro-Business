@@ -29,14 +29,14 @@ import { NOME_CAMPO } from './parcial.js';
 import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem } from './ficha.js';
 import { NOVIDADES } from './novidades.js';
 import { htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo } from './v10.js';
-import { ligarCarrosseis } from './carvao.js';
+import { ligarCarrosseis, encaixarColunas } from './carvao.js';
 import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, mesSeguinte, etapaAberta, marcarEtapa, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.30.0';
+const VERSAO_APP = '11.31.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -589,6 +589,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
     if (alvo) { let y = 0; for (let e = alvo; e && e !== r; e = e.offsetParent) y += e.offsetTop; r.scrollTop = y - 76; } // offsetTop: a folha entra com transform
     mostrarAbas(true);
     extrasDaTela(r);
+    encaixarColunas(r);
     mascarar(r);
     animarNumeros(r, `${estado.aba}/${sub}`);
     return;
@@ -602,6 +603,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
   novo.innerHTML = html;
   remendar(r, novo, campo);
   extrasDaTela(r);
+  encaixarColunas(r);
   mascarar(r);
   animarNumeros(r, `${estado.aba}/${sub}`);
   r.scrollTop = rolagem;
@@ -788,6 +790,7 @@ function ligarApp(r) {
     const aberto = alvo.classList.toggle('aberto');
     if (aberto) estado.abertos.add(el.dataset.alternar);
     else estado.abertos.delete(el.dataset.alternar);
+    encaixarColunas(r); // o bloco cresceu ou encolheu: as duas colunas se arrumam de novo
   });
   r.addEventListener('change', e => {
     if (e.target.matches('select[data-proxy], input[data-proxy]')) {
@@ -806,7 +809,10 @@ function ligarApp(r) {
     if (!chave) return;
     if (e.target.open) estado.abertos.add(chave);
     else estado.abertos.delete(chave);
+    encaixarColunas(r);
   }, true);
+  let timerEncaixe; // v11.30: janela do computador mudou de tamanho → as colunas se arrumam de novo
+  addEventListener('resize', () => { clearTimeout(timerEncaixe); timerEncaixe = setTimeout(() => encaixarColunas(r), 200); });
 }
 
 // Abas entram no histórico (só quando o app é a tela base), para o "voltar" do Android
