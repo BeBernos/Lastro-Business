@@ -219,24 +219,49 @@ export function treemap(itens, w, h) {
 // (título + o que vem até o próximo título) é medida e vai para a coluna mais curta, numa grade de linhas de 1 px; o
 // que é largo (avisos, filtros, Detalhes) fica na largura toda. Depois testa abrir seções na largura toda e fica com a
 // arrumação de menos espaço vazio. A ordem no DOM não muda (leitor de tela e Tab seguem iguais). Sem 2 colunas, nada.
-const FIXOS = '.hoje-cv, .aviso11, .sinais11, .seletor-mes, .sm-hoje, .mes11-filtros, .tudo-cv';
+const FIXOS = '.hoje-cv, .aviso11, .sinais11, .seletor-mes, .sm-hoje, .tudo-cv'; // v11.32: os filtros do Mês entram no encaixe
 const TITULO = '.secao-cv, span[id]';
+const SOLTOS = '.mes11-filtros, .mes11-vista'; // quadros sem título próprio: começam uma seção nova
+
+// Uma faixa (as seções entre dois quadros largos) em duas colunas: cada seção fica numa das duas, na ordem da tela, e a
+// divisão é a de menor diferença entre as colunas — todas as divisões quando são até 12 seções (4 mil contas, instantâneo),
+// senão a coluna mais curta. A primeira seção fica sempre à esquerda.
+function dividir(alturas) {
+  const n = alturas.length;
+  let melhor = null;
+  const olha = mascara => {
+    let e = 0, d = 0;
+    for (let k = 0; k < n; k++) if (mascara >> k & 1) d += alturas[k]; else e += alturas[k];
+    if (!melhor || Math.abs(e - d) < melhor.dif) melhor = { mascara, dif: Math.abs(e - d) };
+  };
+  if (n <= 12) for (let m = 0; m < 1 << n; m += 2) olha(m);
+  else { let e = 0, d = 0, m = 0; alturas.forEach((a, k) => { if (e <= d) e += a; else { d += a; m |= 1 << k; } }); olha(m); }
+  return melhor.mascara;
+}
 
 function arrumar(unidades, largos) {
-  let e = 0, d = 0, vazio = 0;
-  const pos = unidades.map((u, i) => {
-    if (u.fixo || largos.has(i)) {
-      const y = Math.max(e, d);
-      vazio += 2 * y - e - d;
-      e = d = y + u.largo;
-      return { col: '1 / -1', y, alt: u.altLargo };
-    }
-    if (e <= d) { const y = e; e += u.meio; return { col: '1', y, alt: u.altMeio }; }
-    const y = d; d += u.meio; return { col: '2', y, alt: u.altMeio };
+  const pos = [];
+  let y = 0, vazio = 0, banda = [];
+  const fechar = () => {
+    if (!banda.length) return;
+    const mascara = dividir(banda.map(i => unidades[i].meio));
+    let e = y, d = y;
+    banda.forEach((i, k) => {
+      const u = unidades[i];
+      if (mascara >> k & 1) { pos[i] = { col: '2', y: d, alt: u.altMeio }; d += u.meio; } else { pos[i] = { col: '1', y: e, alt: u.altMeio }; e += u.meio; }
+    });
+    vazio += Math.abs(e - d);
+    y = Math.max(e, d);
+    banda = [];
+  };
+  unidades.forEach((u, i) => {
+    if (!u.fixo && !largos.has(i)) return banda.push(i);
+    fechar();
+    pos[i] = { col: '1 / -1', y, alt: u.altLargo };
+    y += u.largo;
   });
-  const h = Math.max(e, d);
-  vazio += 2 * h - e - d;
-  return { pos, custo: vazio + h }; // buraco e rolagem pesam igual: abrir na largura toda que só alonga a tela não compensa
+  fechar();
+  return { pos, custo: vazio + y }; // buraco e rolagem pesam igual: abrir na largura toda que só alonga a tela não compensa
 }
 
 export function arrumarColunas(unidades) {
@@ -258,29 +283,13 @@ export function arrumarColunas(unidades) {
   return melhor.pos;
 }
 
-export function encaixarColunas(raiz) {
-  const aba = raiz?.querySelector('.app-aba');
-  if (!aba) return;
-  aba.classList.remove('encaixe');
-  const filhos = [...aba.children].filter(el => el.tagName !== 'TEMPLATE');
-  for (const el of filhos) { el.style.gridColumn = ''; el.style.gridRow = ''; }
-  if (getComputedStyle(aba).columnCount !== '2') return; // celular, Detalhes e telas de uma coluna: nada muda
-  const unidades = [];
-  let u = null;
-  for (const el of filhos) {
-    const cs = getComputedStyle(el);
-    if (cs.display === 'none') continue;
-    const fixo = el.matches(FIXOS) || cs.columnSpan === 'all';
-    const soTitulos = u && !u.fixo && u.els.every(x => x.matches(TITULO));
-    if (!u || (el.matches(TITULO) && !soTitulos) || (fixo && !soTitulos) || (u.fixo && !el.matches('.cv-legenda'))) unidades.push(u = { els: [], fixo: false });
-    u.els.push(el);
-    if (fixo) u.fixo = true;
-  }
+// Põe as unidades ({els, fixo}) de uma caixa em duas colunas; `espaco` = o vão entre elas que a grade tinha (o Hoje).
+function encaixar(caixa, unidades, espaco = 0) {
   if (unidades.filter(x => !x.fixo).length < 2) return;
-  aba.classList.add('encaixe');
+  caixa.classList.add('encaixe');
   const medir = largo => {
     for (const x of unidades) for (const el of x.els) el.style.gridColumn = x.fixo || largo ? '1 / -1' : '1';
-    return unidades.map(x => x.els.map(el => { const cs = getComputedStyle(el); return Math.ceil(el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom)); }));
+    return unidades.map(x => x.els.map((el, j) => { const cs = getComputedStyle(el); return Math.ceil(el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) + (j === x.els.length - 1 ? espaco : 0)); }));
   };
   const meio = medir(false), largo = medir(true);
   unidades.forEach((x, i) => Object.assign(x, { altMeio: meio[i], altLargo: largo[i], meio: meio[i].reduce((a, b) => a + b, 0), largo: largo[i].reduce((a, b) => a + b, 0) }));
@@ -289,4 +298,33 @@ export function encaixarColunas(raiz) {
     el.style.gridRow = `${y + 1} / span ${Math.max(1, alt[j])}`;
     y += alt[j];
   }));
+}
+
+export function encaixarColunas(raiz) {
+  const aba = raiz?.querySelector('.app-aba');
+  if (!aba) return;
+  const hoje = aba.querySelector(':scope > .hj11');
+  for (const caixa of [aba, hoje]) {
+    if (!caixa) continue;
+    caixa.classList.remove('encaixe');
+    for (const el of caixa.children) { el.style.gridColumn = ''; el.style.gridRow = ''; }
+  }
+  const visivel = el => el.tagName !== 'TEMPLATE' && getComputedStyle(el).display !== 'none';
+  // o Hoje é uma grade de duas colunas por conta própria (v11.7): cada parte é uma unidade; a que ocupa as duas é fixa
+  if (hoje && getComputedStyle(hoje).gridTemplateColumns.split(' ').length === 2) {
+    encaixar(hoje, [...hoje.children].filter(visivel).map(el => ({ els: [el], fixo: getComputedStyle(el).gridColumnEnd === '-1' })), parseFloat(getComputedStyle(hoje).rowGap) || 0);
+  }
+  if (getComputedStyle(aba).columnCount !== '2') return; // celular, Detalhes e telas de uma coluna: nada muda
+  const unidades = [];
+  let u = null;
+  for (const el of aba.children) {
+    if (!visivel(el)) continue;
+    const cs = getComputedStyle(el);
+    const fixo = el.matches(FIXOS) || cs.columnSpan === 'all';
+    const soTitulos = u && !u.fixo && u.els.every(x => x.matches(TITULO));
+    if (!u || ((el.matches(TITULO) || el.matches(SOLTOS)) && !soTitulos) || (fixo && !soTitulos) || (u.fixo && !el.matches('.cv-legenda'))) unidades.push(u = { els: [], fixo: false });
+    u.els.push(el);
+    if (fixo) u.fixo = true;
+  }
+  encaixar(aba, unidades);
 }

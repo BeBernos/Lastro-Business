@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.32.0': [
+    ['Computador sem buracos nem linhas esticadas', 'As listas que ocupam a largura toda (como os Próximos do Mês) agora se dividem em duas colunas, com o valor perto do nome. O Hoje e o Mês também se encaixam: no Mês, o calendário fica com "O que o app notou" e os baldes com os Próximos, sem espaço vazio embaixo de nenhum lado.', 'melhoria'],
+    ['Gasto livre explicado', 'Em Plano › Como estamos, o Gasto livre agora diz "acima do ritmo: sai da sobra" (em vermelho) ou "abaixo do ritmo: sobrando", em vez de um "+R$" que não dizia se era bom ou ruim.', 'melhoria'],
+  ],
   '11.31.0': [
     ['Quadros que se encaixam no computador', 'No computador, as duas colunas não deixam mais um buraco embaixo de um lado: o app mede cada quadro e coloca na coluna mais curta. Quando um quadro sozinho deixaria espaço vazio, ele abre na largura toda. Vale para o Plano, o Patrimônio e o Mês, e se arruma de novo quando você abre um "Ler mais" ou muda o tamanho da janela. No celular nada muda.', 'melhoria'],
   ],
