@@ -106,7 +106,7 @@ guardado.repo = 'fam/antigo'; // o repositório foi renomeado depois de ligar
 const est = await (await rotaConector('estado', post('https://x/mcp/estado', { repo: 'fam/lastro', token: TOKEN_BOM }), {}, armazem)).json();
 ok('repositório renomeado: continua ligado e guarda o nome novo', est.ligado && est.url === lig.url && guardado.repo === 'fam/lastro');
 {
-  const r = await rpc({ jsonrpc: '2.0', id: 77, method: 'tools/call', params: { name: 'gravar', arguments: { arquivo: 'carteira', so_validar: true, campos: { analise_mercado: { data_geral: '2026-11-13', ativos: [{ n: 'Tesouro X', urgencia: 'alta', d7: null, dm: null, acao: 'a' }] } } } } });
+  const r = await rpc({ jsonrpc: '2.0', id: 77, method: 'tools/call', params: { name: 'gravar', arguments: { arquivo: 'carteira', so_validar: true, campos: { analise_mercado: { data_geral: new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), ativos: [{ n: 'Tesouro X', urgencia: 'alta', d7: null, dm: null, acao: 'a' }] } } } } });
   ok('análise de mercado com ativo urgente sem variação é recusada', r.j.result.isError && /d7/.test(r.j.result.content[0].text), r.j.result.content[0].text);
 }
 { // v9.15: trocar o endereço (link vazado)

@@ -11,7 +11,7 @@ Ele guarda dois arquivos, e o mais novo que eu mandar é sempre a verdade:
 | Modo | Para quê | Lê | Gera |
 |---|---|---|---|
 | `MODO CAIXA` | atualizar ou fechar o mês do caixa e as análises do mês | os dois arquivos | **só o JSON** do cashflow, com as análises no campo `analises` (HTML só se eu pedir mudança no desenho do painel) |
-| `MODO CARTEIRA` | mercado, atualizar ou fechar a carteira (skill gestor de carteira) | os dois arquivos | **só o JSON** da carteira (salvo no Drive), com as análises no campo `analises` (HTML só se eu pedir mudança no painel) |
+| `MODO CARTEIRA` | mercado, atualizar ou fechar a carteira (skill gestor de carteira); toda análise é **360** (abaixo) | os dois arquivos | **só o JSON** da carteira (salvo no Drive), com as análises no campo `analises` (HTML só se eu pedir mudança no painel) |
 | `MODO PLANO` | estratégia da vida financeira toda: dolarização, quanto e onde aportar, riscos | os dois arquivos | **nenhum painel**: análise em texto e, se o plano mudar, a **resposta pequena** (abaixo) com `plano_aportes`, `meta_dolarizacao` e, se mudou, `estrategia` |
 
 **Resposta pequena (desde a v9.6 do Lastro).** Quando só alguns campos mudam, não reescreva o arquivo inteiro (a
@@ -42,6 +42,29 @@ ajustada), leia mês a mês a rentabilidade da carteira e a do CDI (% do mês, n
 de gravar. Se um print só tiver o acumulado, grave só o `acumulado`.
 Em `analise_mercado.ativos`, todo ativo com `urgencia` "alta" precisa de `d7` ou `dm` com número (0 se ainda não há
 histórico, como num ativo novo): sem isso o painel da carteira quebra.
+
+**Análise 360 da carteira (regra obrigatória, desde a v11.29).** Toda análise da carteira (MODO CARTEIRA, fechamento,
+análise do dia e o mercado no MODO PLANO) cobre tudo, nesta ordem; se faltar uma parte, ela **não está pronta para gravar**:
+1. **Cenário do dia, pesquisado na internet no dia** (cada número com fonte e data; não use número de memória):
+   Copom e Selic (decisão, próxima reunião, o que o comunicado e a ata sinalizaram); Fed e juros dos EUA; contas do
+   governo (fiscal, pacotes, dívida); inflação (IPCA, IPCA-15, expectativas do Focus); dólar (nível, motivo, tendência);
+   juros futuros e taxas do Tesouro (prefixado, IPCA+, Selic); bolsa (Ibovespa e small caps); FIIs (IFIX, papel × tijolo);
+   bolsas lá fora (S&P 500 e mundo); ouro; cripto. Para cada um: o número, o que aconteceu e as nuances, e **o que isso faz
+   na minha carteira**.
+2. **A carteira:** rendimento × CDI, Ibovespa e IFIX; alocação × alvo da estratégia; dólar × meta de dolarização.
+3. **Cada ativo, linha por linha** (todos com valor, sem pular nenhum): foi bem, mal ou neutro, por quê (com número), e o
+   que fazer com ele.
+4. **O efeito no plano:** aportes, estratégia e meta de dólar — mantém ou muda, e por quê (mudança só com motivo escrito,
+   nunca só pelo noticiário).
+5. **O que fazer:** a lista de ações, com data e valor.
+6. **Veredito final:** em linguagem simples, se o cenário está promissor, pede cautela ou está ruim **para mim**, e se a
+   minha carteira está indo bem ou não (comparando com o CDI, com o plano e com o risco que estou correndo), e com o que
+   ter cuidado, **sempre com o porquê** (os números e os fatos que levaram a esse veredito). É a resposta para "estou
+   indo bem?".
+Grave tudo no campo `analise_mercado` da carteira (`cenario`, `carteira`, `plano`, `o_que_fazer`, `veredito` e um cartão por ativo
+em `ativos`; `formato_escrita` mostra o formato) e, no campo `analises`, o resumo com o que pede atenção. O conector
+**recusa** a análise incompleta ou com data velha e diz o que falta: complete e mande de novo. Me mostre o texto inteiro
+antes de gravar. Se não achar um número na internet, diga que não achou (não invente) — mas o tema não pode ficar de fora.
 
 **Regra para economizar.** Todo modo **lê os dois arquivos**, porque a análise é sempre da vida financeira toda.
 Mas **só gera o painel do próprio modo**: ler é barato, gerar painel é caro. Não refaça o painel do outro lado.
