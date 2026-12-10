@@ -36,7 +36,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.27.0';
+const VERSAO_APP = '11.28.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -1032,10 +1032,23 @@ async function buscarAtualizacao({ silencioso = false } = {}) {
     return;
   }
   if (!estado.conteudo || !silencioso) return aplicarRemoto(remoto);
-  aviso(`Nova versão publicada em ${dataHora(remoto.publicadoEm)}.`, { acao: { rotulo: 'Atualizar', fn: () => aplicarRemoto(remoto) }, fixo: true });
+  // v11.28 (o Bruno: "já deveria atualizar sozinho assim que eu entro"): a versão da família entra sem perguntar.
+  // Só pergunta se este aparelho tem mudança que ainda não foi enviada — atualizar apagaria essa mudança.
+  if (estado.origem === 'local') {
+    return aviso({ titulo: 'Há uma versão mais nova da família', detalhe: `Publicada em ${dataHora(remoto.publicadoEm)}. Este aparelho tem mudanças que ainda não foram enviadas: atualizar troca por ela.` }, { acao: { rotulo: 'Atualizar', fn: () => aplicarRemoto(remoto) }, fixo: true });
+  }
+  aplicarQuandoLivre(remoto);
 }
 
-async function aplicarRemoto(envelope) {
+// Com uma folha aberta (lançando, editando), espera ela fechar: trocar os dados por baixo mudaria o que está na tela.
+function aplicarQuandoLivre(remoto) {
+  if (!estado.cofre) return; // trancou enquanto esperava: ao destrancar o app busca de novo
+  if (!$('veu').hidden) return void setTimeout(() => aplicarQuandoLivre(remoto), 1000);
+  if (estado.envelope && remoto.publicadoEm <= estado.envelope.publicadoEm) return; // outra busca já aplicou
+  aplicarRemoto(remoto, { silencioso: true });
+}
+
+async function aplicarRemoto(envelope, { silencioso = false } = {}) {
   let conteudo;
   try {
     conteudo = await decifrar(envelope, estado.cofre.chave);
@@ -1044,8 +1057,8 @@ async function aplicarRemoto(envelope) {
   }
   await salvarEnvelope(envelope, 'remoto');
   const tinhaPainel = !!estado.conteudo;
-  mostrarPainel(conteudo);
-  if (tinhaPainel) aviso('Painel atualizado.');
+  mostrarPainel(conteudo, { suave: silencioso }); // sozinho: redesenha no lugar, sem piscar nem trocar de tela
+  if (tinhaPainel && !silencioso) aviso('Painel atualizado.');
 }
 
 // ---------- publicação (GitHub) ----------
@@ -2202,13 +2215,14 @@ function marcarPasso(n, como = 'feito') {
 }
 
 // quieto (v11.26.1, a ordem arrastada): sem os avisos de "Salvando…/Salvo" e sem fechar a folha nem a tela em que se está
-function aplicarLancamento(alterar, rotulo, { quieto = false } = {}) {
-  const vez = filaLancamentos.then(() => executarLancamento(alterar, rotulo, { quieto }));
+// outra (v11.28): função que abre o formulário de novo, vazio — vira o botão "Lançar outra" no aviso de salvo
+function aplicarLancamento(alterar, rotulo, { quieto = false, outra = null } = {}) {
+  const vez = filaLancamentos.then(() => executarLancamento(alterar, rotulo, { quieto, outra }));
   filaLancamentos = vez.catch(() => {});
   return vez;
 }
 
-async function executarLancamento(alterar, rotulo, { quieto = false } = {}) {
+async function executarLancamento(alterar, rotulo, { quieto = false, outra = null } = {}) {
   if (!quieto) aviso({ titulo: rotulo, detalhe: 'Salvando…' }, { tom: 'carregando' });
   let sinc;
   try {
@@ -2245,7 +2259,9 @@ async function executarLancamento(alterar, rotulo, { quieto = false } = {}) {
   }
   // v8.11: o envio vai para a fila (vários lançamentos seguidos viram um envio só; falha de rede tenta de novo sozinha)
   const extra = sinc.aviso ? `A carteira não mudou: ${sinc.aviso}` : sinc.resumo || '';
-  if (!quieto) aviso({ titulo: rotulo, detalhe: ['Salvo · vai para a família em instantes', extra].filter(Boolean).join(' · ') }, { tom: 'ok', acao: { rotulo: 'Desfazer', fn: desfazerUltimo }, duracao: 6000 });
+  // v11.28: o envio para a família é automático e só aparece se falhar (faixa "Aguardando envio" ou aviso com Corrigir)
+  const desfazer = { rotulo: 'Desfazer', fn: desfazerUltimo };
+  if (!quieto) aviso({ titulo: rotulo, detalhe: ['Salvo', extra].filter(Boolean).join(' · ') }, { tom: 'ok', acao: outra ? [{ rotulo: 'Lançar outra', fn: outra }, desfazer] : desfazer, duracao: outra ? 8000 : 6000 });
   agendarEnvio(rotulo);
 }
 
@@ -2273,8 +2289,7 @@ async function enviarFila() {
   if (ok) {
     envio.rotulos.splice(0, rotulos.length);
     envio.tentativas = 0;
-    if (!envio.timer && $('aviso').hidden) aviso(rotulos.length > 1 ? `${rotulos.length} lançamentos enviados para a família` : 'Enviado para a família', { tom: 'ok', duracao: 2500 });
-    return;
+    return; // v11.28: deu certo = silêncio (o Bruno: "tudo tem que ser o mais automático possível")
   }
   if (precisaDoBruno(estado.publicacao?.erro)) {
     aviso({ titulo: 'Não enviou para a família', detalhe: `Está salvo neste celular. Motivo: ${estado.publicacao.erro}.` }, { erro: true, fixo: true, acao: { rotulo: 'Corrigir', fn: resolverPendencia } });
@@ -2355,7 +2370,7 @@ async function lembrarFechamento(periodo, dia) {
   await banco.gravar('fechamentoCartao', estado.fechamentoCartao).catch(() => {});
 }
 
-function ligarFormLanc(folha, montar) {
+function ligarFormLanc(folha, montar, { outra = null } = {}) {
   const erro = folha.querySelector('#lErro');
   const botao = folha.querySelector('#lOk');
   ligarDescricoes(folha);
@@ -2373,7 +2388,7 @@ function ligarFormLanc(folha, montar) {
       const desc = folha.querySelector('#lDesc, #cDesc')?.value, cat = folha.querySelector('#lCat, #cCat')?.value;
       // a descrição vai junto no mesmo envio (descricoesApp), para o outro aparelho sugerir também
       const lembrar = cf => lembrarDescricoes(cf, { texto: desc, cat, locais: estado.descricoes }, hojeBrasil());
-      await aplicarLancamento((cf, cart) => { const r = alterar(cf, cart); return r?.cf ? { ...r, cf: lembrar(r.cf) } : lembrar(r); }, rotulo);
+      await aplicarLancamento((cf, cart) => { const r = alterar(cf, cart); return r?.cf ? { ...r, cf: lembrar(r.cf) } : lembrar(r); }, rotulo, { outra });
       await lembrarDescricao(desc, cat);
       await depois?.();
     } catch (err) {
@@ -2696,7 +2711,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
     const n = f.parcelas;
     return [x => lancarPix(comNova(x), { valor: v, descricao: desc, categoria, data: f.data, metodo: forma, nota: f.nota, parcelas: n, recorrente: f.recorrente }, hojeBrasil()),
       `${forma === 'pix' ? 'Pix' : 'Débito'}: ${nome} ${n > 1 ? `${n}x de ${brlTexto(Math.round((v / n) * 100) / 100)}` : brlTexto(v)}${f.recorrente ? ' · todo mês' : ''}`];
-  });
+  }, { outra: editar ? null : () => abrirLancar(estorno ? 'cartao' : tipo, { data: dataEl.value, metodo: forma }) });
 }
 
 // ---------- v8.8: orçamento por categoria ----------
@@ -4615,9 +4630,9 @@ function prepararAmbiente() {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!tinhaVersao || recarregou) return;
       recarregou = true;
-      const vai = () => location.reload();
-      if ($('veu').hidden) vai();
-      else aviso('Versão nova do app pronta.', { fixo: true, acao: { rotulo: 'Atualizar', fn: vai } });
+      // v11.28: sem o botão Atualizar — recarrega sozinho, esperando fechar a folha que estiver aberta
+      const vai = () => ($('veu').hidden ? location.reload() : setTimeout(vai, 1000));
+      vai();
     });
   }
   addEventListener('beforeinstallprompt', e => {

@@ -2152,6 +2152,12 @@ details summary::-webkit-details-marker{display:none}
 .aviso button{flex:none;border:0;border-radius:11px;padding:9px 13px;font-weight:700;font-size:13.5px;background:var(--accent);color:var(--on-accent)}
 .aviso.erro button:not(.x){background:#fff;color:var(--ruim)}
 .aviso button.x{background:transparent;color:inherit;opacity:.7;padding:9px 6px;font-size:18px;line-height:1}
+/* v11.28: com duas ações (Lançar outra + Desfazer) o texto fica na 1ª linha e os botões embaixo, à direita */
+.aviso.duas{flex-wrap:wrap;row-gap:2px}
+.aviso.duas .aviso-txt{flex:1 1 calc(100% - 80px)}
+.aviso.duas button.x{order:1}
+.aviso.duas button[data-acao]{order:2}
+.aviso.duas button[data-acao="0"]{margin-left:auto}
 
 /* ===== lançamentos no app (Fase 1) ===== */
 
