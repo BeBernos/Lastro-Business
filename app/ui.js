@@ -50,22 +50,24 @@ const IC_AVISO = {
   erro: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".22"/><path d="M12 7v6m0 3.5v.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   carregando: '<span class="gira-p" aria-hidden="true"></span>',
 };
+// acao: { rotulo, fn } ou uma lista delas (v11.28: "Lançar outra" e "Desfazer" no mesmo aviso)
 export function aviso(texto, { acao, erro = false, fixo = false, duracao = 4500, tom = '' } = {}) {
+  const acoes = [].concat(acao || []);
   const el = $('aviso');
   clearTimeout(timerAviso);
   const t = erro ? 'erro' : tom;
   const continua = !el.hidden && el.dataset.tom === 'carregando';
-  el.className = `aviso${t ? ` ${t}` : ''}${continua ? ' sem-anim' : ''}`;
+  el.className = `aviso${t ? ` ${t}` : ''}${continua ? ' sem-anim' : ''}${acoes.length > 1 ? ' duas' : ''}`;
   el.dataset.tom = t;
   const corpo = typeof texto === 'object' && texto
     ? `<span class="aviso-txt"><b>${esc(texto.titulo)}</b>${texto.detalhe ? `<small>${esc(texto.detalhe)}</small>` : ''}</span>`
     : `<span class="aviso-txt">${esc(texto)}</span>`;
-  el.innerHTML = `${IC_AVISO[t] || ''}${corpo}${acao ? `<button type="button" data-acao>${esc(acao.rotulo)}</button>` : ''}${t === 'carregando' ? '' : '<button type="button" class="x" aria-label="Fechar">×</button>'}`;
+  el.innerHTML = `${IC_AVISO[t] || ''}${corpo}${acoes.map((a, i) => `<button type="button" data-acao="${i}">${esc(a.rotulo)}</button>`).join('')}${t === 'carregando' ? '' : '<button type="button" class="x" aria-label="Fechar">×</button>'}`;
   mascarar(el);
   el.hidden = false;
   if (t === 'ok') vibrar();
   el.querySelector('.x')?.addEventListener('click', () => { el.hidden = true; });
-  if (acao) el.querySelector('[data-acao]').onclick = () => { el.hidden = true; acao.fn(); };
+  el.querySelectorAll('[data-acao]').forEach(b => { b.onclick = () => { el.hidden = true; acoes[b.dataset.acao].fn(); }; });
   if (!fixo && t !== 'carregando') timerAviso = setTimeout(() => { el.hidden = true; }, duracao);
 }
 // ---------- v8.7: esconder os valores (olho no destaque do Início e no menu; vale para este celular) ----------

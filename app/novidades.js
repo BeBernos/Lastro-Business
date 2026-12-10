@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.28.0': [
+    ['Atualiza sozinho', 'Ao abrir o Lastro em qualquer aparelho, a versão mais nova da família entra sozinha, sem o botão Atualizar. Se você estiver no meio de um lançamento, ele espera você terminar. O mesmo vale para a versão nova do app.', 'melhoria'],
+    ['Lançar outra', 'Depois de lançar um gasto no cartão (ou um Pix), o aviso de salvo traz o botão Lançar outra: abre o formulário vazio, na mesma data, para seguir lançando.', 'nova'],
+    ['Menos avisos', 'O aviso "Enviado para a família" saiu: o envio é automático e só aparece se der problema. As confirmações de apagar continuam.', 'melhoria'],
+  ],
   '11.27.0': [
     ['Descrições que você já usou, em todo aparelho', 'Ao lançar um gasto, as descrições que você já usou aparecem em botões logo abaixo do campo, filtrando enquanto você digita. Um toque preenche a descrição e a categoria. Elas vão junto com os dados: o que você lançou no celular aparece no computador também.', 'melhoria'],
     ['Hoje, ontem e anteontem', 'Acima da data dos lançamentos agora há os botões Hoje, Ontem e Anteontem. Para outro dia, toque na data como antes.', 'melhoria'],
