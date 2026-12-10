@@ -175,9 +175,19 @@ function gerarCarteira(hoje, p) {
     evolucao_ativos: { nota: 'Cotação de referência.', atualizado_em: hoje, fiis: { xpml11: { cotacao_inicio_ano: 101.2 }, visc11: { cotacao_inicio_ano: 92.4 } }, etfs: { ivvb11: { cotacao_atual: 346.7, var_12m_pct: 9.8 }, bova11: { cotacao_atual: 122.6, var_12m_pct: 6.1 } } },
     benchmark: { nota: 'Índices externos.', indices: { cdi: { ytd_pct: 11.2, data_ref: hoje, fonte: 'Banco Central (demonstração)' }, ifix: { ytd_pct: 2.4, data_ref: hoje, fonte: 'B3 (demonstração)' }, ibovespa: { ytd_pct: 6.8, data_ref: hoje, fonte: 'B3 (demonstração)' } } },
     panorama_mensal: { nota: 'Narrativa do mês.', [periodo]: { parcial_ate: hoje, indicadores: [{ nome: 'Selic', valor: 'estável', cor: 'gold', peso: 50 }, { nome: 'Ibovespa', valor: '+1,2% no mês', cor: 'green', peso: 60 }, { nome: 'Dólar', valor: '~R$5,40', cor: 'green', peso: 40 }], fases: [{ periodo: 'Até hoje', texto: 'Mês tranquilo: juros parados, bolsa subindo um pouco e os FIIs pagando em dia.' }], conclusao: 'Carteira andando junto com o mercado; o plano de aportes segue.' } },
-    analise_mercado: { nota: 'Análise por ativo.', data_geral: hoje, ativos: [
-      { dado: 'direto', d7: null, bench7: null, data_ref: hoje, urgencia: 'baixa', n: 'XPML11', ativo: 'xpml11', classe: 'FII · Shoppings', badge: 'b-green', dm: 3.1, bench: 'IFIX', benchm: 1.2, expl: 'Vacância baixa e dividendo estável.', acao: 'Manter.' },
-      { dado: 'direto', d7: null, bench7: null, data_ref: hoje, urgencia: 'baixa', n: 'IVVB11', ativo: 'ivvb11', classe: 'ETF · S&P 500 em reais', badge: 'b-green', dm: 2.4, bench: 'S&P 500', benchm: 2.1, expl: 'Segue o índice americano mais o dólar: é o caminho da dolarização.', acao: 'Aportar pelo plano.' }] },
+    analise_mercado: { nota: 'Análise 360 (v11.29): cenário, carteira, cada ativo, plano e o que fazer.', data_geral: hoje,
+      carteira: 'Rendeu perto do CDI no mês, com a renda fixa segurando e o IVVB11 subindo com o dólar. Alocação perto do alvo.',
+      plano: 'Mantém: o dinheiro novo segue para o Tesouro IPCA+ 2035 e o IVVB11, como no plano.',
+      veredito: { tom: 'promissor', texto: 'Cenário bom para você: juros altos pagam bem a renda fixa e a carteira está no alvo. Cautela só com o dólar, que pode voltar.', porque: 'Rendeu perto do CDI, a renda fixa paga mais de 10% ao ano e a alocação está a menos de 2 pontos do alvo em todas as classes.' },
+      o_que_fazer: ['Aportar no Tesouro IPCA+ 2035 no dia 21.', 'Comprar IVVB11 com dinheiro novo, sem vender nada.'],
+      cenario: [
+        { tema: 'selic', titulo: 'Selic parada', numero: 'Selic 10,50%', leitura: 'O Banco Central manteve os juros e disse que segue atento à inflação.', efeito: 'A renda fixa continua rendendo bem: a reserva e o Tesouro Selic seguem no plano.', fonte: 'Exemplo da demonstração', data: hoje },
+        { tema: 'cambio', titulo: 'Dólar estável', numero: 'US$ 1 = R$ 5,20', leitura: 'O dólar andou de lado no mês.', efeito: 'O IVVB11 acompanha: sem mudança na meta de dólar.', fonte: 'Exemplo da demonstração', data: hoje },
+        { tema: 'fiis', titulo: 'FIIs em alta leve', numero: 'IFIX +1,2% no mês', leitura: 'Os fundos de shopping seguem com vacância baixa.', efeito: 'O XPML11 pagou o dividendo de sempre.', fonte: 'Exemplo da demonstração', data: hoje },
+      ],
+      ativos: [
+      { dado: 'direto', d7: null, bench7: null, data_ref: hoje, urgencia: 'baixa', resultado: 'bem', n: 'XPML11', ativo: 'xpml11', classe: 'FII · Shoppings', badge: 'b-green', dm: 3.1, bench: 'IFIX', benchm: 1.2, expl: 'Vacância baixa e dividendo estável.', acao: 'Manter.' },
+      { dado: 'direto', d7: null, bench7: null, data_ref: hoje, urgencia: 'baixa', resultado: 'bem', n: 'IVVB11', ativo: 'ivvb11', classe: 'ETF · S&P 500 em reais', badge: 'b-green', dm: 2.4, bench: 'S&P 500', benchm: 2.1, expl: 'Segue o índice americano mais o dólar: é o caminho da dolarização.', acao: 'Aportar pelo plano.' }] },
     // v10.0: a projeção de cada ativo (no Lastro de verdade, o Claude calcula no fechamento)
     projecao_ativos: { atualizado_em: hoje, horizonte_anos: 5, ativos: [
       ['tesouro_selic', 'Tesouro Selic', 42000, 10.5, 'Selic média de 10,5% a.a. nos próximos anos, sem aportes'],

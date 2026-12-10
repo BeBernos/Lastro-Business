@@ -3,6 +3,7 @@
 // de novo é o que mais demora), só os campos que mudaram: {"lastro_parcial": "carteira"|"caixa", "data", ...campos}.
 // Só os campos da lista entram (nunca posições, valores ou o mês); análises novas somam às de antes (mesmo título troca).
 import { conferirAlvos, derivarTarget, mudancasEstrategia } from './ficha.js';
+import { posicao, valoresAtivos } from './carteira.js';
 export const CAMPOS_PARCIAIS = {
   // v9.10: meta de alocação e análise de mercado também (o PLANO não conseguia corrigi-las fora do fechamento)
   carteira: { plano_aportes: 'lista', meta_dolarizacao: 'objeto', estrategia: 'objeto', analises: 'lista', metas: 'lista', fichas_ativos: 'objeto', plano_acao: 'objeto', projecao_ativos: 'objeto', target_allocation: 'objeto', analise_mercado: 'objeto', rentabilidade_banco: 'objeto' },
@@ -34,6 +35,8 @@ export function juntarParcial(base, parcial) {
     if (k === 'analise_mercado') {
       const sem = (v.ativos || []).filter(a => a?.urgencia === 'alta' && a.d7 == null && a.dm == null).map(a => a.n);
       if (sem.length) throw new Error(`Na análise de mercado, ativo com urgência "alta" precisa de "d7" ou "dm" com número (use 0 se ainda não há histórico): ${sem.join(', ')}.`);
+      const falta = faltasDa360(base, v);
+      if (falta.length) throw new Error(erro360(falta));
     }
     if (k === 'estrategia') conferirAlvos(v.alvos); // v9.13: alvos que não somam 100% quebrariam a meta do painel
     if (k === 'rentabilidade_banco') { dados.rentabilidade_banco = juntarRentabilidade(base.rentabilidade_banco, v); mudou.push(k); continue; }
@@ -60,6 +63,54 @@ export function juntarParcial(base, parcial) {
   if (!mudou.length) throw new Error(alvo ? 'A meta de alocação (target_allocation) é calculada da estratégia: para mudá-la, mude estrategia.alvos.' : 'O arquivo não trouxe nada que o Lastro saiba juntar.');
   const estrategia = mudou.includes('estrategia') ? mudancasEstrategia(base.estrategia, dados.estrategia, dados.meta_dolarizacao) : [];
   return { dados, mudou, ignorados, estrategia };
+}
+
+// ---------- v11.29: análise 360 da carteira (regra do Bruno, 10/12/2026) ----------
+// Toda análise de mercado da carteira cobre o cenário (temas abaixo, cada um com número, leitura, efeito na carteira, fonte
+// e data), como a carteira foi, cada ativo com valor (por quê, foi bem/mal e o que fazer), o efeito no plano, o que fazer e
+// o veredito final (promissor, cautela ou ruim: "estou indo bem ou não?", pedido do Bruno no mesmo dia).
+// Faltou algo, não grava: a lista diz o que falta, para o Claude completar numa volta só.
+export const TEMAS_360 = { selic: 'Copom e Selic', fed: 'Fed e juros dos EUA', fiscal: 'contas do governo (fiscal)', inflacao: 'inflação (IPCA)', cambio: 'dólar (câmbio)', juros: 'juros futuros e Tesouro', bolsa: 'bolsa (Ibovespa)', fiis: 'FIIs (IFIX)', exterior: 'bolsas lá fora (S&P 500 e mundo)', ouro: 'ouro', cripto: 'cripto' };
+const CAMPOS_TEMA = ['numero', 'leitura', 'efeito', 'fonte', 'data'];
+const RESULTADOS = ['bem', 'mal', 'neutro'];
+export const VEREDITOS = ['promissor', 'cautela', 'ruim'];
+const cheio = t => typeof t === 'string' && t.trim().length > 0;
+export function faltasDa360(carteira, am, hoje = null) {
+  const f = [];
+  if (hoje && am?.data_geral !== hoje) f.push(`data_geral tem de ser a de hoje (${hoje}): a análise usa o mercado do dia`);
+  const cen = Array.isArray(am?.cenario) ? am.cenario : [];
+  for (const [tema, nome] of Object.entries(TEMAS_360)) {
+    const t = cen.find(x => x?.tema === tema);
+    if (!t) f.push(`cenario sem o tema "${tema}" (${nome})`);
+    else { const sem = CAMPOS_TEMA.filter(k => !cheio(String(t[k] ?? ''))); if (sem.length) f.push(`no tema "${tema}" falta ${sem.join(', ')}`); }
+  }
+  const v = am?.veredito;
+  if (!VEREDITOS.includes(v?.tom) || !cheio(v?.texto) || !cheio(v?.porque)) f.push(`"veredito": a análise final — {tom: "promissor", "cautela" ou "ruim", texto: o cenário é bom ou ruim para o Bruno e se a carteira está indo bem ou não, porque: o porquê, com os números que levaram a isso}${v ? ` (falta ${[!VEREDITOS.includes(v.tom) && 'tom', !cheio(v.texto) && 'texto', !cheio(v.porque) && 'porque'].filter(Boolean).join(', ')})` : ''}`);
+  if (!cheio(am?.carteira)) f.push('"carteira": como a carteira foi (rendimento × CDI, Ibovespa e IFIX; alocação × alvo; dólar × meta)');
+  if (!cheio(am?.plano)) f.push('"plano": o efeito no plano (aportes, estratégia, meta de dólar) — mantém ou muda, e por quê');
+  if (!Array.isArray(am?.o_que_fazer) || !am.o_que_fazer.some(cheio)) f.push('"o_que_fazer": a lista do que fazer agora (com data e valor quando houver)');
+  const cartoes = Array.isArray(am?.ativos) ? am.ativos : [];
+  const cobertos = new Set(cartoes.flatMap(a => [a?.ativo, ...(Array.isArray(a?.cobre) ? a.cobre : [])]).filter(Boolean));
+  const naCarteira = carteira?.historico_mensal ? Object.entries(valoresAtivos(posicao(carteira).h)).filter(([, v]) => v > 0).map(([k]) => k) : [];
+  const fora = naCarteira.filter(k => !cobertos.has(k));
+  if (fora.length) f.push(`ativos sem cartão (cada ativo com valor precisa de um, com "ativo" = a chave ou listado em "cobre"): ${fora.join(', ')}`);
+  for (const a of cartoes) {
+    const sem = [!cheio(a?.expl) && 'expl (o porquê)', !cheio(a?.acao) && 'acao (o que fazer)', !RESULTADOS.includes(a?.resultado) && 'resultado ("bem", "mal" ou "neutro")'].filter(Boolean);
+    if (sem.length) f.push(`no ativo ${a?.n || a?.ativo || '?'} falta ${sem.join(', ')}`);
+  }
+  return f;
+}
+export const erro360 = falta => `A análise da carteira não está completa (regra 360: cenário, carteira, cada ativo, plano, o que fazer e veredito). Nada foi gravado. Falta: ${falta.join('; ')}.`;
+
+// Gravação da carteira pelo conector: a análise de mercado tem de ser de hoje, e análise nova só entra com a de hoje
+// (mexer nas que já existem, mesmo título, como marcar "resolvida", continua livre). Devolve o motivo da recusa ou null.
+export function conferirGravacaoCarteira(atual, campos, hoje) {
+  const am = campos?.analise_mercado;
+  if (am && am.data_geral !== hoje) return erro360([`data_geral tem de ser a de hoje (${hoje}): a análise usa o mercado do dia`]);
+  const titulos = new Set((atual?.analises || []).map(a => a?.titulo));
+  const novas = Array.isArray(campos?.analises) && campos.analises.some(a => !titulos.has(a?.titulo));
+  if (novas && !am && atual?.analise_mercado?.data_geral !== hoje) return erro360(['análise nova na carteira sem a analise_mercado de hoje: mande junto a analise_mercado completa (formato_escrita mostra o formato). Sem ela, só dá para mexer nas análises que já existem (mesmo título), como marcar "resolvida"']);
+  return null;
 }
 
 // ---------- v11.10: rentabilidade da carteira no app do Itaú × CDI (pedido do Bruno, 02/12/2026) ----------
@@ -96,7 +147,7 @@ export const CAMPOS_PROTEGIDOS = {
   carteira: ['meta_dolarizacao', 'plano_aportes', 'metas', 'fichas_ativos', 'estrategia', 'rentabilidade_banco'],
 };
 
-export function conferirFechamento(atual, novo, arquivo) {
+export function conferirFechamento(atual, novo, arquivo, hoje = null) {
   const erros = [];
   let dados = novo;
   if (typeof novo === 'string') {
@@ -117,6 +168,11 @@ export function conferirFechamento(atual, novo, arquivo) {
     for (const mes of Object.keys(ha)) {
       if (!(mes in hn)) erros.push(`sumiu o mês ${mes} do histórico`);
       else if (comCaixa(hn[mes]) < comCaixa(ha[mes])) erros.push(`sumiram aportes/resgates do caixa em ${mes}`);
+    }
+    // v11.29: análise de mercado nova no fechamento também passa pela regra 360
+    if (dados.analise_mercado && JSON.stringify(dados.analise_mercado) !== JSON.stringify(atual.analise_mercado)) {
+      const falta = faltasDa360(dados, dados.analise_mercado, hoje);
+      if (falta.length) erros.push(erro360(falta));
     }
     const ultimo = h => { const k = Object.keys(h).sort().at(-1); return [k, k ? h[k].patrimonio_total ?? h[k].patrimonio_parcial : null]; };
     const [ma, pa] = ultimo(ha), [mn, pn] = ultimo(hn);

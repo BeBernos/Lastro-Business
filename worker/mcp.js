@@ -11,7 +11,7 @@
 // do mesmo jeito que o celular publica: os aparelhos recebem pelo caminho de sempre (push → buscar → decifrar).
 
 import { b64, cifrar, decifrar, importarChave, salDo } from '../app/cofre.js';
-import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial } from '../app/parcial.js';
+import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial, conferirGravacaoCarteira } from '../app/parcial.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
 const VERSAO = '9.17.0';
@@ -192,7 +192,8 @@ Use-o no lugar dos arquivos anexados: nos modos PLANO, PESQUISA e na análise do
 2. formato_escrita diz o que dá para gravar e como.
 3. gravar com so_validar=true; mostre ao Bruno o que vai mudar e só grave (so_validar=false) depois do "pode gravar" dele.
 4. No fechamento do mês E em qualquer ajuste que gravar não aceita (valor, data ou status de uma conta, conta nova ou tirada, posição de um ativo), use fechamento com mudancas só no que muda: fica como rascunho até o Bruno tocar em Aplicar no app. Nunca peça para ele mudar à mão no app o que você pode deixar pronto assim (mudança no desenho do painel continua com arquivo).
-5. O Bruno não precisa dizer o modo (CAIXA, CARTEIRA, PLANO, PESQUISA): descubra pelo que ele pede e siga as regras daquele modo.`;
+5. O Bruno não precisa dizer o modo (CAIXA, CARTEIRA, PLANO, PESQUISA): descubra pelo que ele pede e siga as regras daquele modo.
+6. Toda análise da carteira é 360 (regra do Bruno): cenário do dia pesquisado na internet (Copom/Selic, Fed, fiscal, IPCA, dólar, juros futuros, Ibovespa, IFIX, bolsas lá fora, ouro, cripto), como a carteira foi, cada ativo linha por linha (foi bem ou mal e por quê), o efeito no plano, o que fazer e o veredito final (promissor, cautela ou ruim: a carteira está indo bem ou não). Vai no campo analise_mercado (formato_escrita mostra o formato); faltou algo, gravar e fechamento recusam e dizem o que falta.`;
 
 const FERRAMENTAS = [
   {
@@ -285,7 +286,7 @@ const REGRAS = {
   projecao_ativos: 'Objeto inteiro {atualizado_em, horizonte_anos, ativos:[{ativo: chave, nome, taxa_anual (% a.a.), premissa, anos:[{ano, valor}]}]} — a projeção de cada ativo, sem aportes novos (ver as instruções).',
   target_allocation: 'Não mande: com estrategia.alvos, o Lastro calcula sozinho (soma os alvos por grupo do painel).',
   estrategia: 'Objeto inteiro (troca a estratégia; leia antes). alvos [{classe, pct, tese?, painel?}] somando 100 — classes reserva, renda_fixa, fiis, etfs, acoes_br, dolar, ouro, cripto; alvo que cai em mais de um grupo do painel (renda_fixa, etfs_fiis, dolar, ouro, cripto) leva "painel" com a divisão (ex.: dolar 17 com VWRA11/IVVB11 = {"etfs_fiis": 15, "dolar": 2}). prioridade_aporte, prioridade_resgate e evitar_retirar_de: listas de {ativo: chave, nome} (ou classe por extenso: "FIIs"). gatilhos: texto, ou {texto, se: {indicador: "dolar"|"cdi"|"salario", op: ">"|"<", valor}} para o app vigiar. Não mande "pausados" (é do Bruno; o Lastro mantém).',
-  analise_mercado: 'Objeto inteiro (como no painel), com data_geral do dia. Em ativos, cada um com urgencia "alta" precisa de d7 ou dm com número (0 se ainda não há histórico) — sem isso o painel da carteira quebra.',
+  analise_mercado: 'Objeto inteiro: é a análise 360 da carteira, e só grava completa (o conector diz o que falta). {data_geral: hoje "AAAA-MM-DD", nota, cenario: [{tema, titulo, numero, leitura, efeito, fonte, data}] com um item para cada tema — selic (Copom e Selic: decisão, próxima reunião, o que o comunicado sinalizou), fed (Fed e juros dos EUA), fiscal (contas do governo, pacotes, dívida), inflacao (IPCA, IPCA-15, Focus), cambio (dólar: nível, motivo, tendência), juros (DI futuro e taxas do Tesouro: prefixado, IPCA+, Selic), bolsa (Ibovespa e small caps), fiis (IFIX, crédito e tijolo), exterior (S&P 500, mundo, VWRA11), ouro, cripto —; numero = o número do dia ("Selic 13,75%"), leitura = o que aconteceu e as nuances, efeito = o que isso faz na carteira do Bruno, fonte e data = de onde e de quando é o número (pesquise na internet no dia). carteira: texto de como a carteira foi (rendimento × CDI, Ibovespa e IFIX; alocação × alvo; dólar × meta). plano: texto do efeito no plano (aportes, estratégia, meta de dólar), mantém ou muda e por quê. o_que_fazer: lista de textos, com data e valor quando houver. veredito: {tom: "promissor"|"cautela"|"ruim", texto, porque} — a análise final, em linguagem simples: texto = o cenário é bom ou ruim para o Bruno, se a carteira está indo bem ou não e com o que ter cautela; porque = o porquê, com os números que levaram a esse veredito. ativos: um cartão para cada ativo com valor na carteira ({n, ativo: chave, classe, resultado: "bem"|"mal"|"neutro", dm, bench, benchm, expl: o porquê, com número, acao, urgencia, badge, d7, data_ref}); um cartão que cobre mais de uma chave lista as outras em cobre: ["chave"]. urgencia "alta" precisa de d7 ou dm com número (0 se ainda não há histórico) — sem isso o painel da carteira quebra. As análises (campo analises) resumem e apontam para cá; análise nova na carteira só grava com a analise_mercado de hoje.}',
 };
 
 function formatoEscrita() {
@@ -303,6 +304,9 @@ async function gravar(cfg, { arquivo, campos, resumo, so_validar }) {
   if (!ARQ[arquivo]) throw new Error('arquivo tem de ser "caixa" ou "carteira"');
   if (!campos || typeof campos !== 'object' || Array.isArray(campos)) throw new Error('campos tem de ser um objeto campo → valor');
   const atual = await abrir(cfg, arquivo);
+  // v11.29: análise da carteira é 360 e do dia (a estrutura, juntarParcial confere)
+  const recusa = arquivo === 'carteira' && conferirGravacaoCarteira(atual.dados, campos, hojeBR());
+  if (recusa) throw new Error(recusa);
   const { dados, mudou, ignorados, estrategia } = juntarParcial(atual.dados, { ...campos, lastro_parcial: arquivo });
   const rotulo = `Do Claude: ${mudou.map(k => NOME_CAMPO[k] || k).join(', ')}${arquivo === 'carteira' ? ' na carteira' : ' no caixa'}${resumo ? ` (${String(resumo).slice(0, 120)})` : ''}`;
   const antesDepois = Object.fromEntries(mudou.map(k => [k, { antes: tamanho(atual.dados[k]), depois: tamanho(dados[k]), ...(Array.isArray(dados[k]) ? { itens: `${(atual.dados[k] || []).length} → ${dados[k].length}` } : {}) }]));
@@ -326,7 +330,7 @@ async function fechamento(cfg, armazem, { arquivo, dados, mudancas, acrescentar,
   let novo = dados;
   if (typeof novo === 'string') { try { novo = JSON.parse(novo); } catch { return { valido: false, erros: ['o JSON veio cortado ou inválido'] }; } }
   novo = aplicarMudancas(base, { dados: novo, mudancas, acrescentar });
-  const c = conferirFechamento(atual.dados, novo, arquivo);
+  const c = conferirFechamento(atual.dados, novo, arquivo, hojeBR());
   if (c.erros.length) return { valido: false, erros: c.erros, proximo_passo: 'Corrija e chame de novo (nada foi guardado).' };
   if (so_validar) return { valido: true, vai_mudar: c.resumo, ...(guardado ? { soma_ao_rascunho_de: guardado.em } : {}), proximo_passo: 'Mostre ao Bruno e chame de novo com so_validar=false depois do "pode gravar".' };
   const envelope = await cifrar({ dados: novo, arquivo, gravadoEm: new Date().toISOString() }, atual.chave, salDo(atual.envelope), atual.envelope.kdf.iteracoes);

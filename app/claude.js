@@ -148,8 +148,9 @@ function textoCarteira(c, nome, hoje, fecharModo) {
     fechar
       ? `1. Feche ${mes}: confira os valores de fim de mês (se precisar, eu mando os prints do Itaú), calcule o resultado de mercado, o score e o plano, e gere o painel novo.`
       : '1. Atualize o painel e as análises com esses dados (sem fechar o mês).',
-    '2. Mantenha o que o app grava: atualizacoesApp, os fluxos com idCaixa (aporte/resgate que também estão no cashflow), metas, meta_dolarizacao, plano_aportes e fichas_ativos.',
-    `3. ${fechar ? SO_JSON('carteira_dados') : SO_PARCIAL('carteira', 'carteira_dados')}`,
+    '2. A análise é 360 (regra das instruções do Projeto; sem uma parte, não está pronta): o cenário de hoje pesquisado na internet (Copom e Selic, Fed, fiscal, inflação, dólar, juros futuros e Tesouro, Ibovespa, FIIs, bolsas lá fora, ouro e cripto, cada um com número, fonte e o efeito na minha carteira), como a carteira foi, cada ativo linha por linha (foi bem ou mal e por quê), o efeito no plano, o que fazer e o veredito final (o cenário está promissor, pede cautela ou está ruim para mim, e se a carteira está indo bem ou não). Tudo vai em analise_mercado.',
+    '3. Mantenha o que o app grava: atualizacoesApp, os fluxos com idCaixa (aporte/resgate que também estão no cashflow), metas, meta_dolarizacao, plano_aportes e fichas_ativos.',
+    `4. ${fechar ? SO_JSON('carteira_dados') : SO_PARCIAL('carteira', 'carteira_dados')}`,
   ].join('\n');
 }
 

@@ -16,6 +16,7 @@ import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from '.
 import { cobrancasEmDobro, composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
 import { alertasPlano, alocacaoVsAlvo, rendimentoRendaFixa } from './estrategia.js';
 import { gatilhos, INDICADORES, pausa, textoItem } from './ficha.js';
+import { TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar, prazoResgate } from './liquidez.js';
 import { escada } from './rendafixa.js';
 import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, dolarMesAMes, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
@@ -1976,6 +1977,8 @@ const detalheCv = (id, titulo, corpo) => `<template id="${id}"><h2 class="detalh
 const linhasDet = pares => listaCv(pares.filter(Boolean).map(([t, v, sub = '']) => linhaCv({ titulo: t, valor: v, sub })));
 const tomMercado = u => ({ alta: 'ruim', media: 'atencao', média: 'atencao' }[String(u || '').toLowerCase()] || 'bom');
 const ROTULO_MERCADO = { ruim: 'Agir', atencao: 'Acompanhar', bom: 'Tranquilo' };
+const RESULTADO_ATIVO = { bem: 'Foi bem', mal: 'Foi mal', neutro: 'Neutro' };
+const TOM_VEREDITO = { promissor: 'bom', cautela: 'atencao', ruim: 'ruim' }, ROTULO_VEREDITO = { promissor: 'Promissor', cautela: 'Cautela', ruim: 'Ruim' };
 const ORDEM_TOM = { ruim: 0, atencao: 1, bom: 2 };
 
 function investimentosCv(m, dados, ctx, o) {
@@ -2491,13 +2494,33 @@ function analisesCv(m, dados, ctx, o) {
   const nomesCrit = crit.map(k => String(k.n || '').toLowerCase()).filter(Boolean);
   const alertas = (m.alertas || []).filter(a => a.tom !== 'bom' && !nomesCrit.some(n => String(a.titulo || '').toLowerCase().startsWith(n)));
   if (alertas.length) partes.push(secaoCv('Alertas'), blocoCv(listaCv(alertas.map(a => linhaCv({ icone: tomTile(a.tom), titulo: a.titulo, sub: a.texto || '' })))));
+  // v11.29: a análise 360 — o cenário do dia (um cartão por tema; tocar abre tudo e a fonte), a carteira, o plano e o que fazer
+  const am = cart?.analise_mercado || {};
+  const cen = Array.isArray(am.cenario) ? am.cenario.filter(t => t && (t.titulo || t.leitura)) : [];
+  const fazer = (Array.isArray(am.o_que_fazer) ? am.o_que_fazer : []).filter(t => typeof t === 'string' && t.trim());
+  const resumo360 = [['Sua carteira', am.carteira], ['No plano', am.plano]].filter(([, t]) => typeof t === 'string' && t.trim());
+  const ver = VEREDITOS.includes(am.veredito?.tom) && typeof am.veredito.texto === 'string' ? am.veredito : null;
+  if (cen.length || fazer.length || resumo360.length || ver) {
+    partes.push(secaoCv('Mercado hoje', { id: 'v10-analises-cenario', contagem: am.data_geral ? ddmm(am.data_geral) : null }));
+    if (resumo360.length || fazer.length || ver) partes.push(blocoCv(`${ver ? `<p class="cv-resumo">${chip(TOM_VEREDITO[ver.tom], ROTULO_VEREDITO[ver.tom])}</p><p class="cv-texto">${comNegrito(ver.texto)}</p>${typeof ver.porque === 'string' && ver.porque.trim() ? `<p class="cv-texto"><b>Por quê:</b> ${comNegrito(ver.porque)}</p>` : ''}` : ''}${resumo360.map(([t, x]) => `<p class="cv-texto"><b>${t}:</b> ${comNegrito(x)}</p>`).join('')}${fazer.length ? `<p class="cv-texto"><b>O que fazer:</b></p>${listaCv(fazer.map(t => linhaCv({ icone: tomTile('ideia'), titulo: t })))}` : ''}`));
+    if (cen.length) partes.push(carrosselCv(cen.map((t, i) => {
+      const tema = TEMAS_360[t.tema] || t.tema || 'Mercado', titulo = t.titulo || tema;
+      modelos.push(detalheCv(`det-cen-${i}`, titulo, `${t.numero ? `<p class="cv-resumo"><b>${esc(t.numero)}</b> <span class="suave">${esc(tema)}</span></p>` : ''}
+        ${t.leitura ? `<p class="cv-texto">${comNegrito(t.leitura)}</p>` : ''}${t.efeito ? `<p class="cv-texto"><b>Na sua carteira:</b> ${comNegrito(t.efeito)}</p>` : ''}
+        <p class="cv-nota">${esc([t.fonte, t.data ? ddmm(t.data) : ''].filter(Boolean).join(' · '))}</p>`));
+      return `<article class="analise-cv tom-info" role="button" tabindex="0" data-detalhe="det-cen-${i}" aria-label="${esc(`${titulo} — ler tudo`)}">
+        <span class="an-topo">${tomTile('info')}<small>${esc(tema)}${t.data ? ` · ${esc(ddmm(t.data))}` : ''}</small></span>
+        <b>${esc(titulo)}</b><p>${t.numero ? `<b>${esc(t.numero)}</b> · ` : ''}${comNegrito(t.leitura || '')}</p>${t.efeito ? `<p class="an-acao"><b>Na carteira:</b> ${comNegrito(t.efeito)}</p>` : ''}
+      </article>`;
+    }), 'Mercado hoje'));
+  }
   // mercado: um cartão por ativo, o que pede ação primeiro; tocar abre a ação inteira e o porquê
   const merc = cart?.analise_mercado?.ativos || [];
   if (merc.length) {
     partes.push(secaoCv('Mercado', { id: 'v10-analises-mercado', contagem: merc.length }), carrosselCv([...merc].sort((a, b) => ORDEM_TOM[tomMercado(a.urgencia)] - ORDEM_TOM[tomMercado(b.urgencia)]).map((a, i) => {
       const tom = tomMercado(a.urgencia);
       modelos.push(detalheCv(`det-merc-${i}`, a.n, `<p class="cv-resumo">${chip(tom, ROTULO_MERCADO[tom])}${a.classe ? ` <span class="suave">${esc(a.classe)}</span>` : ''}</p>
-        ${typeof a.dm === 'number' ? linhasDet([['No ano', sinal(a.dm)], a.bench ? [a.bench, sinal(a.benchm)] : null]) : ''}
+        ${typeof a.dm === 'number' || RESULTADO_ATIVO[a.resultado] ? linhasDet([typeof a.dm === 'number' && ['No ano', sinal(a.dm)], typeof a.dm === 'number' && a.bench && [a.bench, sinal(a.benchm)], RESULTADO_ATIVO[a.resultado] && ['Resultado', RESULTADO_ATIVO[a.resultado]]]) : ''}
         <p class="cv-texto"><b>Ação:</b> ${comNegrito(a.acao || '')}</p>${a.expl ? `<p class="cv-texto">${comNegrito(a.expl)}</p>` : ''}
         <p class="cv-nota">Opinião do Claude a partir da sua estratégia e do mercado${a.data_ref ? ` em ${esc(ddmm(a.data_ref))}` : ''} — não é recomendação profissional.</p>`));
       return cartaoCv({
