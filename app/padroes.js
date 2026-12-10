@@ -115,9 +115,12 @@ function salario(dados) {
   const neg = ms.filter(m => m.resultado.saldoSalario < 0);
   if (ms.length < 3 || neg.length < 3 || neg.length / ms.length < 0.5) return [];
   const media = -soma(neg.map(m => m.resultado.saldoSalario)) / neg.length;
-  return [{ id: 'salario', tipo: 'salario', tom: 'atencao', titulo: neg.length === ms.length ? `O salário não fechou o mês em nenhum dos últimos ${ms.length}` : `O salário não fechou o mês em ${neg.length} dos últimos ${ms.length}`,
-    texto: `faltaram ${brl0(media)} por mês em média; quem cobriu foram as entradas extras (13º, PPR, dividendos) e os resgates`, peso: media * 6,
-    serie: ms.map(m => [nomeDoPeriodo(m.periodo).slice(0, 3), m.resultado.saldoSalario]), fixo: true }];
+  return [{ id: 'salario', tipo: 'salario', tom: 'atencao', titulo: neg.length === ms.length ? `Só com o salário, nenhum dos últimos ${ms.length} meses fechou` : `Só com o salário, ${neg.length} dos últimos ${ms.length} meses não fecharam`,
+    // o Bruno confundiu com a sobra do mês (10/12): as duas contas ficam escritas lado a lado
+    texto: `faltaram ${brl0(media)} por mês em média contando só o salário. É diferente da sobra do mês, que soma também as outras entradas (13º, PPR, dividendos)`, peso: media * 6,
+    // o cálculo de cada mês (o Bruno pediu o racional): salário − contas fixas − variáveis (cartão, Pix e o resto)
+    serie: ms.map(m => { const r = m.resultado, sal = r.receitaSalario ?? r.saldoSalario + (r.fixasTotal || 0) + (r.variaveisTotal || 0);
+      return [nomeDoPeriodo(m.periodo).slice(0, 3), r.saldoSalario, Number.isFinite(r.fixasTotal) && Number.isFinite(r.variaveisTotal) ? `salário ${brl0(sal)} − contas fixas ${brl0(r.fixasTotal)} − variáveis ${brl0(r.variaveisTotal)}${Number.isFinite(r.saldo) ? ` · sobra do mês, com os extras: ${brl0(r.saldo)}` : ''}` : '']; }), fixo: true }];
 }
 
 // as linhas da gaveta de um padrão: [rótulo, valor em texto, nota]
