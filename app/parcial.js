@@ -74,6 +74,9 @@ export const TEMAS_360 = { selic: 'Copom e Selic', fed: 'Fed e juros dos EUA', f
 const CAMPOS_TEMA = ['numero', 'leitura', 'efeito', 'fonte', 'data'];
 const RESULTADOS = ['bem', 'mal', 'neutro'];
 export const VEREDITOS = ['promissor', 'cautela', 'ruim'];
+// v11.29.1: o propósito da carteira, nas palavras do Bruno (10/12; liquidez = 4º, sugerido e aceito no mesmo dia) — o
+// veredito julga a carteira por cada um
+export const PROPOSITOS = { diversificacao: 'Diversificar', protecao: 'Proteger do cenário brasileiro', crescimento: 'Crescer o patrimônio', liquidez: 'Liquidez' };
 const cheio = t => typeof t === 'string' && t.trim().length > 0;
 export function faltasDa360(carteira, am, hoje = null) {
   const f = [];
@@ -86,6 +89,8 @@ export function faltasDa360(carteira, am, hoje = null) {
   }
   const v = am?.veredito;
   if (!VEREDITOS.includes(v?.tom) || !cheio(v?.texto) || !cheio(v?.porque)) f.push(`"veredito": a análise final — {tom: "promissor", "cautela" ou "ruim", texto: o cenário é bom ou ruim para o Bruno e se a carteira está indo bem ou não, porque: o porquê, com os números que levaram a isso}${v ? ` (falta ${[!VEREDITOS.includes(v.tom) && 'tom', !cheio(v.texto) && 'texto', !cheio(v.porque) && 'porque'].filter(Boolean).join(', ')})` : ''}`);
+  const semProp = Object.keys(PROPOSITOS).filter(k => !cheio(v?.propositos?.[k]));
+  if (v && semProp.length) f.push(`no veredito, "propositos" precisa de um texto para cada propósito da carteira (está cumprindo ou não, e por quê): falta ${semProp.join(', ')}`);
   if (!cheio(am?.carteira)) f.push('"carteira": como a carteira foi (rendimento × CDI, Ibovespa e IFIX; alocação × alvo; dólar × meta)');
   if (!cheio(am?.plano)) f.push('"plano": o efeito no plano (aportes, estratégia, meta de dólar) — mantém ou muda, e por quê');
   if (!Array.isArray(am?.o_que_fazer) || !am.o_que_fazer.some(cheio)) f.push('"o_que_fazer": a lista do que fazer agora (com data e valor quando houver)');

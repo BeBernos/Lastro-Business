@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '11.29.1': [
+    ['Os propósitos da carteira', 'O veredito da análise agora julga a carteira pelos quatro propósitos dela, um por um: diversificar, proteger diante do cenário brasileiro, crescer o patrimônio e ter liquidez (reserva à mão sem vender no prejuízo), dizendo se cada um está sendo cumprido e por quê. Aparece em Plano › Mercado hoje.', 'melhoria'],
+  ],
   '11.29.0': [
     ['Análise completa da carteira', 'Toda análise da carteira que o Claude grava agora é completa: o mercado do dia (Copom e Selic, Fed, contas do governo, inflação, dólar, juros, bolsa, FIIs, bolsas lá fora, ouro e cripto), como a sua carteira foi, cada investimento linha por linha, o efeito no plano, o que fazer e um veredito final: o cenário está promissor, pede cautela ou está ruim para você, e se a carteira está indo bem ou não, sempre explicando o porquê. Se faltar uma parte, o Claude não consegue gravar até completar.', 'nova'],
     ['Mercado hoje', 'Em Plano, acima do Mercado, a nova seção Mercado hoje mostra o veredito no topo, um cartão por assunto (toque para ler tudo e ver a fonte), o resumo da carteira e do plano e a lista do que fazer. Cada investimento mostra se foi bem ou mal.', 'nova'],

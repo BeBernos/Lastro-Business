@@ -16,7 +16,7 @@ import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from '.
 import { cobrancasEmDobro, composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
 import { alertasPlano, alocacaoVsAlvo, rendimentoRendaFixa } from './estrategia.js';
 import { gatilhos, INDICADORES, pausa, textoItem } from './ficha.js';
-import { TEMAS_360, VEREDITOS } from './parcial.js';
+import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar, prazoResgate } from './liquidez.js';
 import { escada } from './rendafixa.js';
 import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, dolarMesAMes, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
@@ -2502,7 +2502,7 @@ function analisesCv(m, dados, ctx, o) {
   const ver = VEREDITOS.includes(am.veredito?.tom) && typeof am.veredito.texto === 'string' ? am.veredito : null;
   if (cen.length || fazer.length || resumo360.length || ver) {
     partes.push(secaoCv('Mercado hoje', { id: 'v10-analises-cenario', contagem: am.data_geral ? ddmm(am.data_geral) : null }));
-    if (resumo360.length || fazer.length || ver) partes.push(blocoCv(`${ver ? `<p class="cv-resumo">${chip(TOM_VEREDITO[ver.tom], ROTULO_VEREDITO[ver.tom])}</p><p class="cv-texto">${comNegrito(ver.texto)}</p>${typeof ver.porque === 'string' && ver.porque.trim() ? `<p class="cv-texto"><b>Por quê:</b> ${comNegrito(ver.porque)}</p>` : ''}` : ''}${resumo360.map(([t, x]) => `<p class="cv-texto"><b>${t}:</b> ${comNegrito(x)}</p>`).join('')}${fazer.length ? `<p class="cv-texto"><b>O que fazer:</b></p>${listaCv(fazer.map(t => linhaCv({ icone: tomTile('ideia'), titulo: t })))}` : ''}`));
+    if (resumo360.length || fazer.length || ver) partes.push(blocoCv(`${ver ? `<p class="cv-resumo">${chip(TOM_VEREDITO[ver.tom], ROTULO_VEREDITO[ver.tom])}</p><p class="cv-texto">${comNegrito(ver.texto)}</p>${typeof ver.porque === 'string' && ver.porque.trim() ? `<p class="cv-texto"><b>Por quê:</b> ${comNegrito(ver.porque)}</p>` : ''}${Object.entries(PROPOSITOS).filter(([k]) => typeof ver.propositos?.[k] === 'string' && ver.propositos[k].trim()).map(([k, nome]) => `<p class="cv-texto"><b>${nome}:</b> ${comNegrito(ver.propositos[k])}</p>`).join('')}` : ''}${resumo360.map(([t, x]) => `<p class="cv-texto"><b>${t}:</b> ${comNegrito(x)}</p>`).join('')}${fazer.length ? `<p class="cv-texto"><b>O que fazer:</b></p>${listaCv(fazer.map(t => linhaCv({ icone: tomTile('ideia'), titulo: t })))}` : ''}`));
     if (cen.length) partes.push(carrosselCv(cen.map((t, i) => {
       const tema = TEMAS_360[t.tema] || t.tema || 'Mercado', titulo = t.titulo || tema;
       modelos.push(detalheCv(`det-cen-${i}`, titulo, `${t.numero ? `<p class="cv-resumo"><b>${esc(t.numero)}</b> <span class="suave">${esc(tema)}</span></p>` : ''}
