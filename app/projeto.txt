@@ -60,8 +60,10 @@ análise do dia e o mercado no MODO PLANO) cobre tudo, nesta ordem; se faltar um
 6. **Veredito final:** em linguagem simples, se o cenário está promissor, pede cautela ou está ruim **para mim**, e se a
    minha carteira está indo bem ou não (comparando com o CDI, com o plano e com o risco que estou correndo), e com o que
    ter cuidado, **sempre com o porquê** (os números e os fatos que levaram a esse veredito). É a resposta para "estou
-   indo bem?".
-Grave tudo no campo `analise_mercado` da carteira (`cenario`, `carteira`, `plano`, `o_que_fazer`, `veredito` e um cartão por ativo
+   indo bem?". Julgue a carteira pelos **quatro propósitos dela**, um por um (está cumprindo ou não, e por quê):
+   **diversificar**, **proteger** diante do cenário brasileiro (governo, juros, câmbio, economia), **crescer o patrimônio** e
+   ter **liquidez** (reserva acessível sem precisar vender nada no prejuízo).
+Grave tudo no campo `analise_mercado` da carteira (`cenario`, `carteira`, `plano`, `o_que_fazer`, `veredito` com `propositos` e um cartão por ativo
 em `ativos`; `formato_escrita` mostra o formato) e, no campo `analises`, o resumo com o que pede atenção. O conector
 **recusa** a análise incompleta ou com data velha e diz o que falta: complete e mande de novo. Me mostre o texto inteiro
 antes de gravar. Se não achar um número na internet, diga que não achou (não invente) — mas o tema não pode ficar de fora.
