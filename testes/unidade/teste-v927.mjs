@@ -14,7 +14,7 @@ confere('só senha: sem botão de digital, formulário aberto', !s.includes('id=
 
 const nav = htmlNavV10('inicio', { lancar: true });
 const ordem = [...nav.matchAll(/data-aba="(\w+)"|id="appLancar"/g)].map(x => x[1] || '+').join(',');
-confere('barra: Hoje, Mês, ＋, Patrimônio, Plano (v11.3)', ordem === 'inicio,mes,+,carteira,analises', ordem);
+confere('barra: Hoje, Mês, Patrimônio, ＋, Plano, Mais (v12.0)', ordem === 'inicio,mes,carteira,+,analises,mais', ordem);
 confere('Mês é um destino (era o Caixa)', DESTINOS.some(d => d.aba === 'mes' && d.nome === 'Mês'));
 confere('o ⋯ (menu) está no topo', /id="appMenu"/.test(htmlTopoCarvao({ titulo: 'x', pilulas: [] })) && !nav.includes('appMenu'));
 

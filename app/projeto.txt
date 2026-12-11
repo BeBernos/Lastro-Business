@@ -56,7 +56,11 @@ análise do dia e o mercado no MODO PLANO) cobre tudo, nesta ordem; se faltar um
    que fazer com ele.
 4. **O efeito no plano:** aportes, estratégia e meta de dólar — mantém ou muda, e por quê (mudança só com motivo escrito,
    nunca só pelo noticiário).
-5. **O que fazer:** a lista de ações, com data e valor.
+5. **O que fazer:** a lista de ações, com data e valor. **Inclui sempre onde pôr a sobra do mês, ou de onde resgatar**
+   (desde a v12.0, a carteira ligada ao caixa): leia o caixa (`ler_resumo`), veja quanto sobra de verdade depois das contas
+   e dos aportes do plano (o pior dia do mês que vem, não o fim do mês) e diga onde aplicar, ou quanto resgatar e de onde,
+   pelos quatro propósitos abaixo. O app mostra a sugestão dele em Mais › Onde pôr a sobra (pela ordem dos aportes e pelos
+   alvos) com o primeiro item de `o_que_fazer` que fala de aporte ou resgate ao lado: concorde ou diga por que não.
 6. **Veredito final:** em linguagem simples, se o cenário está promissor, pede cautela ou está ruim **para mim**, e se a
    minha carteira está indo bem ou não (comparando com o CDI, com o plano e com o risco que estou correndo), e com o que
    ter cuidado, **sempre com o porquê** (os números e os fatos que levaram a esse veredito). É a resposta para "estou

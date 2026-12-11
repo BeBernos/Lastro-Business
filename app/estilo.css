@@ -2498,3 +2498,35 @@ html.lastro .rl11.organizando .rl11-item { cursor: default; position: relative; 
 html.lastro .rl11.organizando .alca-ordem { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); }
 html.lastro .rl11.organizando { overflow: visible; }
 html.lastro .rl11.organizando .rl11-item.arrastando { background: #1B2440; border-radius: 16px; }
+
+/* v12.0: a aba Mais (salário, sobra, e se, resumo do mês, limite do cartão) e a nota do limite ao lançar */
+html.lastro .v12-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13px; color: var(--cv-mut); }
+html.lastro .v12-meta b { display: block; margin-top: 2px; font: 700 17px/1.2 var(--display); color: var(--cv-tx); }
+html.lastro .v12-meta span:last-child { text-align: right; }
+html.lastro .tr11.v12-barra { margin: 8px 0 10px; }
+html.lastro .tr11.v12-barra.perto > i { background: var(--cv-coral); }
+html.lastro .tr11.v12-barra.acima > i { background: var(--cv-cai); }
+html.lastro .v12-acao { margin: 0 0 6px; }
+html.lastro .v12-acao small { color: var(--cv-tx2); }
+html.lastro .v12-ese .selo-sim { margin-bottom: 12px; }
+html.lastro .v12-atalhos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+html.lastro .v12-atalhos button { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 12px; min-height: 36px; border-radius: 99px; font-size: 13px; font-weight: 650; background: var(--v10-fundo2); color: var(--cv-tx); }
+html.lastro .v12-atalhos button:focus-visible { outline: 2px solid var(--cv-brasa); outline-offset: 2px; }
+html.lastro .v12-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; align-items: end; margin-bottom: 12px; }
+html.lastro .v12-campos > label:not(.marcar) { display: grid; gap: 6px; font-size: 12.5px; color: var(--cv-mut); }
+html.lastro .v12-campos .campo { margin: 0; width: 100%; min-width: 0; }
+html.lastro .v12-campos .marcar { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; color: var(--cv-tx); }
+html.lastro .v12-campos .marcar input { accent-color: var(--cv-brasa); width: 20px; height: 20px; flex: none; }
+html.lastro .v12-ese-num { margin-top: 4px; }
+html.lastro .v12-ese-num small + b + small, html.lastro .v12-ese-num b + small { margin-top: 2px; }
+@media (max-width: 520px) { html.lastro .v12-campos { grid-template-columns: 1fr 1fr; } html.lastro .v12-campos > label:first-child { grid-column: 1 / -1; } }
+html.lastro #formLanc .limite-nota { margin: -6px 0 14px; }
+html.lastro #formLanc .limite-nota.passa { color: var(--cv-cai); }
+/* v12.0: com o Mais são 5 abas e o ＋ no celular — o ＋ fica do tamanho dele e as abas dividem o resto ("Patrimônio" cabe em 412 px) */
+@media (max-width: 959px) {
+  html.lastro .abas.v10-nav { display: flex; gap: 0; padding: 6px 4px; }
+  html.lastro .v10-nav .v10-aba { flex: 1 1 0; }
+  html.lastro .v10-nav .v10-aba span { letter-spacing: -.01em; }
+  html.lastro .v10-nav .v10-aba svg { padding: 4px 12px; }
+  html.lastro .abas.v10-nav .v10-mais { flex: 0 0 54px; }
+}

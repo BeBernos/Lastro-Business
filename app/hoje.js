@@ -156,7 +156,7 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
 // para fazer hoje, o ritmo do gasto livre e os próximos dias. Os 5 números do consultor vão para a revisão do mês (Plano,
 // v11.3). Tocar no número de cima, no ritmo ou num dia abre a gaveta com o porquê (data-detalhe + <template>).
 const tpl = (id, titulo, linhas, nota) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2><ul class="hj11-det">${linhas.filter(Boolean).map(([n, v, cls = '']) => `<li><span>${esc(n)}</span><b class="${cls}">${esc(v)}</b></li>`).join('')}</ul>${nota ? `<p class="hj11-nota"><b>Claude:</b> ${esc(nota)}</p>` : ''}</template>`;
-export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, relance = [], desde = null, organizar = false, padroes = [] }) {
+export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, relance = [], desde = null, organizar = false, padroes = [], salario = null, resumoMes = null }) {
   const mesNome = maiuscula(MESES[ctx.mes - 1]);
   const p = [];
   // a frase do dia: a sobra já tem dono quando há aportes no plano; o ponto fraco vem da leitura de sempre
@@ -164,6 +164,10 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
     const t1 = l.aportes && r.caixa?.fecha > 0 ? `${mesNome} fecha com sobra, mas ela já tem dono: os aportes do plano.` : r.leitura.t1;
     p.push(`<p class="hj11-frase"><b>${esc(t1)}</b> ${esc(r.leitura.t2)}</p>${r.leitura.texto ? `<p class="hj11-sub">${r.leitura.texto}</p>` : ''}`);
   }
+  // v12.0: do dia 1 ao 7, o resumo do mês que acabou, com a ação do mês (o resto em Mais)
+  if (resumoMes) p.push(`<section class="hj11-sec"><div class="tit-hoje"><h2>Resumo de ${esc(resumoMes.nome)}</h2><button type="button" class="link-cv" data-ir-aba="mais/resumo">Ver tudo</button></div>
+    <div class="fz-linha tom-info"><i class="fz-ponto"></i><button type="button" class="fz-txt" ${resumoMes.acao.attr}><b>${esc(resumoMes.acao.titulo)}</b><small>${esc(resumoMes.acao.sub)}</small></button></div>
+    <p class="hj11-sub">${esc(`${resumoMes.bem.length} ${resumoMes.bem.length === 1 ? 'coisa foi bem' : 'coisas foram bem'}, ${resumoMes.mal.length} ${resumoMes.mal.length === 1 ? 'foi mal' : 'foram mal'}.`)}</p></section>`);
   // v11.8: o principal de cada aba num relance (tocar leva à aba)
   // v11.11 (H2): o que mudou desde a última visita neste aparelho
   const desdeHtml = desde?.linhas?.length ? `<section class="hj11-desde"><p class="rotulo">Desde a última vez · ${esc(desde.quando)}</p><ul>${desde.linhas.map(x => `<li><span>${esc(x.texto)}</span>${x.valor != null ? `<b class="num ${x.valor < 0 ? 'cai' : x.valor > 0 ? 'sobe' : ''}">${esc(`${x.valor > 0 ? '+' : x.valor < 0 ? '−' : ''}${brl(Math.abs(x.valor))}`)}</b>` : ''}</li>`).join('')}</ul></section>` : '';
@@ -175,6 +179,8 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   // v11.6.2: com o mês que vem negativo, "investir o aporte, hoje já dá" contradizia o "rever" — fica só o "rever"
   const fazer = l.planoPassa ? r.fazer.filter(f => !f.aporteMes) : [...r.fazer];
   if (l.planoPassa) fazer.splice(1, 0, { titulo: 'Antes de investir: rever os aportes do plano', sub: `com todos, ${l.mesProx.toLowerCase()} fica em −${brl0(l.planoPassa)} no pior dia`, tom: 'atencao', attr: 'data-detalhe="det-plano"' });
+  // v12.0: a meta do salário (Mais) — só quando o cartão não já pede o seu "por dia" (dois números de dia confundiriam)
+  if (salario && !salario.fecha && !fazer.some(f => /cart[aã]o/i.test(f.titulo))) fazer.push({ titulo: `Meta do salário: até ${brl0(salario.porDia)} por dia em gastos variáveis`, sub: `no ritmo, faltam ${brl0(salario.falta)} para o salário pagar o mês`, tom: 'atencao', attr: 'data-ir-aba="mais/salario"' });
   const peso = f => (f.tom === 'ruim' ? 0 : f.tom === 'atencao' || f.urgente ? 1 : 2); // o mais urgente primeiro (sort estável)
   const tres = fazer.map((f, i) => ({ f, i })).sort((a, b) => peso(a.f) - peso(b.f) || a.i - b.i).slice(0, 3).map(x => x.f);
   if (tres.length) p.push(`<section class="hj11-sec"><div class="tit-hoje"><h2>Hoje</h2><span>${tres.length} ${tres.length === 1 ? 'coisa' : 'coisas'}</span></div>

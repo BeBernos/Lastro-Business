@@ -8,17 +8,20 @@ import { emTransito } from './liquidez.js';
 import { contexto } from './resumo.js';
 import { livreDeVerdade } from './indicadores.js';
 import { caixaHoje, hojeBrasil } from './lancamentos.js';
+import { planoSalario } from './v12.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = n => String(n).padStart(2, '0');
 
-// A barra: Hoje · Mês · ＋ · Patrimônio · Plano (v11.3; o Cartão mora no Mês desde a v11.1). O "Mais" (⋯, o menu) fica no
+// A barra: Hoje · Mês · Patrimônio · ＋ · Plano · Mais (v12.0; o Cartão mora no Mês desde a v11.1). O menu (⋯) continua no
 // topo, ao lado da busca e do olho
 export const DESTINOS = [
   { id: 'hoje', aba: 'inicio', nome: 'Hoje', icone: '<path d="M4 10.5 12 4l8 6.5V20H4z"/>' },
   { id: 'mes', aba: 'mes', nome: 'Mês', icone: '<path d="M5 8.5V7a2 2 0 0 1 2-2h10"/><rect x="4" y="8.5" width="16" height="10.5" rx="2.5"/><path d="M16 13.75h.01"/>' },
   { id: 'patrimonio', aba: 'carteira', nome: 'Patrimônio', icone: '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>' },
   { id: 'plano', aba: 'analises', nome: 'Plano', icone: '<path d="M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17"/>' },
+  // v12.0: as ferramentas para agir (salário, sobra, e se, resumo do mês, limite do cartão) e o caminho para o menu
+  { id: 'mais', aba: 'mais', nome: 'Mais', icone: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>' },
 ];
 const MAIS = '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>';
 
@@ -93,6 +96,12 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     return { ...base, titulo: 'Plano', eyebrow: total ? 'Passos do plano feitos' : 'Plano', valor: null, numeroTexto: total ? String(feitos) : '', numeroSufixo: total ? ` de ${total}` : '',
       pilulas: [atras ? { texto: `${atras} ${atras === 1 ? 'atrasado' : 'atrasados'}`, tom: 'ruim' } : '', prox ? `Próximo: ${prox.slice(8, 10)}/${prox.slice(5, 7)}` : ''].filter(Boolean) };
   }
+  if (aba === 'mais') {
+    // v12.0: o Mais responde no topo se o salário paga o mês (a meta de lá)
+    let ps = null;
+    try { ps = ctx.mesPassou ? null : planoSalario(m, dados); } catch { /* sem motor */ }
+    return { ...base, titulo: 'Mais', eyebrow: 'Para agir no mês', pilulas: ps ? [ps.fecha ? { texto: 'No ritmo, o salário paga o mês', tom: 'bom' } : { texto: `Salário: faltam ${brl(ps.falta)} no ritmo`, tom: 'ruim' }, `Meta: ${brl(ps.teto)} em variáveis`] : [] };
+  }
   const nomes = { mes: 'Mês' };
   return { ...base, titulo: nomes[aba] || base.titulo, sub: '' };
 }
@@ -124,7 +133,7 @@ export function htmlTopoCarvao(info, { esconder = false } = {}) {
       <div class="topo-botoes">
         <button type="button" class="topo-btn" id="appBusca" aria-label="Buscar no app">${ic('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>')}</button>
         <button type="button" class="topo-btn" data-olho aria-label="Esconder os valores" aria-pressed="false">${ic('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>')}</button>
-        <button type="button" class="topo-btn" id="appMenu" aria-label="Mais: menu, contas, análises e configurações">${ic(MAIS)}</button>
+        <button type="button" class="topo-btn" id="appMenu" aria-label="Menu: contas, análises e configurações">${ic(MAIS)}</button>
       </div>
     </div>
     ${info.eyebrow ? `<p class="topo-eyebrow">${esc(info.eyebrow)}</p>` : ''}

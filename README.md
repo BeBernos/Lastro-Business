@@ -65,6 +65,9 @@ the AI closes the books, checks the investment plan and writes the analyses.
 - **Plan** — the monthly review (savings rate, net worth, months of reserve, card usage, spending pace), where the surplus
   goes and whether it fits next month's cash, goals as "pots", plan steps on a timeline (Now · This week · Later) and what
   the AI noticed.
+- **More** (v12) — tools to act: a target so the salary alone pays the month (and where to cut), where to put the surplus
+  according to the strategy (or where to redeem from), a "what if" that redoes the projection instantly (new job, no bonus,
+  invest more), last month's recap with a single action, and the card limit — which the ＋ also shows before each purchase.
 - **Logging** — two taps from the ＋, or paste one or several bank SMS at once (installments, refunds and duplicates are
   recognised). Anything that repeats asks *from when* the change applies; everything can be undone.
 - **Two phones, one truth** — the owner publishes; the family phone gets an empty push ("3 new entries") and decrypts locally.
