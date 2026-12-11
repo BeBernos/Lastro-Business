@@ -2,6 +2,14 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.0.0': [
+    ['Aba Mais', 'A barra de baixo ganhou a aba Mais, com as ferramentas para agir no mês: o plano do salário, onde pôr a sobra, o "e se", o resumo do mês e o limite do cartão. O menu de sempre continua no ⋯ do topo e tem um atalho no fim do Mais.', 'nova'],
+    ['Plano para o salário fechar o mês', 'Em Mais, o app mostra a meta do mês: o salário menos as contas fixas é o máximo para os gastos variáveis (cartão, Pix e o resto). Mostra quanto já foi, quanto vai no ritmo, quanto dá por dia e onde cortar: cada categoria volta para perto do melhor mês dela. Também diz se manter o cartão no limite saudável já basta. Quando falta, a meta aparece no Hoje.', 'nova'],
+    ['O limite do cartão antes de lançar', 'Ao lançar uma compra no cartão, antes de salvar, o app diz quanto ela ocupa do limite saudável, quanto ainda cabe (e por dia) e quando o limite recomeça. Se ela passar do limite, avisa em vermelho; se for parcelada, lembra que as outras parcelas ocupam as próximas faturas.', 'nova'],
+    ['E se…', 'Em Mais, pergunte "e se eu trocar de emprego?", "e se não vier PPR?" ou "e se eu aportar R$ 500 a mais?": a projeção de 12 meses é refeita na hora, com a conta no fim, o pior dia e o patrimônio daqui a 5 anos, lado a lado com a projeção de hoje. É só simulação: nada é gravado.', 'nova'],
+    ['Resumo do mês', 'Do dia 1 ao 7, o Hoje mostra o resumo do mês que acabou: o que foi bem, o que foi mal, os padrões que o app notou e uma ação só para o mês que começa. O resumo inteiro fica em Mais.', 'nova'],
+    ['Onde pôr a sobra', 'O app junta o caixa e a carteira: o que sobra de verdade (o pior dia do mês que vem, menos os aportes do plano e uma folga) vira uma sugestão de onde aplicar, pela ordem dos aportes e pelos alvos da estratégia, dizendo qual propósito cada um cumpre. Se a conta for ficar negativa, diz quanto resgatar e de onde. Aparece em Mais e no Plano; a análise 360 do Claude passa a responder o mesmo ponto.', 'nova'],
+  ],
   '11.32.1': [
     ['Lançamentos do app só do mês', 'Menu › Lançamentos do app diz "o que foi lançado neste mês", mas mostrava também os meses anteriores (mais de 200 itens). Agora mostra só o mês aberto.', 'correcao'],
     ['A conta do salário, mês a mês', 'No Plano, tocar em "O salário não fechou o mês" agora mostra a conta de cada mês: salário menos contas fixas menos gastos variáveis (cartão, Pix e o resto), e ao lado a sobra do mês com as outras entradas (13º, PPR, dividendos). São duas contas diferentes, e o aviso agora diz "Só com o salário" para não confundir.', 'melhoria'],

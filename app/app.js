@@ -30,13 +30,14 @@ import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem }
 import { NOVIDADES } from './novidades.js';
 import { htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo } from './v10.js';
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
+import { impactoNoLimite, ligarV12, limparESe, textoImpacto } from './v12.js';
 import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, mesSeguinte, etapaAberta, marcarEtapa, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '11.32.1';
+const VERSAO_APP = '12.0.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -560,7 +561,7 @@ function abrirAportePlano() {
 }
 
 function renderizarApp(aba, { remendo = false } = {}) {
-  estado.aba = ['inicio', 'mes', 'cartao', 'carteira', 'analises'].includes(aba) ? aba : 'inicio';
+  estado.aba = ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais'].includes(aba) ? aba : 'inicio';
   // v11.1: na Meia-noite o Cartão mora no Mês (filtro Cartão); o "Tudo do painel" do cartão ainda abre a tela dele
   if (estado.aba === 'cartao' && estado.tudo !== 'cartao') { estado.aba = 'mes'; estado.mesSel = { ...estado.mesSel, 'mes-filtro': 'cartao' }; }
   const sub = estado.sub[estado.aba] || subPadrao(estado.aba);
@@ -697,6 +698,7 @@ function ligarBarraAbas(r) {
 // Toques e digitação no app: um ouvinte só no contêiner (a tela é redesenhada a cada troca).
 function ligarApp(r) {
   ligarBarraAbas(r);
+  ligarV12(r, { motor: () => estado.motor }); // v12.0: o "e se" da aba Mais e o botão do menu
   ligarPuxar(r, () => !$('veu').hidden, () => Promise.all([buscarAtualizacao(), buscarCarteira({ silencioso: false }), atualizarCotacoes({ forcar: true })]));
   ligarArrastarFolha($('folha'), fecharFolha);
   // v11.1: a vista e o filtro do Mês (rádios, sem JS para trocar) ficam guardados para o redesenho depois de um lançamento
@@ -2006,11 +2008,13 @@ function ligarDetalhe(f) {
     if (d.compra) return abrirCompra(Number(d.compra));
     if (d.parcelamento !== undefined) return abrirParcelamento(Number(d.parcelamento));
     if (d.assinatura !== undefined) return abrirAssinatura(Number(d.assinatura));
+    if (d.irAba) return irDaFolha(d.irAba); // v12.0: "Ver o plano do salário" de dentro da gaveta
   });
 }
 function apagarDaMemoria() {
   guardarFoto(); // v11.11: a próxima visita compara com como estava ao sair
   estado.desde = null;
+  limparESe(); // v12.0: o "e se" digitado não fica na memória
   fecharFolha();
   $('aviso').hidden = true;
   $('moldura').replaceChildren();
@@ -2569,6 +2573,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
       ${!estorno ? `<label for="lParc">Parcelas</label>
       <select class="campo" id="lParc">${Array.from({ length: 12 }, (_, i) => i + 1).map(n => `<option value="${n}"${n === nParc ? ' selected' : ''}>${n === 1 ? 'À vista' : `${n}x`}</option>`).join('')}</select>
       <p class="nota parcela-nota" id="lParcNota" hidden></p>` : ''}
+      ${tipo === 'cartao' && !estorno ? '<p class="nota limite-nota" id="lLimiteNota" aria-live="polite" hidden></p>' : ''}
       <label for="lDesc">${tipo === 'cartao' ? 'Loja ou descrição' : 'Descrição'}</label>
       <input class="campo" id="lDesc" autocomplete="off" placeholder="${tipo === 'cartao' ? 'Ex.: padaria' : 'Ex.: passagem de metrô'}" value="${esc(preenchido.desc || '')}">
       <label for="lCatBtn">${estorno ? 'Categoria da compra original' : 'Categoria'}</label>
@@ -2649,6 +2654,16 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
       if (!nota.hidden) nota.textContent = tipo === 'cartao'
         ? `Entra ${brlTexto(parcelasItau(v, n).primeira)} ${prox ? `na fatura de ${proxNome}` : 'nesta fatura'}; as outras ${n - 1} parcelas (${brlTexto(parcelasItau(v, n).parcela)}) vão para as próximas.`
         : `A 1ª parcela (${brlTexto(Math.round((v / n) * 100) / 100)}) sai ${quandoSai(dataEl.value)}; as outras ${n - 1} no mesmo dia dos meses seguintes.`;
+    }
+    // v12.0 (pedido do Bruno): antes de lançar, quanto a compra ocupa do limite saudável e quando ele recomeça
+    const nLim = $f('#lLimiteNota');
+    if (nLim) {
+      const pi = v > 0 ? parcelasItau(v, n) : null;
+      const dt = dataEl.value, proxFat = prox || (dt && dt.slice(0, 7) > d.periodo);
+      const imp = pi && !editar && !mesNovo ? impactoNoLimite(estado.motor?.c, d.regras?.limiteSaudavelItau || 0, { nesta: n > 1 ? pi.primeira : v, proxima: proxFat, fechamento }) : null; // as outras parcelas a nota de cima já conta
+      nLim.textContent = textoImpacto(imp, { proxNome });
+      nLim.hidden = !nLim.textContent;
+      nLim.classList.toggle('passa', !!(imp && !imp.proxima && imp.passa > 0));
     }
     if (recBox) {
       recBox.hidden = n > 1 || prox;
@@ -3139,6 +3154,8 @@ function abrirItemExtrato(i) {
 function abrirBusca() {
   const telas = [];
   for (const a of ABAS) for (const [id, nome] of SUBABAS[a.id] || [[null, a.nome]]) telas.push({ aba: a.id, sub: id, nome: id ? `${a.nome} › ${nome}` : a.nome });
+  // v12.0: as ferramentas da aba Mais
+  for (const [id, nome] of [['salario', 'Salário fechar o mês'], ['sobra', 'Onde pôr a sobra'], ['ese', 'E se…'], ['resumo', 'Resumo do mês'], ['cartao', 'Limite do cartão']]) telas.push({ aba: 'mais', sub: id, nome: `Mais › ${nome}` });
   const ativos = estado.cart.dados ? listaAtivos(estado.cart.dados) : [];
   const todos = estado.dados ? extratoDoMes(estado.dados) : [];
   const resultados = texto => {
@@ -3180,7 +3197,7 @@ function passosTour() {
       ? ['O "+" do meio', 'Compras no cartão, Pix, entradas e investimentos. Copie um ou vários SMS do Itaú e use "Colar SMS do Itaú": o app lê tudo e você só confere.']
       : ['Tudo atualizado sozinho', 'Quando o Bruno lança alguma coisa, o seu celular recebe o painel novo. Puxe a tela para baixo para buscar na hora.'],
     ['O Mês', publica ? 'O Mês mostra o calendário, a conta e o cartão. Toque num dia ou numa conta para editar, marcar como pago ou excluir.' : 'O Mês mostra o calendário, a conta e o cartão: o que já foi pago e o que ainda vem.'],
-    ['Lupa, Plano e menu', 'A lupa acha qualquer conta, loja ou ativo. O Plano (última aba) traz a revisão do mês, para onde vai a sobra e as análises do Claude. No menu ⋮ ficam Ideias e feedback e "Como usar o Lastro".'],
+    ['Lupa, Plano, Mais e menu', 'A lupa acha qualquer conta, loja ou ativo. O Plano traz a revisão do mês, para onde vai a sobra e as análises do Claude. O Mais (última aba) tem a meta do salário, o "e se", o resumo do mês e onde pôr a sobra. No menu ⋯ ficam Ideias e feedback e "Como usar o Lastro".'],
   ];
 }
 function abrirTour(i = 0) {
@@ -4095,7 +4112,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '11.29.1';
+const VERSAO_PROJETO = '12.0.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';

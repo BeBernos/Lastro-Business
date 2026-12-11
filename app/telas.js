@@ -7,6 +7,7 @@ import { contexto, proximasContas } from './resumo.js';
 import { htmlComposicaoV10, numerosDoTopo, saudeCarteira } from './v10.js';
 import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
 import { linhasDoPadrao, padroesDoMes } from './padroes.js';
+import { maisCv, mostrarResumoNoHoje, ondeAplicar, planoSalario, resumoDoMes } from './v12.js';
 import { treemap, acoesCv, areaCv, barrasAlvoCv, blocoCv, carrosselCv, CHECK, colunasCv, cartaoCv, codigoAtivo, diaCv, linhaCv, linkCv, listaCv, secaoCv, tudoDoPainelCv, variacaoCv } from './carvao.js';
 import { blocosDoPainel } from './traduzir.js';
 import { mesBonito } from './painel.js';
@@ -1629,7 +1630,11 @@ function hojeV10(m, dados, cart, ctx, opcoes) {
   // v11.0: o Hoje é um briefing (o número de cima é o "Livre de verdade")
   try {
     const r = resumoHoje(m, dados, cart, ctx, { linhas, extras, hoje: opcoes.hoje || hojeBrasil(), github: !!opcoes.github });
-    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), organizar: !!opcoes.organizar, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx) });
+    // v12.0: a meta do salário (Mais) e, no começo do mês, o resumo do mês que acabou
+    let salario = null, resumoMes = null;
+    try { salario = ctx.mesPassou ? null : planoSalario(m, dados); } catch { /* sem motor */ }
+    try { const rm = resumoDoMes(m, dados, cart, ctx); resumoMes = mostrarResumoNoHoje(rm, dados, ctx) ? rm : null; } catch { /* sem meses fechados */ }
+    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), organizar: !!opcoes.organizar, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes });
   } catch (e) {
     console.warn('Hoje indisponível:', e);
     return blocoCv('<p class="cv-nota">Não deu para montar o Hoje com estes dados. O Mês, o Patrimônio e o Plano continuam abertos.</p>');
@@ -1699,6 +1704,7 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
 // opcoes: { doc (painel do caixa), docCarteira, carteira (JSON), estimativa (cotacoes.js), abertos (Set), github, agora, tudo }
 export function htmlAba(aba, m, dados, opcoes = {}) {
   const ctx = contexto(dados, opcoes.agora || new Date());
+  if (aba === 'mais') return maisCv(m, dados, ctx, opcoes); // v12.0
   if (aba === 'inicio' || !SUBABAS[aba]) return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
   // v9.26: cada tela é desenhada do zero; os blocos do painel (a leitura de antes) só em "Tudo do painel"
   if (TELAS_CV[aba] && !opcoes.tudo) return TELAS_CV[aba](m, dados, ctx, opcoes);
@@ -2418,7 +2424,7 @@ function planoCv(m, dados, ctx, o) {
   let sal = null;
   try { sal = padroesDoMes(dados, ctx).find(x => x.id === 'salario'); } catch { /* sem meses fechados */ }
   if (sal) {
-    modelos.push(detalheCv('det-salario', sal.titulo, `${linhasDet(linhasDoPadrao(sal).map(([n, v, nota]) => [n, `<span class="cai">${esc(v)}</span>`, esc(nota)]))}<p class="cv-texto"><b>Só com o salário</b> = o salário (adiantamento e 2ª parcela) menos as contas fixas e os gastos variáveis (cartão, Pix e o resto), pelo fechamento de cada mês. <b>Sobra do mês</b> = a mesma conta somando também as outras entradas (13º, PPR, dividendos) — é o número que aparece no Mês e no fechamento. Os dois estão em cada linha acima. Enquanto o "só com o salário" ficar negativo, cada mês sem extra consome a reserva ou pede resgate.</p>`));
+    modelos.push(detalheCv('det-salario', sal.titulo, `${linhasDet(linhasDoPadrao(sal).map(([n, v, nota]) => [n, `<span class="cai">${esc(v)}</span>`, esc(nota)]))}<p class="cv-texto"><b>Só com o salário</b> = o salário (adiantamento e 2ª parcela) menos as contas fixas e os gastos variáveis (cartão, Pix e o resto), pelo fechamento de cada mês. <b>Sobra do mês</b> = a mesma conta somando também as outras entradas (13º, PPR, dividendos) — é o número que aparece no Mês e no fechamento. Os dois estão em cada linha acima. Enquanto o "só com o salário" ficar negativo, cada mês sem extra consome a reserva ou pede resgate.</p>${(() => { try { const ps = ctx.mesPassou ? null : planoSalario(m, dados); return ps ? `<p class="cv-texto"><b>Meta de ${esc(MESES[ctx.mes - 1])}:</b> no máximo ${esc(brl0(ps.teto))} em gastos variáveis (salário − contas fixas); no ritmo, ${esc(brl0(ps.proj))}.</p>${linkCv('Ver o plano do salário', 'data-ir-aba="mais/salario"')}` : ''; } catch { return ''; } })()}`));
     partes.push(`<button type="button" class="aviso11" data-detalhe="det-salario"><span><b>${esc(sal.titulo)}</b><small>${esc(sal.texto)}</small></span><em>Mês a mês</em></button>`);
   }
   // 2. a sobra com destino: os aportes do plano e se eles cabem no pior dia do mês que vem
@@ -2428,6 +2434,7 @@ function planoCv(m, dados, ctx, o) {
     const depois = sd.piso != null ? sd.piso - sd.total : null;
     partes.push(secaoCv('Para onde vai a sobra', { link: `<span class="cv-nota">${esc(brl(sd.total))} do plano</span>` }), blocoCv(`${listaCv(sd.destinos.map(d => linhaCv({ titulo: d.titulo, sub: d.quando ? (d.quando < hoje ? `era ${ddmmIso(d.quando)}` : `até ${ddmmIso(d.quando)}`) : '', valor: esc(brl(d.valor)) })))}
       ${depois != null ? `<p class="sobra11 ${depois < 0 ? 'cai' : ''}"><span>Pior dia de ${esc(sd.mesProx.toLowerCase())} depois dos aportes</span><b class="num">${esc(brl(depois))}</b></p>` : ''}
+      ${(() => { try { const oa = ondeAplicar(m, dados, cart, ctx); return oa?.modo === 'aplicar' ? `<p class="sobra11"><span>Além do plano, sobra para aplicar</span><b class="num">${esc(brl(oa.valor))}</b></p>${linkCv('Onde pôr', 'data-ir-aba="mais/sobra"')}` : ''; } catch { return ''; } })()}
       ${sd.divisao ? `<p class="sugestao11"><b>Sugestão do Claude:</b> ${esc(sd.divisao.passo.titulo)} com ${esc(brl0(sd.divisao.agora))} agora e ${esc(brl0(sd.divisao.depois))} no mês que vem. O pior dia de ${esc(sd.mesProx.toLowerCase())} fica em ${esc(brl0(sd.divisao.piso))}.</p>` : depois != null && depois >= 0 ? '<p class="cv-nota">Cabe: os aportes não deixam a conta negativa no mês que vem.</p>' : ''}`));
   }
   // 3. os potes: as metas, a reserva e o dólar

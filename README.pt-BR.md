@@ -65,6 +65,9 @@ IA fecha as contas, confere o plano de investimentos e escreve as análises.
 - **Plano** — a revisão do mês (poupança, patrimônio líquido, reserva em meses, uso do cartão, ritmo do gasto), para onde
   vai a sobra e se ela cabe no caixa do mês seguinte, metas como "potes", os passos do plano numa linha do tempo (Agora ·
   Esta semana · Depois) e o que a IA notou.
+- **Mais** (v12) — as ferramentas para agir: a meta para o salário pagar o mês sozinho (com onde cortar), onde pôr a sobra
+  pela estratégia (ou de onde resgatar), um "e se" que refaz a projeção na hora (trocar de emprego, sem bônus, aportar a
+  mais), o resumo do mês que acabou com uma ação só e o limite do cartão — que o ＋ também mostra antes de cada compra.
 - **Lançar** — dois toques no ＋, ou cole um ou vários SMS do banco de uma vez (parcelado, estorno e repetido são
   reconhecidos). O que se repete pergunta *de quando vale* a mudança; tudo tem desfazer.
 - **Dois celulares, uma verdade** — quem cuida publica; o celular da família recebe um aviso vazio ("3 lançamentos novos") e
