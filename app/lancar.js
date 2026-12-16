@@ -16,6 +16,7 @@ const gravarOrdemItau = ids => {
 import { conselhoAtivo, ordemAportes } from './ficha.js';
 import { posicao } from './carteira.js';
 import { abrirConfigBinance, abrirConfigItau, credenciaisItau, mostrarItau, saldoBinance } from './integracoes.js';
+import { opcoesDoMais, posicoesLeque } from './v10.js';
 
 let ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms, mesSeguinte;
 export function configurarLancar(app) {
@@ -29,8 +30,26 @@ const IC_DISCAR = {
   entrada: '<path d="M12 4v13M6.5 11.5 12 17l5.5-5.5M5 20.5h14"/>',
   investir: '<path d="M4 16.5 9.5 11l4 4L20 8.5"/><path d="M15 8.5h5v5"/>',
   sms: '<path d="M4.5 5.5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5v-3.5h-1a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
+  aporte: '<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>',
+  resgate: '<path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/>',
+  dividendo: '<circle cx="12" cy="12" r="8"/><path d="M14.5 9.5c-.6-.7-1.5-1-2.5-1-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.4 5 4 0 1.1-1.1 1.9-2.5 1.9-1 0-1.9-.3-2.5-1M12 7v1.5M12 15.5V17"/>',
+  valores: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>',
+  outros: '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
 };
-export function abrirDiscar() {
+// [nome, explicação (some no leque do celular), nome curto do leque]
+const OP_DISCAR = {
+  cartao: ['Cartão', 'Compra no Itaú, à vista ou parcelada', 'Cartão'],
+  pix: ['Pix ou débito', 'Sai da conta hoje', 'Pix'],
+  entrada: ['Entrada', 'Salário, reembolso, venda…', 'Entrada'],
+  investir: ['Investir', 'Aporte, resgate ou dividendo', 'Investir'],
+  sms: ['Colar SMS do Itaú', 'Lê valor, loja e parcelas da mensagem', 'SMS'],
+  aporte: ['Aporte', 'Pôr dinheiro num investimento', 'Aporte'],
+  resgate: ['Resgate', 'Tirar de um investimento', 'Resgate'],
+  dividendo: ['Dividendo', 'O que um FII ou ETF pagou', 'Dividendo'],
+  valores: ['Atualizar valores', 'O valor de hoje de cada investimento', 'Valores'],
+  outros: ['Outros lançamentos', 'Cartão, Pix, entrada…', 'Outros'],
+};
+export function abrirDiscar({ todos = false } = {}) {
   if (!podeLancar({ cartao: true })) return;
   const d = estado.dados;
   const mesNovo = hojeBrasil().slice(0, 7) > d.periodo;
@@ -40,18 +59,17 @@ export function abrirDiscar() {
   } catch {
     temCartao = false;
   }
-  const op = [
-    temCartao && ['cartao', 'Cartão', 'Compra no Itaú, à vista ou parcelada'],
-    !mesNovo && ['pix', 'Pix ou débito', 'Sai da conta hoje'],
-    !mesNovo && ['entrada', 'Entrada', 'Salário, reembolso, venda…'],
-    !mesNovo && estado.cart.dados && ['investir', 'Investir', 'Aporte, resgate ou dividendo'],
-    temCartao && ['sms', 'Colar SMS do Itaú', 'Lê valor, loja e parcelas da mensagem'],
-  ].filter(Boolean);
+  // v12.2: o ＋ entende a tela (Patrimônio e Plano abrem o de investimento) e abre em leque, saindo do próprio botão
+  const op = opcoesDoMais(estado.aba, { temCartao, mesNovo, temCarteira: !!estado.cart.dados, todos });
   if (op.length < 2) return abrirLancar();
+  const mais = document.getElementById('appLancar')?.getBoundingClientRect();
+  const lado = mais?.width && mais.left + mais.width / 2 > innerWidth * 0.66 ? 'direita' : 'meio';
+  const pos = posicoesLeque(op.length, { lado });
+  const origem = mais?.width ? `--ox:${Math.round(mais.left + mais.width / 2)}px;--oy:${Math.round(innerHeight - mais.top - mais.height / 2)}px` : '';
   const folha = abrirFolha(`<h2 class="so-leitor">Lançar</h2>
-    <div class="discar">${op.map(([k, nome, sub], i) => `<button type="button" class="discar-op" data-discar="${k}" style="--i:${op.length - 1 - i}">
-      <span class="discar-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC_DISCAR[k]}</svg></span><span><b>${nome}</b><small>${sub}</small></span></button>`).join('')}</div>
-    <button type="button" class="discar-fechar" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`, { classe: 'folha-discar' });
+    <div class="discar lado-${lado}" style="${origem}">${op.map((k, i) => `<button type="button" class="discar-op" data-discar="${k}" style="--i:${op.length - 1 - i};--x:${pos[i].x}px;--y:${pos[i].y}px">
+      <span class="discar-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC_DISCAR[k]}</svg></span><span><b>${OP_DISCAR[k][0]}</b><em>${OP_DISCAR[k][2]}</em><small>${OP_DISCAR[k][1]}</small></span></button>`).join('')}</div>
+    <button type="button" class="discar-fechar" aria-label="Fechar" style="${origem}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`, { classe: 'folha-discar' });
   folha.querySelector('.discar-fechar').onclick = fecharFolha;
   folha.querySelectorAll('[data-discar]').forEach(b => {
     b.onclick = () => {
@@ -59,6 +77,9 @@ export function abrirDiscar() {
       if (k === 'entrada') return abrirNovaConta('receita', { pago: true, doMais: true });
       if (k === 'investir') return abrirInvestir('aporte', { doMais: true });
       if (k === 'sms') return colarSms();
+      if (k === 'outros') return abrirDiscar({ todos: true });
+      if (k === 'valores') return abrirValores();
+      if (['aporte', 'resgate', 'dividendo'].includes(k)) return abrirInvestir(k, { doMais: true });
       abrirLancar(k);
     };
   });

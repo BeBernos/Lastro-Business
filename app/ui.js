@@ -51,13 +51,14 @@ const IC_AVISO = {
   carregando: '<span class="gira-p" aria-hidden="true"></span>',
 };
 // acao: { rotulo, fn } ou uma lista delas (v11.28: "Lançar outra" e "Desfazer" no mesmo aviso)
-export function aviso(texto, { acao, erro = false, fixo = false, duracao = 4500, tom = '' } = {}) {
+// barra (v12.2): o aviso do lançamento aparece dentro da barra de baixo, no lugar das abas (só no celular, pelo CSS)
+export function aviso(texto, { acao, erro = false, fixo = false, duracao = 4500, tom = '', barra = false } = {}) {
   const acoes = [].concat(acao || []);
   const el = $('aviso');
   clearTimeout(timerAviso);
   const t = erro ? 'erro' : tom;
   const continua = !el.hidden && el.dataset.tom === 'carregando';
-  el.className = `aviso${t ? ` ${t}` : ''}${continua ? ' sem-anim' : ''}${acoes.length > 1 ? ' duas' : ''}`;
+  el.className = `aviso${t ? ` ${t}` : ''}${continua ? ' sem-anim' : ''}${acoes.length > 1 ? ' duas' : ''}${barra && !erro ? ' na-barra' : ''}`;
   el.dataset.tom = t;
   const corpo = typeof texto === 'object' && texto
     ? `<span class="aviso-txt"><b>${esc(texto.titulo)}</b>${texto.detalhe ? `<small>${esc(texto.detalhe)}</small>` : ''}</span>`

@@ -28,7 +28,7 @@ import { DEMO } from './modo.js';
 import { NOME_CAMPO } from './parcial.js';
 import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem } from './ficha.js';
 import { NOVIDADES } from './novidades.js';
-import { htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo } from './v10.js';
+import { dicaDoMais, htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo, posicionarGota } from './v10.js';
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
 import { anteciparParcelas, descontoGuardado, impactoNoLimite, ligarV12, limparESe, textoImpacto } from './v12.js';
 import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
@@ -37,7 +37,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '12.1.0';
+const VERSAO_APP = '12.2.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -561,6 +561,7 @@ function abrirAportePlano() {
 }
 
 function renderizarApp(aba, { remendo = false } = {}) {
+  const anterior = estado.aba;
   estado.aba = ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais'].includes(aba) ? aba : 'inicio';
   // v11.1: na Meia-noite o Cartão mora no Mês (filtro Cartão); o "Tudo do painel" do cartão ainda abre a tela dele
   if (estado.aba === 'cartao' && estado.tudo !== 'cartao') { estado.aba = 'mes'; estado.mesSel = { ...estado.mesSel, 'mes-filtro': 'cartao' }; }
@@ -589,6 +590,8 @@ function renderizarApp(aba, { remendo = false } = {}) {
     if (estado.irSecao) { clearTimeout(estado.irSecaoT); estado.irSecaoT = setTimeout(() => { estado.irSecao = null; }, 900); } // fechar o menu redesenha de novo logo depois
     if (alvo) { let y = 0; for (let e = alvo; e && e !== r; e = e.offsetParent) y += e.offsetTop; r.scrollTop = y - 76; } // offsetTop: a folha entra com transform
     mostrarAbas(true);
+    posicionarGota(r);
+    if (anterior !== estado.aba) dicaDoMais(r, estado.aba);
     extrasDaTela(r);
     encaixarColunas(r);
     mascarar(r);
@@ -603,6 +606,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
   const novo = document.createElement('div');
   novo.innerHTML = html;
   remendar(r, novo, campo);
+  posicionarGota(r);
   extrasDaTela(r);
   encaixarColunas(r);
   mascarar(r);
@@ -674,11 +678,10 @@ async function exportarTexto(botao, baixar) {
   }
 }
 
-// Barra de abas que sai do caminho: some enquanto a tela rola (para cima ou para baixo) e volta
-// quando a rolagem para por um instante, no topo e no fim da tela.
-let timerAbas;
+// Barra de abas que sai do caminho (v12.2): rolando para baixo ela encolhe numa pílula com a aba atual e o ＋;
+// rolando para cima, no topo, no fim da tela ou num toque nela, abre de novo. (Antes sumia inteira e o ＋ junto.)
 function mostrarAbas(sim) {
-  $('resumo').classList.toggle('abas-fora', !sim);
+  $('resumo').classList.toggle('abas-curtas', !sim);
 }
 function ligarBarraAbas(r) {
   let ultimo = r.scrollTop;
@@ -688,11 +691,11 @@ function ligarBarraAbas(r) {
     const fim = y + r.clientHeight >= r.scrollHeight - 24;
     const delta = y - ultimo;
     if (y < 40 || fim) mostrarAbas(true);
-    else if (Math.abs(delta) > 6) mostrarAbas(false);
+    else if (delta > 6) mostrarAbas(false);
+    else if (delta < -6) mostrarAbas(true);
     if (Math.abs(delta) > 6 || y < 40) ultimo = y;
-    clearTimeout(timerAbas);
-    timerAbas = setTimeout(() => mostrarAbas(true), 900);
   }, { passive: true });
+  window.addEventListener('resize', () => posicionarGota(r), { passive: true });
 }
 
 // Toques e digitação no app: um ouvinte só no contêiner (a tela é redesenhada a cada troca).
@@ -772,6 +775,7 @@ function ligarApp(r) {
       if (el.dataset.tudoSecao) estado.irSecao = el.dataset.tudoSecao;
       return renderizarApp(estado.tudo || estado.aba); // v11.1: o Tudo do Cartão abre de dentro do Mês
     }
+    if (el.classList.contains('v10-aba') && r.classList.contains('abas-curtas') && matchMedia('(max-width: 959px)').matches) return mostrarAbas(true); // v12.2: a pílula abre a barra
     if (el.dataset.aba || el.dataset.irAba) {
       const [aba, sub] = (el.dataset.aba || el.dataset.irAba).split('/');
       if (sub) { estado.sub[aba] = sub; estado.irSecao = `${aba}-${sub}`; }
@@ -2234,7 +2238,7 @@ function aplicarLancamento(alterar, rotulo, { quieto = false, outra = null } = {
 }
 
 async function executarLancamento(alterar, rotulo, { quieto = false, outra = null } = {}) {
-  if (!quieto) aviso({ titulo: rotulo, detalhe: 'Salvando…' }, { tom: 'carregando' });
+  if (!quieto) aviso({ titulo: rotulo, detalhe: 'Salvando…' }, { tom: 'carregando', barra: true });
   let sinc;
   try {
     const base = await baseParaEditar();
@@ -2272,7 +2276,7 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
   const extra = sinc.aviso ? `A carteira não mudou: ${sinc.aviso}` : sinc.resumo || '';
   // v11.28: o envio para a família é automático e só aparece se falhar (faixa "Aguardando envio" ou aviso com Corrigir)
   const desfazer = { rotulo: 'Desfazer', fn: desfazerUltimo };
-  if (!quieto) aviso({ titulo: rotulo, detalhe: ['Salvo', extra].filter(Boolean).join(' · ') }, { tom: 'ok', acao: outra ? [{ rotulo: 'Lançar outra', fn: outra }, desfazer] : desfazer, duracao: outra ? 8000 : 6000 });
+  if (!quieto) aviso({ titulo: rotulo, detalhe: ['Salvo', extra].filter(Boolean).join(' · ') }, { tom: 'ok', barra: true, acao: outra ? [{ rotulo: 'Lançar outra', fn: outra }, desfazer] : desfazer, duracao: outra ? 8000 : 6000 });
   agendarEnvio(rotulo);
 }
 
@@ -4655,7 +4659,7 @@ async function desfazerUltimo() {
     return aviso('Não dá para desfazer: a senha da família mudou depois desse lançamento.', { erro: true, fixo: true });
   }
   fecharFolha();
-  aviso({ titulo: `Desfazendo: ${reg.rotulo}`, detalhe: 'Salvando…' }, { tom: 'carregando' });
+  aviso({ titulo: `Desfazendo: ${reg.rotulo}`, detalhe: 'Salvando…' }, { tom: 'carregando', barra: true });
   if (conteudoCart) await guardarCarteira(conteudoCart);
   await guardarLocal(conteudo, { suave: true });
   await banco.gravar('desfazer', lista.slice(0, -1));
@@ -4666,7 +4670,7 @@ async function desfazerUltimo() {
     cartEquivale: conteudoCart ? reg.cartAntes.publicadoEm : eq?.cartEquivale,
   });
   const ok = await publicar({ silencioso: true, mensagem: `Lastro: desfeito — ${reg.rotulo}` });
-  if (ok) aviso({ titulo: `Desfeito: ${reg.rotulo}`, detalhe: 'Voltou como estava · enviado para a família' }, { tom: 'ok' });
+  if (ok) aviso({ titulo: `Desfeito: ${reg.rotulo}`, detalhe: 'Voltou como estava · enviado para a família' }, { tom: 'ok', barra: true });
   else aviso({ titulo: `Desfeito só neste celular: ${reg.rotulo}`, detalhe: `Não publicou: ${estado.publicacao?.erro || 'sem conexão'}.` }, { erro: true, fixo: true, acao: { rotulo: 'Corrigir', fn: resolverPendencia } });
 }
 

@@ -2530,3 +2530,70 @@ html.lastro #formLanc .limite-nota.passa { color: var(--cv-cai); }
   html.lastro .v10-nav .v10-aba svg { padding: 4px 12px; }
   html.lastro .abas.v10-nav .v10-mais { flex: 0 0 54px; }
 }
+
+/* ---------- v12.2: a barra que se mexe (só no celular) ----------
+   1 gota: o destaque estica e escorre até a aba tocada (posicionarGota, v10.js)
+   2 encolhe ao rolar: vira uma pílula com a aba atual e o ＋ (abas-curtas, app.js)
+   3 balão do ＋ ao trocar de aba (dicaDoMais) · 4 leque: as opções saem do ＋ em arco (abrirDiscar, lancar.js)
+   5 o aviso do lançamento aparece dentro da barra (aviso {barra}, ui.js) */
+html.lastro .v10-gota, html.lastro .v10-dica { display: none; }
+html.lastro .discar-op em { display: none; }
+@keyframes v121-leque { from { opacity: 0; transform: translate(-50%, 50%) scale(.3); } }
+@keyframes v121-leque-sai { to { opacity: 0; transform: translate(-50%, 50%) scale(.3); } }
+@keyframes v121-na-barra { from { opacity: .3; transform: translateX(-50%) scale(.94); } }
+@keyframes v121-pilha { from { opacity: 0; transform: translate(calc(-100% + 33px), 50%) scale(.6); } }
+@keyframes v121-pilha-sai { to { opacity: 0; transform: translate(calc(-100% + 33px), 50%) scale(.6); } }
+@media (max-width: 959px) {
+  html.lastro .abas.v10-nav { transition: transform .38s cubic-bezier(.22, 1, .36, 1), opacity .25s ease, width .5s cubic-bezier(.22, 1.15, .36, 1); }
+  html.lastro .v10-nav .v10-aba { flex: 1 1 auto; position: relative; overflow: hidden; transition: flex-grow .5s cubic-bezier(.22, 1.15, .36, 1), flex-basis .5s cubic-bezier(.22, 1.15, .36, 1), opacity .2s, color .3s; }
+  html.lastro .v10-nav .v10-aba.on svg { background: none; }
+  html.lastro .v10-gota { display: block; position: absolute; left: 0; right: 100%; top: 10px; height: 28px; border-radius: 14px; background: rgba(var(--cv-creme-rgb), .14); pointer-events: none;
+    transition: left .62s cubic-bezier(.3, 1.35, .5, 1), right .3s cubic-bezier(.3, 1.35, .5, 1), opacity .2s; }
+  html.lastro .v10-gota.pra-esq { transition: left .3s cubic-bezier(.3, 1.35, .5, 1), right .62s cubic-bezier(.3, 1.35, .5, 1), opacity .2s; }
+  html.lastro .resumo.abas-curtas .abas.v10-nav { width: 118px; }
+  /* o ＋ redondo na ponta direita, fora da pílula das abas (o Bruno escolheu, 16/12); cada aba do tamanho do nome dela.
+     Sem backdrop-filter nem will-change na barra: os dois prenderiam o ＋ (position: fixed) dentro dela, e ele encolheria junto */
+  html.lastro .abas.v10-nav.com-lancar { left: max(12px, 50vw - 228px); width: min(100vw - 98px, 382px); max-width: none; transform: none; will-change: auto; -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(14, 20, 38); } /* sem o desfoque, a transparência deixava ver o texto de trás */
+  html.lastro .abas.v10-nav.com-lancar .v10-mais { position: fixed; right: max(12px, 50vw - 228px); bottom: calc(var(--base, 0px) + 12px); width: 66px; height: 66px; flex: none; margin: 0; }
+  html.lastro .abas.v10-nav.com-lancar .v10-mais svg { width: 28px; height: 28px; }
+  html.lastro .v10-nav.com-lancar .v10-dica { left: auto; right: -74px; transform: translateY(10px) scale(.7); transform-origin: 100% 100%; }
+  html.lastro .v10-nav.com-lancar .v10-dica.ver { transform: none; }
+  html.lastro .resumo.abas-curtas .v10-nav .v10-aba:not(.on) { flex: 0 0 0; opacity: 0; pointer-events: none; }
+  html.lastro .resumo.abas-curtas .v10-nav .v10-aba.on svg { background: rgba(var(--cv-creme-rgb), .12); }
+  html.lastro .resumo.abas-curtas .v10-gota { opacity: 0; }
+  html.lastro .v10-dica { display: block; position: absolute; left: 50%; bottom: calc(100% + 16px); padding: 9px 14px; border-radius: 14px; background: var(--cv-coral); color: #2a0d05;
+    font: 800 13px/1 var(--sans); white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 10px) scale(.7);
+    transition: opacity .25s, transform .45s cubic-bezier(.3, 1.35, .5, 1); box-shadow: 0 8px 20px -6px rgba(255, 138, 107, .6); }
+  html.lastro .v10-dica.ver { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  html.lastro .folha.folha-discar { padding: 0; }
+  html.lastro .folha-discar .discar { position: fixed; left: var(--ox, 50%); bottom: var(--oy, calc(var(--base, 0px) + 45px)); width: 0; height: 0; margin: 0; display: block; }
+  html.lastro .folha-discar .discar-op { position: absolute; left: 0; bottom: 0; width: 78px; min-height: 0; padding: 0; gap: 6px; flex-direction: column; justify-content: center; background: none; border: 0; box-shadow: none; text-align: center;
+    transform: translate(calc(-50% + var(--x)), calc(50% - var(--y))); animation: v121-leque .5s cubic-bezier(.3, 1.35, .5, 1) both; animation-delay: calc(var(--i) * 40ms); }
+  html.lastro .folha-discar .discar-op:active { transform: translate(calc(-50% + var(--x)), calc(50% - var(--y))) scale(.93); }
+  html.lastro .folha-discar .discar-op b, html.lastro .folha-discar .discar-op small { display: none; }
+  html.lastro .folha-discar .discar-op em { display: block; font: 700 13px/1.15 var(--sans); font-style: normal; color: var(--v10-tx); }
+  html.lastro .folha-discar .discar-ic { width: 54px; height: 54px; border-radius: 50%; background: var(--v10-bloco); border: 1px solid rgba(var(--cv-creme-rgb), .16); box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .8); color: var(--cv-brasa-tx); }
+  html.lastro .folha-discar.saindo .discar-op { animation: v121-leque-sai .2s ease-in both; animation-delay: calc((4 - var(--i)) * 20ms); }
+  /* ＋ na ponta: pílulas com nome e ícone subindo dele, alinhadas pela direita */
+  html.lastro .folha-discar .discar.lado-direita .discar-op { width: auto; height: 54px; flex-direction: row-reverse; gap: 12px; padding: 4px 4px 4px 18px; border-radius: 999px;
+    background: var(--v10-bloco); border: 1px solid rgba(var(--cv-creme-rgb), .16); box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .8);
+    transform: translate(calc(-100% + 33px), calc(50% - var(--y))); animation-name: v121-pilha; animation-delay: calc((4 - var(--i)) * 35ms); }
+  html.lastro .folha-discar .discar.lado-direita .discar-op:active { transform: translate(calc(-100% + 33px), calc(50% - var(--y))) scale(.96); }
+  html.lastro .folha-discar .discar.lado-direita .discar-ic { width: 46px; height: 46px; border: 0; box-shadow: none; background: rgba(var(--cv-brasa-rgb), .14); }
+  html.lastro .folha-discar .discar.lado-direita .discar-op em { font-size: 15px; white-space: nowrap; }
+  html.lastro .folha-discar.saindo .discar.lado-direita .discar-op { animation-name: v121-pilha-sai; animation-delay: calc(var(--i) * 18ms); }
+  html.lastro .discar-fechar { left: var(--ox, 50%); bottom: calc(var(--oy, calc(var(--base, 0px) + 45px)) - 33px); width: 66px; height: 66px; margin-left: -33px; }
+  html.lastro .veu[hidden] ~ .aviso.na-barra { left: 50%; right: auto; bottom: calc(var(--base, 0px) + 12px); width: calc(100vw - 24px); max-width: 460px; min-height: 66px; margin: 0; box-sizing: border-box;
+    transform: translateX(-50%); flex-wrap: nowrap; border-radius: 26px; padding: 8px 8px 8px 18px; background: rgba(14, 20, 38, .99); border: 1px solid rgba(var(--cv-creme-rgb), .1);
+    animation: v121-na-barra .42s cubic-bezier(.3, 1.35, .5, 1); }
+  html.lastro .aviso.na-barra.sem-anim { animation: none; }
+  html.lastro .aviso.na-barra .aviso-txt { flex: 1 1 auto; }
+  html.lastro .aviso.na-barra .aviso-txt b, html.lastro .aviso.na-barra .aviso-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.lastro .aviso.na-barra button.x { display: none; }
+  html.lastro .aviso.na-barra button[data-acao] { padding: 8px 7px; font-size: 13.5px; }
+  html.lastro body:has(.veu[hidden] ~ .aviso.na-barra:not([hidden])) .abas.v10-nav { opacity: 0; pointer-events: none; }
+}
+@media (max-width: 959px) and (prefers-reduced-motion: reduce) {
+  html.lastro .abas.v10-nav, html.lastro .v10-nav .v10-aba, html.lastro .v10-gota, html.lastro .v10-gota.pra-esq, html.lastro .v10-dica { transition: none; }
+  html.lastro .folha-discar .discar-op, html.lastro .folha-discar.saindo .discar-op, html.lastro .veu[hidden] ~ .aviso.na-barra { animation: none; }
+}
