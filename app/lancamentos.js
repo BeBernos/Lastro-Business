@@ -1068,6 +1068,42 @@ export function editarParcelamento(dados, { indice, itemAntes, loja, valor, atua
   p.editadoApp = hoje;
   return registrar(d, hoje, `Parcelamento editado (vale para as próximas faturas): ${antes} → ${p.item} (${p.atual}).`);
 }
+// v12.1 (ideia de 14/12): antecipei no app do Itaú — as parcelas depois desta fatura saem das próximas e o valor pago
+// (já com o desconto do banco) entra de uma vez na fatura aberta, ou na seguinte se ela já fechou. Entra como parcela
+// (composicao.parcelas), não como gasto do dia a dia: não muda o ritmo do cartão.
+export function anteciparParcelamento(dados, { indice, itemAntes, valor, proximaFatura = false }, hoje) {
+  const d = structuredClone(dados);
+  validar(d, hoje, { cartao: true, proximoMes: true });
+  conferirValor(valor);
+  const { it, p } = achaParcelamento(d, indice, itemAntes);
+  const [k, n] = String(p.atual || '').split('/').map(Number);
+  if (!(n > k) || !p.ultimaParcela || p.ultimaParcela <= d.periodo) throw new Error('Esse parcelamento já termina nesta fatura: não há parcela para antecipar.');
+  const restam = n - k;
+  const loja = String(p.item || '').split(/ \(| — /)[0].trim();
+  const cat = p.cat || 'Outros';
+  p.atual = `${k}/${k}`;
+  p.ultimaParcela = d.periodo;
+  p.saiDaFaturaA_partir_de = somaMeses(d.periodo, 1);
+  p.antecipadoApp = { em: hoje, parcelas: restam, de: n, valor: centavos(valor) };
+  const texto = `${loja}: ${restam} parcela${restam > 1 ? 's' : ''} antecipada${restam > 1 ? 's' : ''} (${k + 1} a ${n} de ${n}) por ${brl(valor)}`;
+  if (proximaFatura) {
+    const ciclo = somaMeses(d.periodo, 1);
+    const fpc = d.faturaProximoCiclo;
+    if (!fpc || !fpc.ciclo || fpc.ciclo < ciclo) d.faturaProximoCiclo = { ciclo, comprasNovas: [] };
+    (d.faturaProximoCiclo.comprasNovas ||= []).push({ data: hoje, descricao: `Antecipação ${loja}`, valor: centavos(valor), cat, origem: 'app' });
+    const [a, m] = ciclo.split('-').map(Number);
+    return registrar(d, hoje, `Cartão → fatura de ${MESES[m - 1]}/${a}: ${texto}.`);
+  }
+  const igual = it.categorias.find(c => mesmaCategoria(c.cat, cat, listaDe(d)));
+  if (igual) igual.valor = centavos(igual.valor + valor);
+  else it.categorias.push({ cat, valor: centavos(valor) });
+  it.valor = centavos(it.categorias.reduce((s, c) => s + c.valor, 0));
+  const comp = (it.composicao ||= {});
+  comp.parcelas = centavos((comp.parcelas || 0) + valor);
+  (it.lancamentosApp ||= []).push({ data: hoje, descricao: `Antecipação ${loja}`, valor: centavos(valor), cat: igual ? igual.cat : cat, origem: 'app', antecipacao: true });
+  return registrar(d, hoje, `Cartão: ${texto}, nesta fatura.`);
+}
+
 export function excluirParcelamento(dados, { indice, itemAntes }, hoje) {
   const d = structuredClone(dados);
   validar(d, hoje, { cartao: true });

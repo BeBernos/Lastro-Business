@@ -12,6 +12,7 @@ import { prazoResgate } from './liquidez.js';
 import { mesmaCategoria, nomeCategoria } from './categorias.js';
 import { ordemAportes, textoItem } from './ficha.js';
 import { padroesDoMes } from './padroes.js';
+import { valorParcela } from './extrato.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = n => String(n).padStart(2, '0');
@@ -297,6 +298,74 @@ export function ondeAplicar(m, dados, cart, ctx) {
   return { ...base, modo: 'aplicar', valor: sobra, destinos, claude, claudeData: cart.analise_mercado?.data_geral || '' };
 }
 
+// ---------- 7. Antecipar parcelas do cartão (v12.1, ideia de 14/12) ----------
+// O Itaú deixa antecipar as parcelas que faltam com um desconto (no print de 14/12: 9,5% ao ano). Antecipar = pagar hoje
+// em vez de deixar o dinheiro rendendo até cada vencimento. Compensa só quando o desconto passa o que o dinheiro rende
+// líquido (CDI de hoje menos o IR pelo prazo de cada parcela) e o caixa do mês que vem aguenta pagar de uma vez.
+// Valor presente de cada parcela j meses à frente: no banco, parcela ÷ (1 + desconto)^j; rendendo, parcela ÷ (1 + CDI líquido)^j.
+export const DESCONTO_ANTECIPAR = 9.5; // % ao ano, o que o Itaú mostrou em 14/12/2026 (o Bruno troca na própria tela)
+const irDoPrazo = meses => (meses <= 6 ? 0.225 : meses <= 12 ? 0.2 : meses <= 24 ? 0.175 : 0.15);
+const mesesEntre = (a, b) => { const [a1, m1] = a.split('-').map(Number), [a2, m2] = b.split('-').map(Number); return (a2 - a1) * 12 + (m2 - m1); };
+export function anteciparParcelas(m, dados, cart, ctx, { cdiAnual = null, desconto = DESCONTO_ANTECIPAR } = {}) {
+  const it = cartaoDo(dados), periodo = dados?.periodo;
+  if (!it || !periodo) return null;
+  const dm = (1 + desconto / 100) ** (1 / 12) - 1;
+  const cdiMes = cdiAnual > 0 ? (1 + cdiAnual / 100) ** (1 / 12) - 1 : null;
+  const itens = (it.parcelamentos || []).map((p, indice) => {
+    const restam = p.ultimaParcela ? mesesEntre(periodo, p.ultimaParcela) : 0, parcela = valorParcela(p);
+    if (!(restam > 0) || !(parcela > 0)) return null;
+    let banco = 0, rende = 0;
+    for (let j = 1; j <= restam; j++) {
+      banco += parcela / (1 + dm) ** j;
+      if (cdiMes != null) rende += parcela / (1 + cdiMes * (1 - irDoPrazo(j))) ** j;
+    }
+    const total = centavos(parcela * restam);
+    return { indice, nome: String(p.item || '').split(/ \(| — /)[0].trim(), cat: p.cat || '', parcela, restam, total, ate: p.ultimaParcela,
+      pagaria: centavos(banco), economia: centavos(total - banco), ganho: cdiMes == null ? null : centavos(rende - banco) };
+  }).filter(Boolean);
+  if (!itens.length) return null;
+  const somaDe = (l, k) => centavos(soma(l.map(x => x[k])));
+  const folga = Number(dados?.regras?.bufferCaixaDesejado) || 500;
+  let cabe = null, mesProx = '';
+  try { const l = livreDeVerdade(m, dados, cart, ctx); if (l.caixa != null) cabe = centavos(Math.max(0, l.caixa - folga)); mesProx = l.mesProx; } catch { /* sem projeção */ }
+  // o líquido do CDI de hoje no prazo de 6 meses (o IR mais alto): é o número que o desconto tem de passar
+  const cdiLiquido = cdiAnual > 0 ? ((1 + cdiMes * (1 - 0.225)) ** 12 - 1) * 100 : null;
+  const base = { itens: itens.sort((a, b) => (b.ganho ?? b.economia) - (a.ganho ?? a.economia)), desconto, cdiAnual, cdiLiquido, cabe, folga, mesProx,
+    total: somaDe(itens, 'total'), pagaria: somaDe(itens, 'pagaria'), economia: somaDe(itens, 'economia'), ganho: cdiMes == null ? null : somaDe(itens, 'ganho') };
+  if (base.ganho == null) return { ...base, modo: 'sem-cdi', escolhidas: [] };
+  const valem = base.itens.filter(x => x.ganho > 0.5);
+  if (!valem.length) return { ...base, modo: 'nao', escolhidas: [] };
+  // compensa: as que mais ganham, até o que cabe no caixa do mês que vem
+  const escolhidas = [];
+  let resta = cabe ?? 0;
+  for (const x of valem) if (x.pagaria <= resta) { escolhidas.push(x); resta -= x.pagaria; }
+  return { ...base, modo: escolhidas.length ? 'sim' : 'sem-caixa', escolhidas, pagarEscolhidas: somaDe(escolhidas, 'pagaria'), ganhoEscolhidas: somaDe(escolhidas, 'ganho') };
+}
+
+// o desconto que o Bruno digitou fica neste aparelho (é a oferta do banco, muda pouco)
+export const descontoGuardado = () => { try { const v = Number(localStorage.getItem('lastro-desconto-antecipar')); return v > 0 && v < 100 ? v : DESCONTO_ANTECIPAR; } catch { return DESCONTO_ANTECIPAR; } };
+const pctTaxa = v => `${String(Math.round(v * 10) / 10).replace('.', ',')}%`;
+export function htmlAntecipar(a) {
+  if (!a) return '';
+  const mesP = (a.mesProx || 'o mês que vem').toLowerCase();
+  const fim = ym => `${MESES[Number(ym.slice(5, 7)) - 1].slice(0, 3)}/${ym.slice(2, 4)}`;
+  const linha = x => linhaCv({ titulo: x.nome, attr: `data-parcelamento="${x.indice}"`,
+    sub: esc(`${x.restam}× ${brl(x.parcela)} até ${fim(x.ate)} · o banco cobraria ~${brl(x.pagaria)}${x.ganho == null ? '' : x.ganho > 0 ? ` · ganha ${brl(x.ganho)}` : ` · perde ${brl(-x.ganho)}`}`),
+    valor: esc(brl(x.total)) });
+  const conta = a.cdiAnual ? `Desconto do banco: ${pctTaxa(a.desconto)} ao ano. O dinheiro na renda fixa a 100% do CDI (${pctTaxa(a.cdiAnual)} ao ano) rende ~${pctTaxa(a.cdiLiquido)} já sem o IR de 6 meses.` : `Desconto do banco: ${pctTaxa(a.desconto)} ao ano.`;
+  const topo = {
+    nao: `<p class="cv-resumo"><span class="chip tom-bom">${icTom('bom')}Não antecipe agora</span></p><p class="cv-texto">Deixar o dinheiro rendendo até cada parcela vencer ganha mais que o desconto do Itaú. Antecipar tudo hoje custaria ${esc(brl(a.pagaria))} e você perderia ~${esc(brl(-a.ganho))} de rendimento. Só vale a pena se precisar liberar o limite do cartão para uma compra grande.</p>`,
+    sim: `<p class="cv-resumo"><span class="chip tom-bom">${icTom('bom')}Vale antecipar ${a.escolhidas.length === 1 ? '1 compra' : `${a.escolhidas.length} compras`}</span></p><p class="cv-texto">O desconto passa o que o dinheiro rende. Antecipe ${esc(a.escolhidas.map(x => x.nome).join(', '))}: paga ~${esc(brl(a.pagarEscolhidas))} na fatura aberta e ganha ~${esc(brl(a.ganhoEscolhidas))} contra deixar rendendo. O caixa de ${esc(mesP)} aguenta (sobram ${esc(brl0((a.cabe ?? 0) - a.pagarEscolhidas))} além da folga).</p>`,
+    'sem-caixa': `<p class="cv-resumo"><span class="chip tom-atencao">${icTom('atencao')}Compensaria, mas o caixa não aguenta</span></p><p class="cv-texto">O desconto passa o que o dinheiro rende, mas o pior dia de ${esc(mesP)} não tem folga para pagar de uma vez (cabem ${esc(brl0(a.cabe ?? 0))}). Espere a sobra do próximo salário.</p>`,
+    'sem-cdi': `<p class="cv-texto">Sem o CDI de hoje o app não compara com o rendimento. Se antecipasse tudo, o desconto seria de ~${esc(brl(a.economia))} sobre ${esc(brl(a.total))}.</p>`,
+  }[a.modo];
+  const como = `<p class="gr11">Como fazer no Itaú</p><p class="cv-texto">No app do Itaú: cartão › Antecipar compras parceladas. Marque as compras, confira o desconto e toque em Continuar. Depois, aqui, toque na compra e em <b>Antecipei no banco</b> com o valor que o Itaú cobrou: as próximas faturas e a projeção já ficam certas.</p>`;
+  return `${secaoCv('Antecipar parcelas do cartão', { id: 'v10-mais-antecipar', link: `<span class="cv-nota">${esc(brl0(a.total))} a vencer</span>` })}${blocoCv(`${topo}
+    ${listaCv(a.itens.map(linha))}
+    <label class="v12-campo-taxa">Desconto que o Itaú oferece (% ao ano)<input class="campo" data-antecipar-taxa inputmode="decimal" autocomplete="off" value="${esc(String(a.desconto).replace('.', ','))}"></label>
+    <p class="cv-nota">${esc(conta)} O valor de cada compra é uma estimativa; o exato aparece no app do banco.</p>${a.modo === 'nao' ? '' : como}`)}`;
+}
+
 // ---------- 6. A aba Mais ----------
 // As ferramentas para agir (v12): o salário, a sobra, o e se, o resumo e o limite do cartão; e o menu de sempre.
 const detalhe = (id, titulo, corpo) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2>${corpo}</template>`;
@@ -406,12 +475,13 @@ export function maisCv(m, dados, ctx, o = {}) {
   partes.push(um(() => htmlESe(m, m?.c)));
   partes.push(um(() => htmlResumoMes(resumoDoMes(m, dados, cart, ctx))));
   partes.push(um(() => htmlLimite(m, dados, ctx)));
+  partes.push(um(() => htmlAntecipar(anteciparParcelas(m, dados, cart, ctx, { cdiAnual: o.gatilhos?.cdi ?? null, desconto: descontoGuardado() }))));
   partes.push(`${secaoCv('Menu')}${blocoCv(`<button type="button" class="tudo-cv" data-abrir-menu><span><b>Menu e configurações</b><small>contas, análises, Levar para o Claude, ideias, proteção e o resto</small></span></button>`)}`);
   return partes.join('');
 }
 
 // os toques da aba Mais: o "e se" redesenha só o resultado (o campo em digitação fica), e o menu
-export function ligarV12(raiz, { motor } = {}) {
+export function ligarV12(raiz, { motor, aoMudar } = {}) {
   const redesenhar = () => {
     const m = motor?.(), alvo = raiz.querySelector('[data-ese-resultado]');
     if (!alvo || !m) return;
@@ -425,6 +495,14 @@ export function ligarV12(raiz, { motor } = {}) {
   };
   raiz.addEventListener('input', e => { if (e.target.matches?.('[data-ese-campo]')) { ler(e.target); redesenhar(); } });
   raiz.addEventListener('change', e => { if (e.target.matches?.('[data-ese-campo]')) { ler(e.target); redesenhar(); } });
+  // v12.1: a taxa do Itaú mudou → guarda e redesenha a tela (o veredito depende dela)
+  raiz.addEventListener('change', e => {
+    if (!e.target.matches?.('[data-antecipar-taxa]')) return;
+    const v = lerNumero(e.target.value);
+    if (!(v > 0 && v < 100)) { e.target.value = String(descontoGuardado()).replace('.', ','); return; }
+    try { localStorage.setItem('lastro-desconto-antecipar', String(v)); } catch { /* sem armazenamento */ }
+    aoMudar?.();
+  });
   raiz.addEventListener('click', e => {
     if (e.target.closest?.('[data-abrir-menu]')) return document.getElementById('appMenu')?.click();
     const b = e.target.closest?.('[data-ese-atalho]');

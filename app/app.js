@@ -17,7 +17,7 @@ import { creditoResgate, emTransito, linhasFicha, prazoResgate, textoFichas } fr
 import { cdiAnualDe, simularTroca } from './rendafixa.js';
 import { traduzirFragmento } from './traduzir.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
-import { conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, categoriasConta, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, excluirCategoria, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, sugerirDescricoes, validar } from './lancamentos.js';
+import { conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, categoriasConta, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, excluirCategoria, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, sugerirDescricoes, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
 import { chaveLoja, lerSms, marcaSms, separarSms } from './sms.js';
 import { acharCategoria, adivinharCategoria, categoriasAtivas, CORES, definirCategorias, GRUPOS, ICONES as ICONES_CAT, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, norm } from './categorias.js';
@@ -30,14 +30,14 @@ import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem }
 import { NOVIDADES } from './novidades.js';
 import { htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo } from './v10.js';
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
-import { impactoNoLimite, ligarV12, limparESe, textoImpacto } from './v12.js';
+import { anteciparParcelas, descontoGuardado, impactoNoLimite, ligarV12, limparESe, textoImpacto } from './v12.js';
 import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, mesSeguinte, etapaAberta, marcarEtapa, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '12.0.0';
+const VERSAO_APP = '12.1.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -698,7 +698,7 @@ function ligarBarraAbas(r) {
 // Toques e digitação no app: um ouvinte só no contêiner (a tela é redesenhada a cada troca).
 function ligarApp(r) {
   ligarBarraAbas(r);
-  ligarV12(r, { motor: () => estado.motor }); // v12.0: o "e se" da aba Mais e o botão do menu
+  ligarV12(r, { motor: () => estado.motor, aoMudar: () => renderizarApp(estado.aba, { remendo: true }) }); // v12.0: o "e se" da aba Mais e o botão do menu
   ligarPuxar(r, () => !$('veu').hidden, () => Promise.all([buscarAtualizacao(), buscarCarteira({ silencioso: false }), atualizarCotacoes({ forcar: true })]));
   ligarArrastarFolha($('folha'), fecharFolha);
   // v11.1: a vista e o filtro do Mês (rádios, sem JS para trocar) ficam guardados para o redesenho depois de um lançamento
@@ -4112,7 +4112,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '12.0.0';
+const VERSAO_PROJETO = '12.1.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
@@ -4411,8 +4411,10 @@ function abrirParcelamento(i, rascunho = null) {
       <p class="erro" id="lErro"></p>
       <button class="btn prim" id="lOk">Salvar e publicar</button>
     </form>
+    ${p.ultimaParcela > estado.dados.periodo ? '<button type="button" class="btn" id="pAntecipar">Antecipei no app do banco</button>' : ''}
     <button type="button" class="btn perigo" id="pExcluir">Já quitei / não existe mais</button>`);
   const $p = s2 => folha.querySelector(s2);
+  if ($p('#pAntecipar')) $p('#pAntecipar').onclick = () => abrirAntecipei(i);
   const fim = () => {
     const a = Number($p('#pAtual').value), tt = Number($p('#pTotal').value);
     $p('#pFim').textContent = a >= 1 && tt >= a ? (tt === a ? 'Esta é a última parcela.' : `Faltam ${tt - a} depois desta: a última cai na fatura de ${mesCurto(somarMeses(estado.dados.periodo, tt - a))}.`) : '';
@@ -4438,6 +4440,32 @@ function abrirParcelamento(i, rascunho = null) {
     if (!(await confirmar({ titulo: `Tirar ${lojaP}?`, texto: 'Sai das próximas faturas. A desta fatura não muda. Dá para desfazer.', sim: 'Tirar', perigo: true, manter: true }))) return abrirParcelamento(i);
     try { await aplicarLancamento(x => excluirParcelamento(x, { indice: i, itemAntes: p.item }, hojeBrasil()), `Parcelamento tirado: ${lojaP}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
   };
+}
+// v12.1 (ideia de 14/12): antecipou as parcelas no app do Itaú → as próximas faturas ficam sem elas e o valor pago entra
+// de uma vez (na fatura aberta, ou na seguinte se ela já fechou — o mesmo que o "+" do cartão lembra)
+function abrirAntecipei(i) {
+  if (!podeLancar({ cartao: true })) return;
+  const d = estado.dados;
+  const p = (d.despesasVariaveis || []).find(x => x.id === 'var-itau')?.parcelamentos?.[i];
+  if (!p) return aviso('Esse parcelamento não está mais no painel — busque a atualização.', { erro: true });
+  const est = anteciparParcelas(estado.motor, d, estado.cart.dados, contexto(d, new Date()), { desconto: descontoGuardado() })?.itens.find(x => x.indice === i);
+  const loja = String(p.item || '').split(/ \(| — /)[0].trim();
+  const fechou = !!estado.fechamentoCartao?.[d.periodo];
+  const prox = MESES_LONGOS[Number(d.periodo.slice(5)) % 12];
+  const folha = abrirFolha(`
+    <h2>Antecipei ${esc(loja)}</h2>
+    <p class="meta">${est ? `${est.restam} parcela${est.restam > 1 ? 's' : ''} de ${esc(brlTexto(est.parcela))} (${esc(brlTexto(est.total))}). ` : ''}Digite o valor que o Itaú cobrou, já com o desconto.</p>
+    <form id="formLanc">
+      <label for="lValor">Valor antecipado (R$)</label>
+      <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" value="${est ? esc(virgula(est.pagaria.toFixed(2))) : ''}" required>
+      <label class="marcar"><input type="checkbox" id="aProx"${fechou ? ' checked' : ''}> <span>Vai para a fatura de ${prox} <small>(marque se a fatura deste mês já fechou)</small></span></label>
+      <p class="erro" id="lErro"></p>
+      <button class="btn prim" id="lOk">Salvar e publicar</button>
+    </form>`);
+  ligarFormLanc(folha, () => {
+    const v = lerValor(folha.querySelector('#lValor').value);
+    return [x => anteciparParcelamento(x, { indice: i, itemAntes: p.item, valor: v, proximaFatura: folha.querySelector('#aProx').checked }, hojeBrasil()), `Antecipado: ${loja} ${brlTexto(v)}`];
+  });
 }
 const somarMeses = (ym, n) => { const [a, m] = ym.split('-').map(Number); const t = a * 12 + m - 1 + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
 
