@@ -23,7 +23,6 @@ confere('linha com toque e ação separados', /class="li-corpo" data-conta="desp
 confere('linha só leitura sem botão', !cv.linhaCv({ titulo: 'Luz', valor: 'R$ 200' }).includes('<button'));
 confere('variação desenhada: sobe âmbar, cai coral, sem glifo', /var-cv sobe/.test(cv.variacaoCv(1, '0,9%')) && /var-cv cai/.test(cv.variacaoCv(-2, '2%')) && !/[▲▼]/.test(cv.variacaoCv(1, 'x')) && cv.variacaoCv(null, 'x') === '');
 confere('seção com âncora e contagem', cv.secaoCv('Seus ativos', { id: 'v10-carteira-ativos', contagem: 8 }) === '<div class="secao-cv" id="v10-carteira-ativos"><h2>Seus ativos<small>8</small></h2></div>');
-confere('tudo do painel leva à leitura antiga', /data-tudo="cartao"/.test(cv.tudoDoPainelCv('cartao', 'O cartão')));
 confere('textos escapados', !cv.linhaCv({ titulo: '<script>' }).includes('<script>'));
 
 const pl = cv.barrasAlvoCv([{ rotulo: 'Caixa sem negativos', valor: '10/10', atual: 10, alvo: 10 }, { rotulo: 'Fixas', valor: '6/10', atual: 6, alvo: 10 }, { rotulo: 'Salário', valor: '20/20', atual: 20, alvo: 20 }], { porLinha: true });

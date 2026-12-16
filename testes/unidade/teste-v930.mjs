@@ -77,7 +77,7 @@ console.log(`v9.30 anotações do Bruno: ${ok} ok, ${falhas} falhas`);
 process.exitCode = falhas ? 1 : 0;
 
 // ---------- v10.0: o que o Bruno pediu no áudio de 18/11 ----------
-const { roteiroCv, tudoV10: tudo, TELAS_CV } = await import(R + 'telas.js');
+const { roteiroCv, TELAS_CV } = await import(R + 'telas.js');
 let ok2 = 0, falhas2 = 0;
 const c2 = (nome, cond, extra = '') => { if (cond) { ok2++; console.log('PASSA', nome); } else { falhas2++; console.log('FALHA', nome, extra); } };
 const plano = { plano_acao: { atualizado_em: '2026-11-16', passos: [
@@ -91,13 +91,6 @@ c2('roteiro: agrupado por dia, com quanto falta e o atrasado', rot.includes('seg
 c2('roteiro: o título sem repetir o dia; o valor e o Feito', rot.includes('<b>comprar VWRA11</b>') && rot.includes('R$ 600,00') && /data-passo="10"/.test(rot));
 c2('roteiro: feitos numa linha que abre', /<details class="feitos-cv"><summary>1 passo feito ou descartado<\/summary>/.test(rot));
 c2('roteiro: o Rafael não marca nada', !/data-passo/.test(roteiroCv(plano, false, '2026-11-18')));
-const blocosT = { 'carteira/visao': [
-  { titulo: 'Consumo de patrimônio', html: '<section class="cartao"><p>consumo</p></section>' },
-  { titulo: 'Aportes do mês', html: '<section class="cartao"><p>aportes</p></section>' },
-  { titulo: 'Score da carteira', html: '<section class="cartao"><div class="cartao-topo"><h2>Score da carteira</h2></div>—</section>' }] };
-const tt = tudo('carteira', [['', 'carteira/visao', [], []]], k => blocosT[k] || [], new Set(), []);
-c2('Tudo: consumo e aportes numa linha só', tt.includes('Consumo de patrimônio e aportes do mês') && !/<b>Aportes do mês<\/b>/.test(tt) && tt.includes('aportes') && tt.includes('consumo'));
-c2('Tudo: bloco sem dados diz isso (não abre em branco)', tt.includes('não trouxe dados para este bloco') && tt.includes('sem dados agora'));
 const { cf: cfD, cart: cartD } = gerarDemo('2026-11-18');
 const tela = nb(TELAS_CV.carteira({ c: {} }, cfD, { hoje: '2026-11-18' }, { carteira: cartD, github: true, abertos: new Set(), hoje: '2026-11-18' }));
 c2('projeção de cada ativo: total + um cartão por ativo, com a taxa', tela.includes('Projeção de cada ativo') && tela.includes('Carteira toda') && (tela.match(/data-detalhe="det-proj-\d"/g) || []).length === 5 && tela.includes('10,5% a.a.'));

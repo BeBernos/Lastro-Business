@@ -57,16 +57,16 @@ export const mesBonito = s => (typeof s === 'string' && s === s.toUpperCase() ? 
 // 3. 13º e PPR todo ano (v11.24, o Bruno: "é um direito, tem que ter"): a data de projecaoDecimoTerceiroEPPR só valia no
 //    ano dela; agora repete no mesmo mês dos anos seguintes, com os valores de hoje (sem chutar dissídio), na projeção de
 //    12 meses e na de 5 anos (que antes não tinha nenhum dos dois).
-const REMENDOS = [
-  [[
+const REMENDOS = [ // cada um: [nome, ...pares [de, para]]
+  ['salário e entradas futuras', [
     "salarios.forEach(r=> add(r.descricao, r.valor, r.dia, 'receita'));",
     "salarios.forEach(r=>{ const v=valorFixaNoMes(r,ym); if(v) add(r.descricao, v, r.dia, 'receita'); }); (state.entradasFuturasApp||[]).filter(e=>e.mes===ym).forEach(e=> add(e.descricao, e.valor, e.dia, 'receita'));",
   ]],
-  [[
+  ['salário que muda nos próximos meses', [
     "state.receitas.filter(r=>r.categoria==='salario').reduce((s,r)=>s+r.valor,0)",
     "state.receitas.filter(r=>r.categoria==='salario').reduce((s,r)=>s+(r.valorBaseFuturo!==undefined?r.valorBaseFuturo:r.valor),0)",
   ]],
-  [[
+  ['13º e PPR todo ano', [
     'if(p && p.dia && p.dia.slice(0,7)===ym)',
     'if(p && p.dia && ym>=p.dia.slice(0,7) && p.dia.slice(5,7)===ym.slice(5,7))',
   ], [
@@ -76,7 +76,7 @@ const REMENDOS = [
     'const receita=receitaBase;',
     "const receita=receitaBase+(function(){ const x=state.projecaoDecimoTerceiroEPPR||{}, d=x.decimoTerceiro||{}; let t=0; [[d.parcela1,'valor'],[d.parcela2,'valor'],[x.ppr,'liquido']].forEach(([p,k])=>{ if(p&&p.dia&&chave>=p.dia.slice(0,7)&&p.dia.slice(5,7)===chave.slice(5,7)) t+=p[k]||0; }); return t; })();",
   ]],
-  [[
+  ['recorrente do cartão fora de um mês', [
     'const somaAssin = (it.assinaturas||[]).reduce((s,a)=>s+a.valor,0);',
     'const somaAssin = (it.assinaturas||[]).filter(a=>a.foraDoMes!==state.periodo).reduce((s,a)=>s+a.valor,0);',
   ], [
@@ -92,9 +92,15 @@ const REMENDOS = [
 ];
 export function remendarMotor(html) {
   let h = html;
-  for (const grupo of REMENDOS) {
+  for (const [, ...grupo] of REMENDOS) {
     if (!grupo.every(([de]) => h.split(de).length === 2)) continue; // exatamente uma vez cada, senão o grupo fica de fora
     for (const [de, para] of grupo) h = h.split(de).join(para);
   }
   return h;
+}
+
+// v12.2.1: o remendo procura o texto exato do painel; se o Claude mudar esse código, o grupo é pulado e a projeção perde
+// o que ele fazia sem ninguém saber. Devolve o nome dos que não entraram (o painel que já traz a correção não conta).
+export function remendosFora(html) {
+  return REMENDOS.filter(([, ...grupo]) => !grupo.every(([de]) => html.split(de).length === 2) && !grupo.every(([, para]) => html.includes(para))).map(([nome]) => nome);
 }

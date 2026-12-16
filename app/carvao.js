@@ -116,12 +116,6 @@ export const acoesCv = (botoes, classe = '') => (botoes.length ? `<div class="ac
 // Dia num quadrado escuro (agenda, contas); hoje com contorno de brasa
 export const diaCv = (dia, semana = '', hoje = false) => `<span class="dia-cv${hoje ? ' hoje' : ''}"><b>${esc(String(dia).padStart(2, '0'))}</b>${semana ? `<small>${esc(semana)}</small>` : ''}</span>`;
 
-// Dois números lado a lado (renda, resultado…): [{ rotulo, valor, sub }]
-export const numerosCv = itens => (itens.length ? `<div class="numeros-cv">${itens.map(i => `<div><span>${esc(i.rotulo)}</span><b class="num">${i.valor}</b>${i.sub ? `<small>${i.sub}</small>` : ''}</div>`).join('')}</div>` : '');
-
-// O fim de cada tela: tudo o que o painel do Claude mostra sobre o assunto, no desenho de antes (nada some)
-export const tudoDoPainelCv = (aba, assunto) => `<button type="button" class="tudo-cv" data-tudo="${esc(aba)}">${ic('<path d="M4 6h16M4 12h16M4 18h10"/>')}<span><b>Detalhes</b><small>${esc(assunto)}, tudo o que o Claude escreveu</small></span>${ic(SETA, 'li-seta')}</button>`;
-
 export { brl0, pct1 };
 
 // ---------- v9.28: gráficos no Carvão — sem grade nem números no eixo; uma linha âmbar com degradê, o ponto que

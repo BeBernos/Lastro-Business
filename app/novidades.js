@@ -2,6 +2,16 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.3.0': [
+    ['Sem o Detalhes', 'O botão Detalhes, no fim das telas, saiu: ele repetia a leitura antiga do painel do Claude, que vocês não usavam mais. Tudo o que importa já está nas telas.', 'melhoria'],
+    ['Contas a pagar', 'No Mês, "O mês inteiro" abre o Extrato do mês e "Ver todas" mostra a lista inteira ali mesmo, sem sair da tela.', 'melhoria'],
+    ['Simular os próximos meses', 'A simulação dos próximos 12 meses agora é o "E se" do Mais, e a conferência com o saldo do banco é a do Mês (vista Linha).', 'melhoria'],
+    ['Fatura com letra grande', 'Com a letra do celular maior, a legenda da fatura (Parcelas, Fixos, Gastos do mês) passa para duas colunas em vez de sair da tela.', 'correcao'],
+  ],
+  '12.2.1': [
+    ['Aviso se a projeção ficar incompleta', 'Se um painel novo do Claude vier com um jeito diferente de calcular, e o app não conseguir incluir o salário que muda, o 13º e o PPR ou as recorrentes do cartão na projeção, agora você recebe um aviso e isso aparece no Diagnóstico. Antes ficava de fora sem ninguém saber.', 'melhoria'],
+    ['Por dentro: mais testes antes de publicar', 'Nada muda nas telas. Os testes do app foram consertados (alguns não rodavam desde a troca de nome do projeto) e agora são conferidos sozinhos antes de cada versão ir para os celulares.', 'melhoria'],
+  ],
   '12.2.0': [
     ['Barra nova', 'As 5 abas ficam numa pílula, cada uma do tamanho do nome (Patrimônio cabe inteiro), e o + virou um botão redondo na ponta direita, perto do polegar.', 'melhoria'],
     ['A barra de baixo se mexe', 'O destaque da aba estica e escorre até a aba que você tocou, em vez de pular.', 'melhoria'],
