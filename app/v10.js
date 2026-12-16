@@ -13,7 +13,7 @@ import { planoSalario } from './v12.js';
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = n => String(n).padStart(2, '0');
 
-// A barra: Hoje · Mês · Patrimônio · ＋ · Plano · Mais (v12.0; o Cartão mora no Mês desde a v11.1). O menu (⋯) continua no
+// A barra: Hoje · Mês · Patrimônio · Plano · Mais · ＋ (v12.0; o ＋ na ponta desde a v12.2; o Cartão mora no Mês desde a v11.1). O menu (⋯) continua no
 // topo, ao lado da busca e do olho
 export const DESTINOS = [
   { id: 'hoje', aba: 'inicio', nome: 'Hoje', icone: '<path d="M4 10.5 12 4l8 6.5V20H4z"/>' },
@@ -145,12 +145,66 @@ export function htmlTopoCarvao(info, { esconder = false } = {}) {
   <div class="topo-mini" aria-hidden="true"><span>${esc(info.eyebrow || info.titulo)}</span>${info.valor != null ? `<b class="num">${esc(brl(info.valor))}</b>` : info.numeroTexto ? `<b class="num">${esc(info.numeroTexto)}${esc(info.numeroSufixo || '')}</b>` : ''}</div>`;
 }
 
-// Mais abre o menu de hoje (#appMenu); o ＋ (#appLancar) só no celular de quem publica
-export function htmlNavV10(abaAtual, { lancar = false } = {}) {
+// v12.2: o ＋ entende a tela — no Patrimônio e no Plano ele abre o que é de investimento (e "Outros" leva ao de sempre)
+export function opcoesDoMais(aba, { temCartao = true, mesNovo = false, temCarteira = false, todos = false } = {}) {
+  if (!todos && (aba === 'carteira' || aba === 'analises') && temCarteira && !mesNovo) return ['aporte', 'resgate', 'dividendo', 'valores', 'outros'];
+  return [temCartao && 'cartao', !mesNovo && 'pix', !mesNovo && 'entrada', !mesNovo && temCarteira && 'investir', temCartao && 'sms'].filter(Boolean);
+}
+export const DICA_MAIS = { inicio: 'Lançar', mes: 'Lançar gasto', carteira: 'Aportar', analises: 'Aportar', mais: 'Lançar' };
+// v12.2: o leque do ＋ — onde cada opção fica em volta do botão (x para o lado, y para cima, em px, a partir do centro dele).
+// Com o ＋ no meio: meia-lua acima dele, da esquerda para a direita. Com o ＋ na ponta direita (o Bruno escolheu, 16/12): uma
+// pilha de pílulas subindo dele, alinhadas pela direita, a primeira opção mais perto do polegar (o arco ali parecia uma escada).
+export function posicoesLeque(n, { lado = 'meio' } = {}) {
+  if (lado === 'direita') return Array.from({ length: n }, (_, i) => ({ x: 0, y: 72 + i * 62 }));
+  const [de, ate, rx, ry, base] = [168, 12, 136, 118, 52];
+  if (n <= 1) return [{ x: 0, y: base + ry }];
+  return Array.from({ length: n }, (_, i) => {
+    const a = Math.PI * (de - ((de - ate) * i) / (n - 1)) / 180;
+    return { x: Math.round(Math.cos(a) * rx), y: Math.round(base + Math.sin(a) * ry) };
+  });
+}
+
+// v12.2: a gota — o destaque da aba estica e escorre até a aba tocada. A barra é redesenhada a cada troca de aba,
+// então a gota nasce onde estava e anda até a aba nova.
+let gotaAntes = null;
+export function posicionarGota(raiz) {
+  const nav = raiz?.querySelector('.v10-nav'), g = nav?.querySelector('.v10-gota'), alvo = nav?.querySelector('.v10-aba.on svg');
+  if (!g || !alvo || !nav.offsetWidth || getComputedStyle(g).display === 'none') return;
+  const n = nav.getBoundingClientRect(), s = alvo.getBoundingClientRect();
+  const novo = { l: s.left - n.left - nav.clientLeft, r: n.right - s.right - nav.clientLeft, t: s.top - n.top - nav.clientTop, h: s.height };
+  g.style.top = `${novo.t}px`; g.style.height = `${novo.h}px`;
+  if (gotaAntes && Math.abs(gotaAntes.l - novo.l) > 1) {
+    g.style.transition = 'none'; g.style.left = `${gotaAntes.l}px`; g.style.right = `${gotaAntes.r}px`;
+    void g.offsetWidth; // o navegador guarda o ponto de partida antes de andar
+    g.classList.toggle('pra-esq', novo.l < gotaAntes.l);
+    g.style.transition = '';
+  }
+  g.style.left = `${novo.l}px`; g.style.right = `${novo.r}px`;
+  gotaAntes = novo;
+}
+// v12.2: ao trocar de aba, um balão diz o que o ＋ faz ali — só nas 3 primeiras vezes de cada aba (depois cansa)
+export function dicaDoMais(raiz, aba) {
+  const d = raiz?.querySelector('.v10-dica');
+  if (!d || !DICA_MAIS[aba]) return;
+  let vistas = {};
+  try { vistas = JSON.parse(localStorage.getItem('lastro-dica-mais') || '{}'); } catch { /* sem memória: mostra */ }
+  if ((vistas[aba] || 0) >= 3) return;
+  vistas[aba] = (vistas[aba] || 0) + 1;
+  try { localStorage.setItem('lastro-dica-mais', JSON.stringify(vistas)); } catch { /* fica só nesta vez */ }
+  const mais = raiz.querySelector('#appLancar');
+  if (mais && mais.offsetParent === d.offsetParent) d.style.left = `${mais.offsetLeft + mais.offsetWidth / 2}px`; // em cima do ＋ dentro da barra; fora dela o CSS alinha
+  d.textContent = `No +: ${DICA_MAIS[aba]}`;
+  requestAnimationFrame(() => d.classList.add('ver'));
+  setTimeout(() => d.classList.remove('ver'), 1700);
+}
+
+// o ＋ (#appLancar) só no celular de quem publica. v12.2: ele vem depois das abas — no celular é um botão redondo na ponta
+// direita, fora da pílula das abas (o Bruno escolheu, 16/12); no computador o CSS o põe no alto da barra lateral
+export function htmlNavV10(aba, { lancar = false } = {}) {
+  const abaAtual = aba === 'cartao' ? 'mes' : aba; // o Cartão mora no Mês: sem isso a barra encolhida ficava vazia (nada para tocar)
   const botao = d => `<button type="button" class="aba v10-aba ${d.aba === abaAtual ? 'on' : ''}" data-aba="${d.aba}" aria-current="${d.aba === abaAtual ? 'page' : 'false'}">${ic(d.icone)}<span>${d.nome}</span></button>`; // v9.28: o nome à vista
   const meio = lancar ? `<button type="button" class="v10-mais" id="appLancar" aria-label="Lançar" aria-haspopup="dialog">${ic('<path d="M12 5v14M5 12h14"/>')}</button>` : '';
-  const metade = Math.ceil(DESTINOS.length / 2); // v11.22: o ＋ no meio com quantas abas houver
-  return `<nav class="abas v10-nav" aria-label="Seções">${DESTINOS.slice(0, metade).map(botao).join('')}${meio}${DESTINOS.slice(metade).map(botao).join('')}</nav>`;
+  return `<nav class="abas v10-nav${lancar ? ' com-lancar' : ''}" aria-label="Seções"><span class="v10-gota" aria-hidden="true"></span>${lancar ? '<span class="v10-dica" aria-hidden="true"></span>' : ''}${DESTINOS.map(botao).join('')}${meio}</nav>`;
 }
 
 // ---------- v9.20 (etapa 3): o Cartão — composição da fatura e o ritmo até o limite saudável ----------

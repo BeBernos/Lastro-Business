@@ -2,6 +2,14 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.2.0': [
+    ['Barra nova', 'As 5 abas ficam numa pílula, cada uma do tamanho do nome (Patrimônio cabe inteiro), e o + virou um botão redondo na ponta direita, perto do polegar.', 'melhoria'],
+    ['A barra de baixo se mexe', 'O destaque da aba estica e escorre até a aba que você tocou, em vez de pular.', 'melhoria'],
+    ['Encolhe em vez de sumir', 'Rolando a tela para baixo, a barra vira uma pílula com a aba atual e o +. Rolando para cima, ou tocando nela, ela abre de novo.', 'melhoria'],
+    ['O + entende a tela', 'No Patrimônio e no Plano, o + já abre aporte, resgate, dividendo e valores. "Outros" leva ao de sempre. Ao trocar de aba, um balão diz o que o + faz ali (só nas primeiras vezes).', 'nova'],
+    ['O + abre as opções dele mesmo', 'As opções sobem do próprio +, uma em cima da outra, com nome e ícone, a primeira mais perto do polegar.', 'melhoria'],
+    ['O "Salvo" aparece na barra', 'Depois de lançar, Salvando, Salvo, Lançar outra e Desfazer aparecem dentro da barra, sem nada flutuando por cima da tela.', 'melhoria'],
+  ],
   '12.1.0': [
     ['Antecipar parcelas do cartão', 'Em Mais, o app olha as compras parceladas que ainda têm parcelas pela frente e diz se vale antecipar no app do Itaú: compara o desconto do banco (9,5% ao ano, dá para trocar na tela) com o que o dinheiro renderia na renda fixa até cada parcela vencer, já sem o IR, e confere se o caixa do mês que vem aguenta. Mostra quanto o banco cobraria por cada compra e quanto você ganha ou perde.', 'nova'],
     ['Antecipei no banco', 'Ao tocar num parcelamento, há o botão "Antecipei no app do banco": digite o valor que o Itaú cobrou e as próximas faturas e a projeção ficam sem aquelas parcelas, com o valor pago de uma vez na fatura.', 'nova'],
