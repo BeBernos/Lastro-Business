@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.1.0': [
+    ['Antecipar parcelas do cartão', 'Em Mais, o app olha as compras parceladas que ainda têm parcelas pela frente e diz se vale antecipar no app do Itaú: compara o desconto do banco (9,5% ao ano, dá para trocar na tela) com o que o dinheiro renderia na renda fixa até cada parcela vencer, já sem o IR, e confere se o caixa do mês que vem aguenta. Mostra quanto o banco cobraria por cada compra e quanto você ganha ou perde.', 'nova'],
+    ['Antecipei no banco', 'Ao tocar num parcelamento, há o botão "Antecipei no app do banco": digite o valor que o Itaú cobrou e as próximas faturas e a projeção ficam sem aquelas parcelas, com o valor pago de uma vez na fatura.', 'nova'],
+  ],
   '12.0.0': [
     ['Aba Mais', 'A barra de baixo ganhou a aba Mais, com as ferramentas para agir no mês: o plano do salário, onde pôr a sobra, o "e se", o resumo do mês e o limite do cartão. O menu de sempre continua no ⋯ do topo e tem um atalho no fim do Mais.', 'nova'],
     ['Plano para o salário fechar o mês', 'Em Mais, o app mostra a meta do mês: o salário menos as contas fixas é o máximo para os gastos variáveis (cartão, Pix e o resto). Mostra quanto já foi, quanto vai no ritmo, quanto dá por dia e onde cortar: cada categoria volta para perto do melhor mês dela. Também diz se manter o cartão no limite saudável já basta. Quando falta, a meta aparece no Hoje.', 'nova'],
