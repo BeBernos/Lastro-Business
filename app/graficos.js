@@ -118,25 +118,6 @@ export function linhaSaldo(pontos, { altura = 180, hojeX = null, destaqueMin = t
   </svg>`;
 }
 
-// Mini linha para cartões pequenos (sem eixos)
-export function minilinha(valores, { altura = 44 } = {}) {
-  if (valores.length < 2) return '';
-  const W = 140, H = altura, P = 4;
-  const ys = valores;
-  const min = Math.min(0, ...ys), max = Math.max(0, ...ys);
-  const X = i => P + (i / (ys.length - 1)) * (W - 2 * P);
-  const Y = y => P + (1 - (y - min) / (max - min || 1)) * (H - 2 * P);
-  const y0 = Y(0);
-  const d = ys.map((y, i) => `${i ? 'L' : 'M'}${n(X(i))},${n(Y(y))}`).join('');
-  const cima = novoId('mc'), baixo = novoId('mb');
-  return `<svg viewBox="0 0 ${W} ${H}" class="minigrafico" aria-hidden="true" preserveAspectRatio="none">
-    <defs><clipPath id="${cima}"><rect width="${W}" height="${n(y0)}"/></clipPath><clipPath id="${baixo}"><rect y="${n(y0)}" width="${W}" height="${n(H - y0)}"/></clipPath></defs>
-    <line x1="0" x2="${W}" y1="${n(y0)}" y2="${n(y0)}" class="g-zero"/>
-    <path d="${d}" class="g-linha" clip-path="url(#${cima})" vector-effect="non-scaling-stroke"/>
-    <path d="${d}" class="g-linha neg" clip-path="url(#${baixo})" vector-effect="non-scaling-stroke"/>
-  </svg>`;
-}
-
 // Colunas a partir de uma linha de base (aceita negativos).
 // itens: [{ rotulo, valor, classe ('pos'|'neg'|'suave'|'destaque'), dica, marcador (bool) }]
 export function colunas(itens, { altura = 170, rotularValores = [], formatoY = compacto, referencia = null } = {}) {
@@ -238,16 +219,6 @@ export function empilhada(segmentos, total) {
   const t = total || segmentos.reduce((s, x) => s + x.valor, 0) || 1;
   return `<div class="empilhada">${segmentos.filter(s => s.valor > 0).map(s =>
     `<i class="${s.classe}" style="flex-basis:${((s.valor / t) * 100).toFixed(2)}%" data-dica="${esc(s.dica || '')}"></i>`).join('')}</div>`;
-}
-
-// Barras horizontais em HTML (rótulo à esquerda, valor à direita, barra embaixo)
-export function barrasH(itens, { classe = '' } = {}) {
-  const max = Math.max(...itens.map(i => i.valor), 1);
-  return `<ul class="barrash ${classe}">${itens.map(i => `
-    <li data-dica="${esc(i.dica || `${i.rotulo}: ${brl(i.valor)}`)}">
-      <div class="bh-topo"><span>${esc(i.rotulo)}</span><b>${brl0(i.valor)}</b></div>
-      <div class="bh-trilho"><i style="width:${((i.valor / max) * 100).toFixed(1)}%" class="${i.classe || ''}"></i></div>
-    </li>`).join('')}</ul>`;
 }
 
 // Dica flutuante: tocar/arrastar sobre qualquer [data-dica] mostra o valor.

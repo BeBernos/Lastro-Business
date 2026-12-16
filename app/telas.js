@@ -2,26 +2,26 @@
 // Funções puras: recebem os números e devolvem HTML. Cada seção é isolada — se faltar algum
 // dado nesta versão do painel, a seção simplesmente não aparece.
 
-import { anel, barrasH, brl, brl0, colunas, compacto, empilhada, esc, icTom, linhaSaldo, linhas, medidor, svgIcone } from './graficos.js';
+import { brl, brl0, colunas, compacto, esc, icTom, linhas, svgIcone } from './graficos.js';
 import { contexto, proximasContas } from './resumo.js';
-import { htmlComposicaoV10, numerosDoTopo, saudeCarteira } from './v10.js';
+import { htmlComposicaoV10, numerosDoTopo } from './v10.js';
 import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
 import { linhasDoPadrao, padroesDoMes } from './padroes.js';
 import { maisCv, mostrarResumoNoHoje, ondeAplicar, planoSalario, resumoDoMes } from './v12.js';
-import { treemap, acoesCv, areaCv, barrasAlvoCv, blocoCv, carrosselCv, CHECK, colunasCv, cartaoCv, codigoAtivo, diaCv, linhaCv, linkCv, listaCv, secaoCv, tudoDoPainelCv, variacaoCv } from './carvao.js';
-import { blocosDoPainel } from './traduzir.js';
-import { mesBonito } from './painel.js';
+import { treemap, acoesCv, areaCv, barrasAlvoCv, blocoCv, carrosselCv, CHECK, colunasCv, cartaoCv, codigoAtivo, diaCv, linhaCv, linkCv, listaCv, secaoCv, variacaoCv } from './carvao.js';
+
+
 import { posicao, reserva } from './carteira.js';
-import { adivinharCategoria, categoriaDoItem, EM_PORTUGUES, iconeCategoria, nomeCategoria } from './categorias.js';
+import { adivinharCategoria, categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
 import { cobrancasEmDobro, composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
-import { alertasPlano, alocacaoVsAlvo, rendimentoRendaFixa } from './estrategia.js';
-import { gatilhos, INDICADORES, pausa, textoItem } from './ficha.js';
+import { alocacaoVsAlvo } from './estrategia.js';
+import { gatilhos } from './ficha.js';
 import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
-import { aLiquidar, prazoResgate } from './liquidez.js';
-import { escada } from './rendafixa.js';
-import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, dolarMesAMes, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
+import { aLiquidar } from './liquidez.js';
+
+import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -30,7 +30,6 @@ const pad = n => String(n).padStart(2, '0');
 const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
 // "Salário — 1ª parcela (adiantamento)" -> "Salário — 1ª parcela"
 const nomeCurto = d => String(d).replace(/\s*\([^)]*\)/g, '').trim();
-const tomValor = v => (v < 0 ? 'ruim' : '');
 
 export const ABAS = [
   { id: 'inicio', nome: 'Início', icone: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>' },
@@ -54,274 +53,10 @@ const secao = fn => {
 const linha = (rotulo, valor, cls = '') => `<li><span>${rotulo}</span><b class="${cls}">${valor}</b></li>`;
 const chip = (tom, texto) => `<span class="chip tom-${tom}">${icTom(tom)}${texto}</span>`;
 
-// ---------- topo e navegação ----------
-export function frescor(dados, agora = new Date()) {
-  const ctx = contexto(dados, agora);
-  const [a, m, d] = (dados.ultimaAtualizacao || '').split('-').map(Number);
-  if (ctx.mesPassou) return { texto: `Dados de ${MESES[ctx.mes - 1]} — falta atualizar o mês novo`, alerta: true };
-  const dias = Math.floor((agora - new Date(a, m - 1, d)) / 86400000);
-  const quando = dias <= 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`;
-  return { texto: `Atualizado ${quando} · ${pad(d)}/${pad(m)}`, alerta: dias > 3 };
-}
-
-// ---------- MÊS ----------
-function graficoCurva({ tl }, ctx) {
-  const pontos = tl.porDia.map(p => {
-    const sem = SEMANA[new Date(ctx.ano, ctx.mes - 1, p.dia).getDay()];
-    const evs = p.eventos.filter(e => Math.abs(e.valor) >= 1).slice(0, 3).map(e => `${nomeCurto(e.desc)} ${e.valor > 0 ? '+' : ''}${brl0(e.valor)}`);
-    return { x: p.dia, y: p.saldo, dica: `${pad(p.dia)}/${pad(ctx.mes)} (${sem}) · saldo ${brl(p.saldo)}${evs.length ? ` · ${evs.join(' · ')}` : ''}` };
-  });
-  const rotulos = [1, 8, 15, 22, ctx.dias].map(d => ({ x: d, texto: String(d) }));
-  return linhaSaldo(pontos, { hojeX: ctx.diaHoje, rotulosX: rotulos });
-}
-
-// v9.15: o mínimo que importa é o de hoje em diante (o de dias passados contradizia o "Saldo mínimo" do painel)
-function minimoDaqui(tl, ctx) {
-  const futuro = tl.porDia.filter(p => p.dia >= ctx.diaHoje);
-  return (futuro.length ? futuro : tl.porDia).reduce((a, b) => (b.saldo < a.saldo ? b : a));
-}
-
 // v9.15: o gráfico conta o previsto; o destaque, só o confirmado. O que ficou para trás sem confirmar explica a diferença.
 export function pendentesAteHoje(tl, diaHoje) {
   return tl.porDia.filter(p => p.dia <= diaHoje)
     .flatMap(p => p.eventos.filter(e => e.status !== 'confirmado' && Math.abs(e.valor) >= 0.5).map(e => ({ dia: p.dia, desc: e.desc, valor: e.valor })));
-}
-
-function curvaMes(m, ctx) {
-  const { tl } = m;
-  const minimo = minimoDaqui(tl, ctx);
-  const final = tl.porDia[tl.porDia.length - 1];
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Saldo da conta, dia a dia</h2></div>
-    <p class="cartao-sub">Toque no gráfico para ver cada dia. Abaixo de zero fica em vermelho.</p>
-    ${graficoCurva(m, ctx)}
-    <div class="chips">
-      ${minimo.saldo < 0 ? chip('ruim', `Pior momento ${brl0(minimo.saldo)} · dia ${minimo.dia}`) : chip('bom', `Mínimo ${brl0(minimo.saldo)} · dia ${minimo.dia}`)}
-      ${chip(final.saldo < 0 ? 'ruim' : 'bom', `Fecha o mês com ${brl0(final.saldo)}`)}
-    </div>
-  </section>`;
-}
-
-// Destaque de Mês › Visão geral: saldo de hoje + curva do mês
-function heroSaldo(m, ctx, opcoes = {}) {
-  const { tl } = m;
-  const futuro = tl.porDia.filter(p => p.dia >= ctx.diaHoje);
-  const pend = pendentesAteHoje(tl, ctx.diaHoje);
-  const somaPend = pend.reduce((s, e) => s + e.valor, 0);
-  const aviso = Math.abs(somaPend) >= 1
-    ? `<p class="hero-sub hero-pendente">${icTom('atencao')}<span>O gráfico já conta <b>${somaPend > 0 ? '+' : ''}${brl(somaPend)}</b> que ainda não foi confirmado (${pend.slice(0, 2).map(e => `${esc(nomeCurto(e.desc))}, dia ${e.dia}`).join('; ')}${pend.length > 2 ? '…' : ''}). <button type="button" class="link" data-ir-aba="mes/agenda">Confirmar na agenda</button></span></p>`
-    : '';
-  const negativos = futuro.filter(p => p.saldo < 0);
-  let sub = 'A conta fica positiva até o fim do mês.';
-  if (negativos.length) {
-    const ultimo = negativos[negativos.length - 1].dia;
-    const volta = futuro.find(p => p.dia > ultimo && p.saldo >= 0);
-    sub = volta ? `Fica no vermelho até o dia ${ultimo} e <b>volta ao azul no dia ${volta.dia}</b>.` : 'Fica no vermelho até o fim do mês.';
-  }
-  // v9.25: o saldo de hoje, o mínimo e como fecha estão no topo — aqui só o resto
-  return `<section class="cartao">
-    <p class="hero-sub">${sub}</p>
-    ${aviso}
-    <div class="hero-grafico">${graficoCurva(m, ctx)}</div>
-    ${opcoes.github ? '<button type="button" class="botao-sec hero-acao" data-conferir-banco>Conferir com o saldo do banco</button>' : ''}
-  </section>`;
-}
-
-// Destaque de Mês › Agenda: quanto ainda sai e entra até o fim do mês
-function heroAgenda(m, dados, ctx) {
-  const itens = proximasContas(m, dados);
-  const contas = itens.filter(i => i.valor < 0);
-  const entradas = itens.filter(i => i.valor > 0);
-  const aPagar = contas.reduce((s, i) => s - i.valor, 0);
-  const entra = entradas.reduce((s, i) => s + i.valor, 0);
-  const prox = contas[0];
-  return `<section class="cartao hero">
-    <p class="rotulo">Ainda a pagar neste mês</p>
-    <p class="hero-valor">${brl(aPagar)}</p>
-    <p class="hero-sub">${contas.length ? `${contas.length} ${contas.length === 1 ? 'conta' : 'contas'} · próxima: <b>${esc(nomeCurto(prox.desc))}</b> dia ${prox.dia} (${brl0(-prox.valor)})` : 'Nenhuma conta pendente até o fim do mês.'}</p>
-    ${entra ? `<div class="chips">${chip('bom', `Entram ${brl0(entra)} até o fim do mês`)}</div>` : ''}
-  </section>`;
-}
-
-function balanco({ c }) {
-  const tile = (rotulo, valor, cls = '') => `<div class="tile"><p class="rotulo">${rotulo}</p><p class="tile-valor ${cls}">${brl0(valor)}</p></div>`;
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Balanço do mês</h2></div>
-    <div class="tiles">
-      ${tile('Receitas', c.receitas)}
-      ${tile('Contas fixas', c.fixas)}
-      ${tile('Já gasto', c.variaveis)}
-      ${tile('Resultado projetado', c.saldoProj, tomValor(c.saldoProj))}
-    </div>
-  </section>`;
-}
-
-function agendaMes({ tl }, ctx) {
-  const dias = tl.porDia.filter(p => p.eventos.some(e => Math.abs(e.valor) >= 0.5));
-  if (!dias.length) return '';
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Agenda do mês</h2></div>
-    <ul class="agenda">${dias.map(p => {
-      const data = new Date(ctx.ano, ctx.mes - 1, p.dia);
-      const passado = p.dia < ctx.diaHoje;
-      return `<li class="${passado ? 'passado' : ''} ${p.dia === ctx.diaHoje ? 'hoje' : ''}">
-        <div class="agenda-dia"><b>${pad(p.dia)}</b><span>${p.dia === ctx.diaHoje ? 'hoje' : SEMANA[data.getDay()]}</span></div>
-        <ul>${p.eventos.filter(e => Math.abs(e.valor) >= 0.5).map(e => `<li>
-          <span class="ev-nome">${esc(nomeCurto(e.desc))}${e.status === 'confirmado' ? '<i class="ok">pago</i>' : ''}</span>
-          <b class="${e.valor > 0 ? 'bom' : ''}">${e.valor > 0 ? '+' : ''}${brl(e.valor)}</b>
-        </li>`).join('')}</ul>
-      </li>`;
-    }).join('')}</ul>`;
-}
-
-function alocacao(dados) {
-  const g = graficoAlocacao(dados);
-  return g ? `<section class="cartao">
-    <div class="cartao-topo"><h2>Alocação × alvo</h2></div>
-    <p class="cartao-sub">A barra é a fatia atual; o traço marca o alvo.</p>
-    ${g}
-  </section>` : '';
-}
-
-function abaMes(m, dados, ctx) {
-  return [secao(() => curvaMes(m, ctx)), secao(() => balanco(m)), secao(() => agendaMes(m, ctx))].join('');
-}
-
-// ---------- CARTÃO ----------
-function faturaHero({ c }, dados, ctx) {
-  const limite = dados.regras?.limiteSaudavelItau || 0;
-  const total = Math.max(limite, c.itau);
-  const livre = Math.max(0, limite - c.itau);
-  const segs = [
-    { valor: c.parcelas, classe: 's1', dica: `Parcelas de compras antigas: ${brl(c.parcelas)}` },
-    { valor: c.agendado, classe: 's2', dica: `Assinaturas e fixos: ${brl(c.agendado)}` },
-    { valor: c.gastoLivre, classe: 's3', dica: `Gastos do mês: ${brl(c.gastoLivre)}` },
-    { valor: livre, classe: 'trilho', dica: `Ainda cabe no limite: ${brl(livre)}` },
-  ];
-  const diaPaga = dados.calendario?.faturaCartao;
-  return `<section class="cartao hero">
-    <p class="rotulo">Fatura de ${MESES[ctx.mes - 1]} até agora</p>
-    <p class="hero-valor">${brl(c.itau)}</p>
-    <p class="hero-sub">${limite ? `Limite saudável ${brl0(limite)}` : ''}${diaPaga ? ` · paga dia ${diaPaga}/${pad(ctx.mes === 12 ? 1 : ctx.mes + 1)}` : ''}</p>
-    ${limite ? `<div class="empilhada-box">${empilhada(segs, total)}${c.itau > limite ? `<b class="marca-limite" style="left:${((limite / total) * 100).toFixed(1)}%"></b>` : ''}</div>` : ''}
-    <ul class="legenda">
-      <li><i class="s1"></i>Parcelas antigas<b>${brl0(c.parcelas)}</b></li>
-      <li><i class="s2"></i>Assinaturas e fixos<b>${brl0(c.agendado)}</b></li>
-      <li><i class="s3"></i>Gastos do mês<b>${brl0(c.gastoLivre)}</b></li>
-      ${limite ? (livre > 0 ? `<li><i class="trilho"></i>Ainda cabe<b>${brl0(livre)}</b></li>` : `<li><i class="estouro"></i>Acima do limite<b class="ruim">${brl0(c.itau - limite)}</b></li>`) : ''}
-    </ul>
-  </section>`;
-}
-
-// v7.5: compras do cartão lançadas pelo app (as do agente existem só como total por categoria)
-// v8.12: o que compõe a fatura do mês, item a item (pedido do Bruno, 31/10: "o que tem nessa fatura… valor por valor")
-function composicaoCartao(dados, opcoes = {}) {
-  const { grupos, total } = composicaoFatura(dados);
-  if (!grupos.length) return '';
-  const abertos = opcoes.abertos || new Set();
-  const dobra = g => {
-    const chave = `comp:${g.k}`, todos = abertos.has(`${chave}:todos`);
-    const lista = todos ? g.itens : g.itens.slice(0, 8);
-    const linhaI = i => {
-      const ic = iconeCategoria(i.categoria || 'Others', 'peq');
-      const dd = i.data ? `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}` : '';
-      const dentro = `${ic}<span class="rec-nome">${esc(i.descricao)}<small>${esc([dd, i.categoria, i.detalhe].filter(Boolean).join(' · '))}</small></span><b class="${i.valor > 0 ? 'bom' : ''}">${i.valor > 0 ? '−' : ''}${brl(Math.abs(i.valor))}</b>`;
-      // v9.5: tudo editável — compra do app, compra lida da fatura, parcela e recorrente abrem o editor de cada um
-      const [k, v] = Object.entries(i.abrir || {})[0] || [];
-      const attr = { compra: 'data-compra', compraFatura: 'data-compra-fatura', parcelamento: 'data-parcelamento', assinatura: 'data-assinatura' }[k];
-      return opcoes.github && attr ? `<li><button type="button" class="rec-linha" ${attr}="${v}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
-    };
-    const aberto = abertos.has(chave) || (g.k === 'compra' && !abertos.has(`${chave}:fechado`));
-    return `<details class="dobra comp-grupo" data-chave="${chave}"${aberto ? ' open' : ''}>
-      <summary><span>${esc(g.nome)} <small class="suave">${g.itens.length}</small></span><b>${brl(g.total)}</b></summary>
-      <ul class="recorrentes lista-rec">${lista.map(linhaI).join('')}</ul>
-      ${g.itens.length > lista.length ? `<button type="button" class="link" data-abrir="${chave}:todos">Ver todos (${g.itens.length})</button>` : ''}
-    </details>`;
-  };
-  const so = grupos.find(g => g.k === 'semdetalhe');
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>O que compõe a fatura</h2><b>${brl(total)}</b></div>
-    ${grupos.map(dobra).join('')}
-    ${grupos.length ? '<button type="button" class="link" data-planilha-fatura>Planilha (Excel) para conferir com o Itaú</button>' : ''}
-    ${so ? `<p class="nota">${brl(so.total)} foram registrados pelo Claude só como total por categoria. Para ver item a item: cole os SMS das compras (+ → Colar SMS) ou, no fechamento, mande a fatura do Itaú (PDF) para o Claude.</p>` : ''}
-  </section>`;
-}
-
-function projecaoCartao({ c }, dados) {
-  const limite = dados.regras?.limiteSaudavelItau || 0;
-  if (!limite) return '';
-  const proj = c.itauProjetado;
-  const cabe = c.limiteJaRompido
-    ? `<p class="destaque-txt ruim">Já passou ${brl(-c.margemAteLimite)} do limite saudável.</p>`
-    : `<p class="destaque-txt">Cabem mais <b>${brl(c.margemAteLimite)}</b>${c.diasRest > 0 ? ` — <b>${brl(c.tetoPorDia)} por dia</b>` : ''}</p>`;
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Até o limite saudável</h2></div>
-    ${cabe}
-    <div class="chips">
-      ${proj > limite ? chip('ruim', `No ritmo atual fecha em ${brl0(proj)}`) : chip('bom', `No ritmo atual fecha em ${brl0(proj)}`)}
-      ${proj > limite && c.diaEstouro && !c.limiteJaRompido ? chip('atencao', `Passa do limite por volta do dia ${c.diaEstouro}`) : ''}
-    </div>
-  </section>`;
-}
-
-function categoriasCartao(dados) {
-  const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
-  const cats = ((it && it.categorias) || []).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
-  if (!cats.length) return '';
-  const top = cats.slice(0, 7).map(x => ({ rotulo: x.cat, valor: x.valor }));
-  const resto = cats.slice(7).reduce((s, x) => s + x.valor, 0);
-  if (resto > 0) top.push({ rotulo: `Outras (${cats.length - 7})`, valor: resto, classe: 'suave' });
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Onde foi o dinheiro</h2></div>
-    ${barrasH(top)}
-  </section>`;
-}
-
-function graficoFaturas({ c }, dados, ctx) {
-  const hist = (dados.historicoItau || []).slice(-6);
-  if (!hist.length) return '';
-  const limite = dados.regras?.limiteSaudavelItau || 0;
-  const abrev = nome => MES3[MESES.indexOf(String(nome).toLowerCase())] || String(nome).slice(0, 3);
-  const itens = hist.map(h => ({ rotulo: abrev(h.mes), valor: h.valor, classe: 'suave', dica: `${h.mes}: ${brl(h.valor)}${limite ? ` · ${h.valor > limite ? 'acima' : 'dentro'} do limite` : ''}` }));
-  itens.push({ rotulo: MES3[ctx.mes - 1], valor: c.itau, classe: 'destaque', dica: `${maiuscula(MESES[ctx.mes - 1])} até agora: ${brl(c.itau)} · projeção ${brl(c.itauProjetado)}` });
-  return `${colunas(itens, { rotularValores: [itens.length - 1], referencia: limite ? { valor: limite } : null })}
-    ${limite ? `<ul class="legenda horizontal"><li><i class="ref"></i>Limite saudável ${brl0(limite)}</li><li><i class="destaque"></i>${maiuscula(MESES[ctx.mes - 1])} (aberto)</li></ul>` : ''}`;
-}
-
-function historicoFaturas(m, dados, ctx) {
-  const hist = (dados.historicoItau || []).slice(-6);
-  if (!hist.length) return '';
-  const limite = dados.regras?.limiteSaudavelItau || 0;
-  const acima = hist.filter(h => limite && h.valor > limite).length;
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Faturas dos últimos meses</h2></div>
-    <p class="cartao-sub">${limite ? `${acima} de ${hist.length} meses acima do limite de ${brl0(limite)}. ` : ''}A última coluna é o mês atual, ainda aberto.</p>
-    ${graficoFaturas(m, dados, ctx)}
-  </section>`;
-}
-
-function graficoParcelas({ cf }) {
-  if (!cf?.meses?.length) return '';
-  const itens = cf.meses.map(m => ({ rotulo: MES3[m.mes - 1], valor: m.totalParcelas, classe: 'suave', dica: `${MES3[m.mes - 1]}/${String(m.ano).slice(2)}: parcelas ${brl(m.totalParcelas)}${m.queSaem?.length ? ` · ${m.queSaem.length} saem depois` : ''}` }));
-  return colunas(itens, { altura: 150, rotularValores: [0, itens.length - 1] });
-}
-
-function parcelasFuturas(m, dados) {
-  if (!m.cf?.meses?.length) return '';
-  const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
-  const saindo = ((it && it.parcelamentos) || [])
-    .filter(p => p.saiDaFaturaA_partir_de)
-    .sort((a, b) => a.saiDaFaturaA_partir_de.localeCompare(b.saiDaFaturaA_partir_de))
-    .slice(0, 4);
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Parcelas nos próximos meses</h2></div>
-    <p class="cartao-sub">Quanto da fatura de cada mês já está comprometido com parcelas.</p>
-    ${graficoParcelas(m)}
-    ${saindo.length ? `<p class="rotulo espaco">Próximas a sair da fatura</p><ul class="linhas">${saindo.map(p => {
-      const [a, mm] = p.saiDaFaturaA_partir_de.split('-').map(Number);
-      return linha(esc(nomeCurto(p.item)), `sai em ${MES3[mm - 1]}/${String(a).slice(2)}`);
-    }).join('')}</ul>` : ''}
-  </section>`;
 }
 
 // ---------- Próximas faturas (v6.2): o que já está comprometido no cartão nos próximos meses ----------
@@ -358,171 +93,6 @@ export function variacaoAtivos(cart) {
   const lista = listaAtivos(cart);
   const total = lista.reduce((t, a) => t + (a.valor || 0), 0) || 1;
   return lista.map(a => ({ ...a, pct: (a.valor || 0) / total, var: base ? base.var(a.chave, a.valor || 0) : null }));
-}
-function seusAtivos(cart, opcoes = {}) {
-  const lista = variacaoAtivos(cart).filter(a => a.valor > 0);
-  if (!lista.length) return '';
-  const grupos = [...new Set(lista.map(a => a.rotulo))];
-  const pctTxt = v => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
-  const linha = a => {
-    const dentro = `<span class="rec-nome">${esc(a.nome)}<small>${pctTxt(a.pct)} da carteira</small></span>
-      <span class="ativo-dir"><b>${brl(a.valor)}</b>${a.var == null ? '' : `<small class="${a.var >= 0 ? 'bom' : 'ruim-txt'}">${a.var >= 0 ? '+' : '−'}${pctTxt(Math.abs(a.var))} no mês</small>`}</span>`;
-    return opcoes.github ? `<li><button type="button" class="rec-linha" data-ativo-abrir="${esc(a.chave)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
-  };
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Seus investimentos</h2></div>
-    ${opcoes.github ? '<p class="cartao-sub">Toque num investimento para aportar, resgatar, registrar dividendo ou atualizar o valor.</p>' : ''}
-    ${grupos.map(g => `<p class="grupo">${esc(g)}</p><ul class="recorrentes contas-mes">${lista.filter(a => a.rotulo === g).map(linha).join('')}</ul>`).join('')}
-  </section>`;
-}
-
-// v9.5 (item 8): estratégia — alocação de hoje × alvo por classe, com quanto falta, e os atalhos para o Claude
-function estrategiaCartao(cart, opcoes = {}) {
-  const a = alocacaoVsAlvo(cart);
-  if (!a) return '';
-  const pct = v => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
-  const linha = l => {
-    const tom = Math.abs(l.pct - l.alvo) < 2 ? 'bom' : l.pct < l.alvo ? 'abaixo' : 'acima';
-    return `<li class="est-linha">
-      <div class="orc-topo"><span>${esc(l.nome)}</span><b>${pct(l.pct)}<small> / alvo ${pct(l.alvo)}</small></b></div>
-      <div class="est-barra"><i style="width:${Math.min(100, l.pct)}%"></i><em style="left:${Math.min(100, l.alvo)}%"></em></div>
-      <small class="orc-nota">${tom === 'bom' ? 'no alvo' : l.falta > 0 ? `faltam ${brl0(l.falta)} para o alvo` : `${brl0(-l.falta)} acima do alvo`}${l.tese ? ` · ${esc(l.tese)}` : ''}</small>
-    </li>`;
-  };
-  return `<section class="cartao estrategia">
-    <div class="cartao-topo"><h2>Estratégia</h2>${a.revisada ? `<small class="suave">revisada ${esc(a.revisada.split('-').reverse().slice(0, 2).join('/'))}</small>` : ''}</div>
-    <p class="cartao-sub">${a.tese ? esc(a.tese) : a.fonte === 'target' ? 'Alvo atual do gestor de carteira. A estratégia nova (mais dólar e renda fixa) entra quando você revisar com o Claude.' : ''}${a.reservaFora ? ` Sem a reserva de emergência (${brl0(a.reservaFora)}).` : ''}</p>
-    <ul class="orc-lista">${a.linhas.map(linha).join('')}</ul>
-    ${ordemCartao(cart, opcoes)}
-    ${gatilhosCartao(cart, opcoes)}
-    ${pontosDoPlano(cart, opcoes)}
-    ${opcoes.github ? `<div class="acoes-ativo">
-      <button type="button" class="btn prim" data-revisar-estrategia>Revisar com o Claude</button>
-      <button type="button" class="btn" data-pesquisar="">Pesquisar ativo</button>
-      <button type="button" class="btn" data-fichas>Fichas dos ativos</button>
-    </div>` : ''}
-  </section>`;
-}
-
-// v9.13: ordem dos aportes com "Pausar" (a única parte da estratégia que o app muda; o resto é do Claude no PLANO)
-function ordemCartao(cart, opcoes = {}) {
-  const est = cart.estrategia || {};
-  const lista = est.prioridade_aporte || [];
-  if (!lista.length) return '';
-  const linha = (i, n) => {
-    const p = pausa(est, i), t = textoItem(i);
-    return `<li class="est-ordem${p ? ' pausado' : ''}"><span><span class="n">${n + 1}.</span><span class="t">${esc(t)}</span>${p ? `<small> · pausado em ${esc(p.em.split('-').reverse().slice(0, 2).join('/'))}</small>` : ''}</span>${opcoes.github ? `<button type="button" class="link" data-pausar="${esc(t)}">${p ? 'Retomar' : 'Pausar'}</button>` : ''}</li>`;
-  };
-  return `<div class="pontos-plano"><p class="rotulo">Dinheiro novo, nesta ordem</p><ol class="est-ordens">${lista.map(linha).join('')}</ol>
-    ${opcoes.github ? '<p class="nota">Pausar tira o item das sugestões do Investir até você retomar; a pausa vai junto no próximo Plano com o Claude.</p>' : ''}</div>`;
-}
-
-// v9.13: gatilhos da estratégia — os que têm número o app vigia todo dia; os outros só você sabe quando acontecem
-function gatilhosCartao(cart, opcoes = {}) {
-  const lista = gatilhos(cart.estrategia, opcoes.gatilhos || {});
-  if (!lista.length) return '';
-  const nb = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-  const desc = g => (!g.vigiado ? 'só você sabe quando acontece' : g.agora == null ? `o app vigia o ${INDICADORES[g.se.indicador]} (sem o valor de hoje ainda)` : `${INDICADORES[g.se.indicador]} hoje: ${nb(g.agora)} · dispara ${g.se.op === '>' ? 'acima' : 'abaixo'} de ${nb(Number(g.se.valor))}`);
-  return `<div class="pontos-plano"><p class="rotulo">Gatilhos para rever a estratégia</p>
-    <ul>${lista.map(g => `<li class="tom-${g.disparou ? 'atencao' : 'info'}">${icTom(g.disparou ? 'atencao' : 'info')}<div><b>${g.disparou ? 'Disparou: ' : ''}${esc(g.texto)}</b><small>${esc(desc(g))}</small></div></li>`).join('')}</ul>
-    ${lista.some(g => g.disparou) && opcoes.github ? '<button type="button" class="btn prim" data-levar-claude>Levar para o Claude</button>' : ''}</div>`;
-}
-
-// v9.7: o que o app achou no plano de aportes (fundo que rende pouco, dólar em ativo que já existe, data × resgate)
-function pontosDoPlano(cart, opcoes = {}) {
-  const classes = new Map(listaAtivos(cart).map(x => [x.chave, x.classe]));
-  const lista = alertasPlano(cart, opcoes.cdiHist, { liquidez: k => prazoResgate(cart, k, classes.get(k)) });
-  if (!lista.length) return '';
-  return `<div class="pontos-plano">
-      <p class="rotulo">Pontos a rever no plano</p>
-      <ul>${lista.map(x => `<li class="tom-${x.tom}">${icTom(x.tom)}<div><b>${esc(x.titulo)}</b><small>${esc(x.texto)}</small></div></li>`).join('')}</ul>
-      <p class="nota">Vão junto no texto do Plano e da revisão para o Claude.</p>
-    </div>`;
-}
-
-// v9.6: quanto cada fundo de renda fixa rendeu de verdade × CDI (estrategia.js), pior primeiro
-function rendaFixaReal(cart, opcoes = {}) {
-  const lista = rendimentoRendaFixa(cart, opcoes.cdiHist);
-  if (!lista) return opcoes.cdiHist ? '' : '<section class="cartao"><div class="cartao-topo"><h2>Renda fixa de verdade</h2></div><p class="cartao-sub">Buscando o CDI do Banco Central para comparar os fundos… (precisa de internet)</p></section>';
-  const pct = v => (v == null ? '—' : `${Math.round(v)}%`);
-  const dm = d => d.split('-').reverse().slice(0, 2).join('/');
-  const melhor = Math.max(...lista.map(f => f.pct ?? 0)) || 1;
-  const linha = f => `<li class="est-linha">
-      <div class="orc-topo"><span>${icTom(f.tom)} ${esc(f.nome)}</span><b>${pct(f.pct)}<small> do CDI</small></b></div>
-      <div class="est-barra"><i class="tom-${f.tom}" style="width:${Math.max(2, Math.min(100, ((f.pct || 0) / melhor) * 100))}%"></i></div>
-      <small class="orc-nota">último mês ${pct(f.ultimo.pct)}${f.pct12m != null ? ` · o banco diz ${String(f.pct12m).replace('.', ',')}% em 12 meses` : ''}${f.taxa != null ? ` · taxa ${String(f.taxa).replace('.', ',')}%` : ''}${f.liquidez ? ` · ${esc(f.liquidez)}` : ''} · ${brl0(f.valor)}</small>
-    </li>`;
-  const pior = lista[0];
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Renda fixa de verdade</h2><small class="suave">${dm(pior.de)} a ${dm(pior.ate)}</small></div>
-    <p class="cartao-sub">Quanto cada fundo rendeu nas posições que a carteira guarda a cada mês, tirando aportes e resgates, × o CDI oficial do mesmo período. Pior primeiro.</p>
-    <ul class="orc-lista">${lista.map(linha).join('')}</ul>
-    ${pior.tom !== 'bom' ? `<p class="nota">${icTom(pior.tom)} <b>${esc(pior.nome)}</b> rendeu ${pct(pior.pct)} do CDI, bem abaixo dos outros fundos no mesmo período. Vale levar para o Claude antes de pôr dinheiro novo nele.</p>` : ''}
-    <p class="nota">As posições são líquidas (como o app do Itaú mostra); o app devolve o IR de 15% para comparar com o CDI bruto, como nas lâminas dos fundos. O que importa é a comparação entre eles. O histórico cresce sozinho a cada fechamento.</p>
-    ${opcoes.github ? '<button type="button" class="btn prim" data-simular-troca>Simular uma troca</button>' : ''}
-  </section>`;
-}
-
-// v9.8.3: saídas já combinadas para os próximos meses (Pix/débito parcelado ou agendado, conta a pagar de um mês que vem)
-// — o que o painel soma na projeção (`parcelamentosExternos`); quem publica toca para tirar
-function agendadosFuturos(dados, opcoes = {}) {
-  const lista = (dados.parcelamentosExternos || []).map((p, i) => ({ ...p, i })).filter(p => p.ultimaParcela >= dados.periodo && p.valor > 0)
-    .sort((a, b) => (a.primeiraParcela || '').localeCompare(b.primeiraParcela || '') || (a.dia || 0) - (b.dia || 0));
-  const entradas = (dados.entradasFuturasApp || []).slice().sort((a, b) => a.mes.localeCompare(b.mes) || a.dia - b.dia); // v9.8.4
-  if (!lista.length && !entradas.length) return '';
-  const mm = ym => { const [a, m] = String(ym).split('-'); return `${MES3[Number(m) - 1]}/${a.slice(2)}`; };
-  const linha = p => {
-    const [, n] = String(p.atual || '1/1').split('/').map(Number);
-    const vezes = p.primeiraParcela === p.ultimaParcela ? `em ${mm(p.primeiraParcela)}` : `${mm(p.primeiraParcela)} a ${mm(p.ultimaParcela)}${n > 1 ? ` · ${n}x` : ''}`;
-    const nome = p.descricao || String(p.item || '').replace(/\s*—.*$/, '');
-    const dentro = `<span class="conta-dia"><b>${pad(p.dia || 1)}</b></span><span class="rec-nome">${esc(nome)}<small>${esc(vezes)}${p.origem === 'app' ? ' · app' : ''}</small></span><b>${brl(-p.valor)}</b>`;
-    return opcoes.github ? `<li><button type="button" class="rec-linha" data-externo="${p.i}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
-  };
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Agendado nos próximos meses</h2></div>
-    <p class="cartao-sub">Saídas já combinadas que entram na projeção${opcoes.github ? ' · toque para tirar' : ''}.</p>
-    <ul class="recorrentes lista-rec">${lista.map(linha).join('')}${entradas.map(e => {
-      const dentro = `<span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>entrada em ${esc(mm(e.mes))}</small></span><b class="bom">+${brl(e.valor)}</b>`;
-      return opcoes.github ? `<li><button type="button" class="rec-linha" data-entrada-futura="${esc(e.id)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
-    }).join('')}</ul>
-  </section>`;
-}
-
-// v9.8.4 (controle total): meses já fechados, para corrigir o histórico (quem publica toca para editar)
-function mesesFechadosCartao(dados, opcoes = {}) {
-  const lista = (dados.mesesFechados || []).slice().reverse();
-  if (!lista.length || !opcoes.github) return '';
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Meses fechados</h2></div>
-    <p class="cartao-sub">Toque num mês para corrigir o histórico.</p>
-    <ul class="recorrentes lista-rec">${lista.map(m => `<li><button type="button" class="rec-linha" data-mes-fechado="${esc(m.periodo)}"><span class="rec-nome">${esc(mesBonito(m.periodoLabel) || m.periodo)}<small>${m.editadoApp ? 'corrigido no app' : 'fechado'}${Number.isFinite(m.itau) ? ` · fatura ${brl0(m.itau)}` : ''}</small></span><b class="${(m.resultado?.saldo ?? 0) < 0 ? 'ruim' : 'bom'}">${brl(m.resultado?.saldo ?? 0)}</b></button></li>`).join('')}</ul>
-  </section>`;
-}
-
-// v9.8: escada — quando cada parte do dinheiro investido fica disponível (prazo de resgate) e os vencimentos por ano
-function escadaCartao(cart, opcoes = {}) {
-  const e = escada(cart, listaAtivos(cart), (k, c) => prazoResgate(cart, k, c), opcoes.hoje || new Date().toISOString().slice(0, 10));
-  const total = e.degraus.reduce((s, d) => s + d.total, 0) + e.vencimentos.reduce((s, v) => s + v.total, 0);
-  if (!total) return '';
-  const abertos = opcoes.abertos || new Set();
-  const pctT = v => `${Math.round((v / total) * 100)}%`;
-  const dm = d => d.split('-').reverse().join('/');
-  const degrau = d => {
-    const chave = `escada:${d.id}`;
-    return `<details class="dobra escada-degrau" data-chave="${chave}"${abertos.has(chave) ? ' open' : ''}>
-      <summary><div class="escada-corpo"><div class="escada-topo"><span>${esc(d.nome)}</span><b>${brl0(d.total)} <small>${pctT(d.total)}</small></b></div>
-        <div class="est-barra"><i style="width:${Math.max(2, (d.total / total) * 100)}%"></i></div></div></summary>
-      <ul class="linhas">${d.itens.map(i => `<li><span>${esc(i.nome)}${i.du != null ? ` <small class="suave">D+${i.du}</small>` : ''}</span><b>${brl0(i.valor)}</b></li>`).join('')}</ul>
-    </details>`;
-  };
-  const anos = e.vencimentos.map(v => `<li><span>${esc(v.ano)} <small class="suave">${v.itens.map(i => `${esc(i.nome)} (${dm(i.vencimento).slice(0, 5)})`).join(', ')}</small></span><b>${brl0(v.total)}</b></li>`).join('');
-  return `<section class="cartao escada">
-    <div class="cartao-topo"><h2>Quando o dinheiro fica disponível</h2></div>
-    <p class="cartao-sub">Cada investimento pelo prazo de resgate (pedido hoje), e os títulos pelo ano em que vencem.</p>
-    ${e.degraus.map(degrau).join('')}
-    ${e.proximos.length ? `<p class="nota">${icTom('atencao')} Vence em até 60 dias: ${e.proximos.map(i => `<b>${esc(i.nome)}</b> em ${dm(i.vencimento)} (${brl0(i.valor)})`).join(', ')}. Decida para onde vai antes.</p>` : ''}
-    ${anos ? `<p class="rotulo escada-rotulo">Vencimentos</p><ul class="linhas">${anos}</ul>` : '<p class="nota">Ainda não há títulos com data de vencimento (Tesouro, CDB, LCI): hoje é tudo fundo ou B3. Quando entrarem, aparecem aqui ano a ano — a data vem da ficha do ativo.</p>'}
-  </section>`;
 }
 
 function proximasFaturas({ cf }, dados, abertos = new Set(), gh = false) {
@@ -573,38 +143,8 @@ function proximasFaturas({ cf }, dados, abertos = new Set(), gh = false) {
   <section class="cartao faturas-lista">${meses}</section>`;
 }
 
-// Recorrentes do cartão (v6.3): a lista das assinaturas; no celular de quem publica, tocar edita ou cancela
-function recorrentesCartao(dados, opcoes = {}) {
-  const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
-  const lista = (it?.assinaturas || []).map((a, i) => ({ ...a, i })).sort((x, y) => (y.dia ?? 0) - (x.dia ?? 0) || y.valor - x.valor); // v11.12 (o Bruno, 30/11): no cartão, do mais recente para o mais antigo
-  if (!lista.length && !opcoes.github) return '';
-  const total = lista.reduce((s, a) => s + a.valor, 0);
-  const aberto = (opcoes.abertos || new Set()).has('recorrentes');
-  const linhaRec = a => {
-    const cat = a.cat || adivinharCategoria(a.nome);
-    const rev = (opcoes.assinaturas || []).find(x => x.nome === a.nome);
-    const fora = a.foraDoMes === dados.periodo; // v9.8.2: tirada só desta fatura
-    const dentro = `${iconeCategoria(cat || 'Others', 'peq')}<span class="rec-nome">${esc(a.nome)}<small>dia ${esc(a.dia ?? '?')}${cat ? ` · ${esc(nomeCategoria(cat))}` : ''}${fora ? ' · fora deste mês, volta no próximo' : ''}</small>${rev?.subiu ? `<small class="sobe">${icTom('atencao')}subiu ${brl(rev.subiu.diferenca)} desde ${esc(mesCurto(rev.subiu.mes))}</small>` : ''}</span><b>${brl(a.valor)}</b>`;
-    return opcoes.github ? `<li><button type="button" class="rec-linha" data-assinatura="${a.i}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
-  };
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Recorrentes no cartão</h2>${opcoes.github ? '<button type="button" class="link" data-nova-recorrente>Adicionar</button>' : ''}</div>
-    ${lista.length ? (() => { const subiram = (opcoes.assinaturas || []).filter(x => x.subiu).length; const semRev = (opcoes.assinaturas || []).filter(x => x.semRevisao).length; return `<button type="button" class="link-extrato revisar" data-revisar-assinaturas>${svg('<path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/>')}<span><b>Revisar assinaturas</b><small>${subiram ? `${subiram} ${subiram === 1 ? 'subiu' : 'subiram'} de preço · ` : ''}${semRev} sem revisão há mais de 3 meses</small></span></button>`; })() : ''}
-    <p class="cartao-sub">${lista.length} ${lista.length === 1 ? 'cobrança' : 'cobranças'} · ${brl(total)} por mês (${brl0(total * 12)} por ano) · entram em todas as próximas faturas${opcoes.github ? '. Toque para editar ou cancelar.' : '.'}</p>
-    <ul class="recorrentes">${(aberto ? lista : lista.slice(0, 6)).map(linhaRec).join('')}</ul>
-    ${lista.length > 6 && !aberto ? `<button type="button" class="link" data-abrir="recorrentes">Ver todas (${lista.length})</button>` : ''}
-  </section>`;
-}
-
 // ---------- v7: Caixa › Contas — todas as contas do mês, editáveis no celular de quem publica ----------
 const ROTULO_RECEITA = Object.fromEntries(CATEGORIAS_RECEITA);
-// v8.7: atalho para o extrato do mês com busca (app.js → abrirExtrato)
-function linkExtrato() {
-  return `<button type="button" class="cartao link-extrato" data-extrato-abrir>
-    ${svg('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>')}
-    <span><b>Extrato do mês</b><small>Busque em tudo: contas, cartão e investimentos</small></span>
-  </button>`;
-}
 
 function contasDoMes(dados, ctx, opcoes = {}, m = null) {
   const gh = !!opcoes.github;
@@ -681,315 +221,6 @@ function botoesContas(ctx, gh, onde) {
     </section>`;
 }
 
-// ---------- v7: Carteira — movimentar (quem publica) e ganhos e perdas (todos) ----------
-function movimentarCarteira(opcoes) {
-  if (!opcoes.github) return '';
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Movimentar</h2></div>
-    <p class="cartao-sub">Valores de hoje do app do Itaú, aportes, resgates e dividendos. Caixa e carteira mudam juntos.</p>
-    <div class="botoes-grade">
-      <button type="button" class="botao-sec" data-investir="valores">Atualizar valores</button>
-      <button type="button" class="botao-sec" data-investir="aporte">Aporte</button>
-      <button type="button" class="botao-sec" data-investir="resgate">Resgate</button>
-      <button type="button" class="botao-sec" data-investir="dividendo">Dividendo</button>
-    </div>
-  </section>`;
-}
-
-const sinalBrl = v => `${v > 0 ? '+' : ''}${brl(v)}`;
-function ganhosPerdas(cart, abertos = new Set()) {
-  const r = resultadoDoMes(cart);
-  if (!r.mes) return '';
-  const { longo } = rotuloMes(r.mes);
-  const tom = v => (v > 0 ? 'bom' : v < 0 ? 'ruim' : '');
-  const atu = [...r.atualizacoes].reverse();
-  const movs = r.fluxos.filter(f => f.tipo === 'aporte' || f.tipo === 'resgate');
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Ganhos e perdas</h2><span class="cartao-sub">${esc(longo)}${r.emAndamento ? ' · até agora' : ''}</span></div>
-    <ul class="linhas">
-      ${r.mercado != null ? linha('Resultado de mercado', sinalBrl(r.mercado), tom(r.mercado)) : ''}
-      ${linha('Dividendos (foram para o caixa)', brl(r.dividendos))}
-      ${Object.entries(r.dividendosDetalhe).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li class="sub"><span>${esc(nomeAtivo(k))}</span><b>${brl(v)}</b></li>`).join('')}
-      ${r.aportes ? linha('Aportes', brl(r.aportes)) : ''}
-      ${r.resgates ? linha('Resgates', brl(r.resgates)) : ''}
-    </ul>
-    <p class="nota">Ganho ou perda de valor muda o patrimônio, não o caixa. Mercado = variação do patrimônio − aportes + resgates.</p>
-    ${atu.length ? `<h3 class="sub-titulo">Atualizações de valor pelo app</h3>
-      ${atu.map((a, i) => {
-        const chave = `ganhos:${r.mes}:${atu.length - i}`;
-        return `<details class="dobra pn-dobra" data-chave="${esc(chave)}"${abertos.has(chave) ? ' open' : ''}>
-          <summary><span class="pn-dobra-t">${esc(a.data.split('-').reverse().slice(0, 2).join('/'))}${a.hora ? ` às ${esc(a.hora)}` : ''}</span><b class="${tom(a.total)}">${sinalBrl(a.total)}</b></summary>
-          <div class="pn-dobra-c"><ul class="linhas">${a.itens.map(x => linha(`${esc(nomeAtivo(x.ativo))} <small>${brl(x.antes)} → ${brl(x.depois)}</small>`, sinalBrl(x.depois - x.antes), tom(x.depois - x.antes))).join('')}</ul></div>
-        </details>`;
-      }).join('')}` : ''}
-    ${movs.length ? `<h3 class="sub-titulo">Aportes e resgates</h3>
-      <ul class="linhas">${movs.map(f => linha(`${f.tipo === 'aporte' ? 'Aporte' : 'Resgate'} · ${esc(nomeAtivo(f.ativo))}${f.data ? ` <small>${esc(f.data.split('-').reverse().slice(0, 2).join('/'))}</small>` : ''}`, `${f.tipo === 'aporte' ? '+' : '−'}${brl(f.valor)}`)).join('')}</ul>` : ''}
-  </section>`;
-}
-
-function assinaturas({ assin }) {
-  if (!assin?.length) return '';
-  const total = assin.reduce((s, a) => s + (a.media || 0), 0);
-  return `<section class="cartao">
-    <details class="dobra">
-      <summary><div><h2>Assinaturas e fixos no cartão</h2><p class="cartao-sub">${assin.length} itens · ${brl(total)} por mês</p></div></summary>
-      <ul class="linhas">${[...assin].sort((a, b) => b.media - a.media).map(a => linha(esc(a.cat), brl(a.media))).join('')}</ul>
-    </details>
-  </section>`;
-}
-
-function abaCartao(m, dados, ctx) {
-  return [
-    secao(() => faturaHero(m, dados, ctx)),
-    secao(() => projecaoCartao(m, dados)),
-    secao(() => categoriasCartao(dados)),
-    secao(() => historicoFaturas(m, dados, ctx)),
-    secao(() => parcelasFuturas(m, dados)),
-    secao(() => assinaturas(m)),
-  ].join('');
-}
-
-// ---------- FUTURO ----------
-function grafico12({ p12 }) {
-  const meses = p12?.meses;
-  if (!meses?.length) return '';
-  const abrev = m => (m.label || '').slice(0, 3);
-  const dicas = meses.map(m => `${m.labelLongo || m.label}: termina com ${brl0(m.final)} · resultado ${m.resultado >= 0 ? '+' : ''}${brl0(m.resultado)}${m.min < 0 ? ` · pior dia ${brl0(m.min)} (dia ${m.minDia})` : ''}`);
-  return `${linhas([
-      { nome: 'Saldo no fim do mês', classe: 's1', valores: meses.map(m => m.final) },
-      { nome: 'Pior dia do mês', classe: 's2', valores: meses.map(m => m.min), marcarNegativos: true },
-    ], { dicas, rotulosX: meses.map((m, i) => ({ i, texto: abrev(m) })).filter((_, i) => i % 2 === 0) })}
-    <ul class="legenda horizontal">
-      <li><i class="s1"></i>Saldo no fim do mês</li><li><i class="s2"></i>Pior dia do mês</li>
-    </ul>`;
-}
-
-// v9.9.7: Caixa › 12 meses (o Bruno: "não entendo nada daquela parte"). Antes: o saldo ACUMULADO como se nada fosse
-// investido, três vezes (lista, gráfico, simulador). Agora: a sobra de cada mês (o que dá para investir) e com quanto
-// começar o mês para não ficar no vermelho antes do salário. Os números são todos do motor (projecao12 do painel).
-function mesesCaixa(m, abertos = new Set()) {
-  const meses = m.p12?.meses;
-  if (!meses?.length) return '';
-  const r = resumoMeses(meses);
-  const media = r.reduce((s, x) => s + x.sobra, 0) / r.length;
-  const negativos = r.filter(x => x.sobra < 0).length, vermelho = r.filter(x => x.vermelho).length;
-  const colchao = Math.max(...r.map(x => x.colchao));
-  const max = Math.max(...r.map(x => Math.abs(x.sobra)), 1);
-  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-  return `<section class="cartao hero">
-    <p class="rotulo">Sobra por mês, em média</p>
-    <p class="hero-valor${media < 0 ? ' ruim' : ''}">${brl0(media)}</p>
-    <p class="hero-sub">Sobra = o que entra menos o que sai no mês. É o que dá para investir — por isso aqui um mês não soma no outro.</p>
-    <div class="chips">
-      ${negativos ? chip('atencao', `${plural(negativos, 'mês gasta', 'meses gastam')} mais do que entra`) : chip('bom', 'Todo mês entra mais do que sai')}
-      ${colchao ? chip('info', `Comece cada mês com ${brl0(colchao)} na conta`) : ''}
-      ${vermelho ? chip('ruim', `${plural(vermelho, 'mês fica', 'meses ficam')} no vermelho em algum dia`) : ''}
-    </div>
-  </section>
-  <section class="cartao">
-    <div class="cartao-topo"><h2>Mês a mês</h2></div>
-    <p class="cartao-sub">A sobra de cada mês e com quanto ele precisa começar (a conta desce antes do salário). Toque para ver o que entra e o que sai.</p>
-    <div class="meses12">${r.map(x => { const chave = `m12:${x.label}`; return `<details class="m12" data-chave="${esc(chave)}"${abertos.has(chave) ? ' open' : ''}>
-      <summary class="mam-linha"><span class="mam-mes">${esc(x.label)}</span>
-        <span class="mam-barra"><i style="width:${Math.max(2, (Math.abs(x.sobra) / max) * 100).toFixed(1)}%" class="${x.sobra < 0 ? 'neg' : ''}"></i></span>
-        <b class="${x.sobra < 0 ? 'ruim' : ''}">${x.sobra > 0 ? '+' : ''}${brl0(x.sobra)}</b>
-        <small class="mam-nota">${x.vermelho ? `${icTom('ruim')}vermelho no dia ${x.minDia} · ` : ''}começar com ${brl0(x.colchao)}${x.fora.length ? ` · ${x.fora.slice(0, 2).map(e => esc(nomeCurto(e.desc))).join(', ')}` : ''}</small>
-      </summary>
-      <ul class="linhas">${linha('Entra', brl(x.entra), 'bom')}${linha('Sai', brl(-x.sai))}${linha('Sobra do mês', brl(x.sobra), x.sobra < 0 ? 'ruim' : '')}${linha(`Mais baixo: dia ${x.minDia}`, `${brl(x.colchao)} abaixo do começo`)}</ul>
-      <ul class="linhas m12-evs">${x.evs.map(e => linha(`${pad(e.dia)} · ${esc(nomeCurto(e.desc))}${e.est ? ' <small>estimado</small>' : ''}`, `${e.valor > 0 ? '+' : ''}${brl(e.valor)}`, e.valor > 0 ? 'bom' : '')).join('')}</ul>
-    </details>`; }).join('')}</div>
-  </section>`;
-}
-
-function dozeMeses(m) {
-  const meses = m.p12?.meses;
-  if (!meses?.length) return '';
-  const positivos = meses.filter(m => m.resultado >= 0).length;
-  const comVermelho = meses.filter(m => m.min < 0).length;
-  const fim = meses[meses.length - 1];
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Próximos 12 meses</h2></div>
-    <p class="cartao-sub">${positivos} de ${meses.length} meses fecham positivos${comVermelho ? ` · ${comVermelho} ${comVermelho === 1 ? 'tem' : 'têm'} algum dia com a conta no vermelho` : ' · nenhum dia no vermelho'}.</p>
-    ${grafico12(m)}
-    <p class="nota">Em ${fim.labelLongo || fim.label}, a projeção termina com <b>${brl0(fim.final)}</b> na conta. Toque no gráfico para ver cada mês.</p>
-  </section>`;
-}
-
-function decimoTerceiro(dados) {
-  const p = dados.projecaoDecimoTerceiroEPPR;
-  const r = p?.resumo;
-  if (!r) return '';
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>13º e PPR</h2></div>
-    <p class="destaque-txt"><b>${brl(r.totalGeralLiquido)}</b> líquidos a receber</p>
-    <ul class="linhas">
-      ${r.totalNovembro ? linha('Novembro', brl(r.totalNovembro), 'bom') : ''}
-      ${r.totalDezembro ? linha('Dezembro', brl(r.totalDezembro), 'bom') : ''}
-    </ul>
-    ${r.totalNovembroDetalhe ? `<p class="nota">${esc(r.totalNovembroDetalhe)}</p>` : ''}
-  </section>`;
-}
-
-function graficoPatrimonio({ c, plp }) {
-  if (!plp?.meses?.length) return '';
-  const inicio = plp.patrimonioInicial ?? c.patTotal;
-  const pontos = [{ x: 0, y: inicio, dica: `Hoje: ${brl0(inicio)}` }].concat(plp.meses.map((m, i) => ({ x: i + 1, y: m.patrimonio, dica: `${m.mesLabel}/${String(m.ano).slice(2)}: ${brl0(m.patrimonio)}` })));
-  const anos = (plp.porAno || []).map((a, i, arr) => {
-    const idx = plp.meses.findIndex(m => m.ano === a.ano);
-    return { x: idx + 1, texto: String(a.ano), i, total: arr.length };
-  }).filter(r => r.x > 0 && r.i % 2 === 1);
-  return linhaSaldo(pontos, { altura: 160, destaqueMin: false, rotulosX: anos, rotuloFim: true, formatoY: v => compacto(v) });
-}
-
-function patrimonio(m) {
-  const { c, plp } = m;
-  if (!plp?.meses?.length) return '';
-  const inicio = plp.patrimonioInicial ?? c.patTotal;
-  const taxa = plp.TAXA_MENSAL ? `${(plp.TAXA_MENSAL * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% ao mês` : '';
-  const ultimo = plp.meses[plp.meses.length - 1];
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Patrimônio</h2></div>
-    <div class="par">
-      <div><p class="rotulo">Hoje</p><p class="tile-valor">${brl0(inicio)}</p></div>
-      <div><p class="rotulo">Em ${ultimo.ano}</p><p class="tile-valor">${brl0(plp.patrimonioFinal ?? ultimo.patrimonio)}</p></div>
-    </div>
-    ${graficoPatrimonio(m)}
-    <p class="nota">Projeção do painel${taxa ? `, supondo rendimento de ${taxa}` : ''} e o padrão de gastos atual.</p>
-  </section>`;
-}
-
-function graficoAlocacao(dados) {
-  const p = dados.patrimonio, alvo = dados.targetAlocacao;
-  if (!p || !alvo) return '';
-  const classes = [
-    ['Renda fixa / fundos', (p.fundos || 0), alvo.fundos],
-    ['ETFs e FIIs', (p.etfs || 0) + (p.fiis || 0), alvo.etfsFiis],
-    ['Ouro', p.ouro || 0, alvo.ouro],
-    ['Dólar', p.dolar || 0, alvo.dolar],
-    ['Cripto', p.cripto || 0, alvo.cripto],
-  ].filter(x => x[2] !== undefined);
-  const total = classes.reduce((s, x) => s + x[1], 0);
-  if (!total) return '';
-  const max = Math.max(...classes.map(x => Math.max(x[1] / total * 100, x[2]))) / 100;
-  return `<ul class="alocacao">${classes.map(([nome, valor, meta]) => {
-      const pct = valor / total * 100;
-      const dif = pct - meta;
-      return `<li data-dica="${esc(`${nome}: ${pct.toFixed(1).replace('.', ',')}% (alvo ${meta}%) · ${brl0(valor)}`)}">
-        <div class="bh-topo"><span>${esc(nome)}</span><b>${pct.toFixed(0)}% <small>alvo ${meta}%</small></b></div>
-        ${medidor(pct / 100 / max, { classe: 'destaque', marca: meta / 100 / max })}
-        ${Math.abs(dif) > 3 ? `<p class="nota">${dif > 0 ? 'Acima' : 'Abaixo'} do alvo em ${Math.abs(dif).toFixed(0)} pontos</p>` : ''}
-      </li>`;
-    }).join('')}</ul>
-  </section>`;
-}
-
-function abaFuturo(m, dados) {
-  return [secao(() => dozeMeses(m)), secao(() => decimoTerceiro(dados)), secao(() => patrimonio(m)), secao(() => alocacao(dados))].join('');
-}
-
-// ---------- ANÁLISES ----------
-function scoreCartao({ sc }) {
-  if (!sc || typeof sc.total !== 'number') return '';
-  const tom = sc.status === 'CRÍTICO' ? 'ruim' : sc.status === 'ATENÇÃO' ? 'atencao' : 'bom';
-  return `<section class="cartao">
-    <div class="score">
-      <div class="score-anel tom-${tom}">${anel(sc.total / 100)}<div><b>${sc.total}</b><span>de 100</span></div></div>
-      <div><p class="rotulo">Saúde financeira do mês</p><h3>${chip(tom, esc(maiuscula(String(sc.status).toLowerCase())))}</h3>
-      <p class="cartao-sub">Nota do painel a partir de ${sc.crit?.length || 0} critérios.</p></div>
-    </div>
-    ${sc.crit?.length ? `<details class="dobra"><summary><span class="link">Ver os critérios</span></summary><ul class="criterios">${sc.crit.map(k => {
-      const pts = Math.round((k.v || 0) * k.p);
-      return `<li><div class="bh-topo"><span>${esc(k.n)}</span><b>${pts}/${k.p}</b></div>${medidor(k.v || 0, { classe: k.v >= 0.8 ? 'bom' : k.v >= 0.4 ? 'atencao' : 'ruim' })}${k.d ? `<p class="nota">${esc(k.d)}</p>` : ''}</li>`;
-    }).join('')}</ul></details>` : ''}
-  </section>`;
-}
-
-function alertasCompletos({ alertas }) {
-  if (!alertas?.length) return '';
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Alertas</h2></div>
-    <ul class="alertas">${alertas.map(a => `<li>${icTom(a.tom)}<div><b>${esc(a.titulo)}</b><p>${a.texto}</p></div></li>`).join('')}</ul>
-  </section>`;
-}
-
-function textoCorrido(titulo, paragrafos) {
-  if (!paragrafos?.length) return '';
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>${titulo}</h2></div>
-    <div class="texto">${paragrafos.map(p => `<p>${p}</p>`).join('')}</div>
-  </section>`;
-}
-
-// Análises escritas pelo agente no JSON (campo "analises" — ver docs/ROADMAP.md).
-function analisesAgente(dados, { github, carteira }) {
-  // v8.10: as análises da carteira (campo "analises" do JSON da carteira) entram na mesma lista, marcadas
-  const validas = (l, de) => (Array.isArray(l) ? l.filter(a => a && (a.titulo || a.texto)).map(a => ({ ...a, de })) : []);
-  const lista = [...validas(dados.analises, 'caixa'), ...validas(carteira?.analises, 'carteira')];
-  if (!lista.length) {
-    return github ? `<section class="cartao dica-agente">
-      <div class="cartao-topo"><h2>Análises do agente</h2></div>
-      <p class="cartao-sub">Ainda vazio. Peça ao Agente Financeiro para registrar as análises da conversa no campo <b>analises</b> do JSON — elas aparecem aqui para vocês dois. O texto pronto está no README.</p>
-    </section>` : '';
-  }
-  const tons = { alerta: 'ruim', atencao: 'atencao', dica: 'ideia', conquista: 'bom', info: 'info' };
-  const ordenada = [...lista].sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Análises do agente</h2></div>
-    <ul class="analises">${ordenada.map(a => {
-      const tom = tons[a.tipo] || 'info';
-      const [, mm, d] = String(a.data || '').split('-');
-      // v8.7: o texto é do dia em que o Claude escreveu; se os números mudaram depois, o app diz
-      const velha = a.de === 'caixa' && a.data && dados.ultimaAtualizacao && String(dados.ultimaAtualizacao) > String(a.data);
-      return `<li>
-        <div class="analise-topo">${tom === 'ideia' ? svg(ICONE_IDEIA, 'tom-ideia') : icTom(tom)}<b>${esc(a.titulo || '')}</b>${d ? `<span>${a.de === 'carteira' ? 'Carteira · ' : ''}${d}/${mm}</span>` : a.de === 'carteira' ? '<span>Carteira</span>' : ''}</div>
-        ${velha ? `<p class="carimbo">Escrito com os dados de ${d}/${mm} · os números mudaram depois</p>` : ''}
-        ${a.texto ? `<p>${esc(a.texto).replace(/\n/g, '<br>')}</p>` : ''}
-        ${a.acao ? `<p class="analise-acao"><b>O que fazer:</b> ${esc(a.acao)}</p>` : ''}
-      </li>`;
-    }).join('')}</ul>
-  </section>`;
-}
-
-function graficoMesesFechados(dados) {
-  const lista = (dados.mesesFechados || []).filter(m => m.resultado && typeof m.resultado.saldo === 'number');
-  if (!lista.length) return '';
-  const itens = lista.map(m => {
-    const mm = Number(m.periodo.split('-')[1]);
-    return { rotulo: MES3[mm - 1], valor: m.resultado.saldo, classe: m.resultado.saldo < 0 ? 'neg' : 'pos', dica: `${m.periodoLabel || m.periodo}: ${m.resultado.saldo >= 0 ? '+' : ''}${brl(m.resultado.saldo)}${m.resultado.statusFinal ? ` · ${m.resultado.statusFinal}` : ''}` };
-  });
-  return colunas(itens, { altura: 150, rotularValores: itens.map((_, i) => i) });
-}
-
-// v7.9: contas dos próximos meses com valor já conhecido (gravadas em Caixa › Contas › conta › Próximos meses)
-function valoresConhecidos(dados) {
-  const l = dados.valoresConhecidos || [];
-  if (!l.length) return '';
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Valores já conhecidos</h2></div>
-    <p class="cartao-sub">Já estão na projeção acima.</p>
-    <ul class="linhas">${l.map(v => { const [a, mm] = v.mes.split('-').map(Number); return linha(`${esc(v.descricao)} · ${MES3[mm - 1]}/${String(a).slice(2)}`, brl(v.valor)); }).join('')}</ul>
-  </section>`;
-}
-
-function mesesFechados(dados) {
-  const g = graficoMesesFechados(dados);
-  return g ? `<section class="cartao">
-    <div class="cartao-topo"><h2>Como os últimos meses fecharam</h2></div>
-    ${g}
-  </section>` : '';
-}
-
-function abaAnalises(m, dados, _ctx, opcoes) {
-  return [
-    secao(() => scoreCartao(m)),
-    secao(() => analisesAgente(dados, opcoes)),
-    secao(() => alertasCompletos(m)),
-    secao(() => textoCorrido('Leitura do mês', m.leitura)),
-    secao(() => textoCorrido('Destaques', m.insights)),
-    secao(() => mesesFechados(dados)),
-  ].join('');
-}
-
 
 // ---------- v3/v4: tudo o que os painéis mostram, em sub-abas ----------
 // Os blocos do painel de cashflow e do painel da carteira são traduzidos (traduzir.js) e
@@ -1003,69 +234,9 @@ export const SUBABAS = {
   analises: [['saude', 'Saúde'], ['mercado', 'Mercado'], ['historico', 'Histórico'], ['conferir', 'Conferir']],
 };
 
-const LUGAR_PADRAO = {
-  visao: 'mes/geral', calendario: 'mes/agenda', cartao: 'cartao/fatura', projecao: 'mes/meses',
-  patrimonio: 'carteira/visao', historico: 'analises/historico', insights: 'analises/saude',
-  'c-plano': 'carteira/visao', 'c-visao': 'carteira/visao', 'c-evol': 'carteira/futuro', 'c-aloc': 'carteira/aloc',
-  'c-ativos': 'carteira/ativos', 'c-bench': 'carteira/futuro', 'c-renda': 'carteira/renda', // v8.4: desempenho × índices é evolução
-  'c-mkt': 'analises/mercado', 'c-usd': 'analises/mercado', 'c-alertas': 'analises/saude',
-};
-// [seção do painel, título do bloco (ou tipo: kpis/callout/acao), destino] — null = já está no app
-const LUGARES = [
-  ['visao', /12 meses/i, null], // v9.9.7: o gráfico do saldo acumulado saiu (mesesCaixa mostra a sobra de cada mês)
-  ['visao', /^curva de caixa/i, null], // vira o destaque de Caixa › Visão geral
-  ['calendario', /^padrão de vencimentos/i, null], // v7.8: texto fixo, sem ação — o Bruno pediu para tirar (fica no painel original)
-  ['cartao', /^parcelas do cartão nos próximos meses/i, null], // v9.5: repetia as Próximas faturas (que agora editam cada parcela)
-  ['cartao', /parcela|assinatura/i, 'cartao/parcelas'],
-  ['cartao', /categoria|base recorrente|fatura por m/i, 'cartao/gastos'],
-  ['projecao', /^(callout|kpis)$|como ler|patrim|ano a ano/i, 'carteira/futuro'],
-  ['patrimonio', /aloca|prioridade de aporte/i, 'carteira/aloc'],
-  ['insights', /saldo do banco|confer|o que atualizar|premissa/i, 'analises/conferir'],
-  ['insights', /onde cortar|ritmo por categoria/i, 'cartao/gastos'],
-  ['insights', /assinatura/i, null], // v8.3: repetia "Recorrentes no cartão" (o custo por ano foi para lá)
-  ['insights', /^score/i, null], // o app mostra o score com anel e critérios
-  ['insights', /^acao$/, null], // a próxima ação abre o Início
-  ['c-renda', /aposentadoria/i, 'carteira/futuro'],
-  ['c-visao', /term[oô]metro/i, 'carteira/futuro'], // v8.4: aportes × mercado desde o início = evolução
-];
-// Com o painel da carteira carregado, o que o cashflow só copia dela deixa de aparecer (a carteira é a fonte)
-const COPIA_DA_CARTEIRA = /^kpis$|^aloca|prioridade de (aporte|resgate)/i;
-
-function lugarDoBloco(b, temCarteira) {
-  const nome = b.titulo || b.tipo;
-  if (temCarteira && b.secao === 'patrimonio' && COPIA_DA_CARTEIRA.test(nome)) return null;
-  const regra = LUGARES.find(([sec, re]) => sec === b.secao && re.test(nome));
-  return regra ? regra[2] : LUGAR_PADRAO[b.secao] || 'analises/saude';
-}
 
 export function subPadrao(aba) {
   return SUBABAS[aba]?.[0][0] || '';
-}
-
-function trocasDeGraficos(m, dados, ctx) {
-  return {
-    runwayChart: () => graficoCurva(m, ctx),
-    mini12: () => grafico12(m),
-    projLPChart: () => graficoPatrimonio(m),
-    itauHistChart: () => graficoFaturas(m, dados, ctx),
-    compromissosTimeline: () => graficoParcelas(m),
-    // v7.8: meses fechados do mais recente para o mais antigo (o painel lista do mais antigo); o gráfico segue no tempo
-    tblHistorico: (original, el) => {
-      const corpo = (el.matches('table') ? el : el.querySelector('table'))?.tBodies[0];
-      const linhas = corpo ? [...corpo.rows] : [];
-      const meses = linhas.filter(l => !l.classList.contains('total'));
-      meses.reverse().concat(linhas.filter(l => l.classList.contains('total'))).forEach(l => corpo.appendChild(l));
-      try {
-        return `${graficoMesesFechados(dados)}${original()}`;
-      } finally {
-        linhas.forEach(l => corpo.appendChild(l)); // devolve o painel (motor) como estava
-      }
-    },
-    tblTarget: original => {
-      const g = graficoAlocacao(dados);
-      return g ? `${g}<details class="dobra pn-dobra"><summary><span class="pn-dobra-t">Ver a tabela</span></summary><div class="pn-dobra-c">${original()}</div></details>` : null;
-    },
-  };
 }
 
 // ---------- carteira ----------
@@ -1075,29 +246,6 @@ const rotuloMes = chave => {
 };
 const valorMes = h => h.patrimonio_total ?? h.patrimonio_parcial
   ?? Object.values(h.composicao || {}).reduce((s, c) => s + (c.valor || 0), 0);
-
-function graficoEvolucaoCarteira(cart) {
-  const meses = Object.keys(cart.historico_mensal || {}).sort();
-  const pontos = meses.map((k, i) => {
-    const h = cart.historico_mensal[k];
-    const v = valorMes(h);
-    return { x: i, y: v, dica: `${rotuloMes(k).longo}${h.status === 'em_andamento' ? ' (até agora)' : ''}: ${brl0(v)}${h.aportes ? ` · aportes ${brl0(h.aportes)}` : ''}${h.resgates ? ` · resgates ${brl0(h.resgates)}` : ''}` };
-  }).filter(p => p.y > 0);
-  if (pontos.length < 2) return null;
-  const rotulos = pontos.filter((_, i) => i % 2 === 0 || i === pontos.length - 1).map(p => ({ x: p.x, texto: rotuloMes(meses[p.x]).curto }));
-  return `${linhaSaldo(pontos, { altura: 170, destaqueMin: false, rotuloFim: true, rotulosX: rotulos, formatoY: v => compacto(v), incluirZero: false })}
-    <p class="nota">Patrimônio no fim de cada mês; o último ponto é o mês em andamento. Toque para ver aportes e resgates.</p>`;
-}
-
-function graficoDividendos(cart) {
-  const meses = Object.keys(cart.historico_mensal || {}).sort().filter(k => typeof cart.historico_mensal[k].dividendos === 'number');
-  if (!meses.length) return null;
-  const itens = meses.map((k, i) => {
-    const v = cart.historico_mensal[k].dividendos;
-    return { rotulo: rotuloMes(k).curto, valor: v, classe: i === meses.length - 1 ? 'destaque' : 'suave', dica: `${rotuloMes(k).longo}: ${brl(v)}` };
-  });
-  return colunas(itens, { altura: 150, rotularValores: [itens.length - 1], formatoY: v => brl0(v).replace('R$', '').trim() });
-}
 
 // Texto do agente com negrito: escapa tudo e devolve só o <b>
 const comNegrito = t => esc(String(t || '')).replace(/&lt;(\/?)b&gt;/g, '<$1b>');
@@ -1130,85 +278,6 @@ export function roteiroCv(cart, podeMarcar = false, hoje = hojeBrasil()) {
     ${prontos.length ? `<details class="feitos-cv"><summary>${prontos.length} ${prontos.length === 1 ? 'passo feito ou descartado' : 'passos feitos ou descartados'}</summary>${listaCv(prontos.map(p => linhaCv({ icone: `<span class="passo-n-cv feito">${/conclu/i.test(p.status || '') ? '✓' : '–'}</span>`, titulo: p.titulo, sub: esc(String(p.status || '').toLowerCase()), valor: Number(p.valor) > 0 ? esc(brl(p.valor)) : '' })))}</details>` : ''}`;
 }
 
-// Análise de mercado por ativo (escrita pelo Claude na skill da carteira): ação e urgência
-function mercadoPorAtivo(cart) {
-  const lista = cart.analise_mercado?.ativos;
-  if (!lista?.length) return null;
-  const tom = u => ({ alta: 'ruim', media: 'atencao', média: 'atencao' }[String(u || '').toLowerCase()] || 'bom');
-  const rotulo = u => ({ ruim: 'Agir', atencao: 'Acompanhar', bom: 'Tranquilo' }[tom(u)]);
-  const ordem = { ruim: 0, atencao: 1, bom: 2 };
-  const ordenada = [...lista].sort((a, b) => ordem[tom(a.urgencia)] - ordem[tom(b.urgencia)]);
-  return `<ul class="mercado">${ordenada.map(a => `<li>
-      <div class="mercado-topo"><b>${esc(a.n)}</b>${chip(tom(a.urgencia), rotulo(a.urgencia))}</div>
-      <p class="mercado-classe">${esc(a.classe || '')}</p>
-      ${typeof a.dm === 'number' ? `<p class="mercado-nums">No ano <b>${sinal(a.dm)}</b>${a.bench ? ` · ${esc(a.bench)} <b>${sinal(a.benchm)}</b>` : ''}${a.data_ref ? ` · <span class="suave">dado de ${String(a.data_ref).split('-').reverse().slice(0, 2).join('/')}</span>` : ''}</p>` : ''}
-      <p class="mercado-acao"><b>Ação:</b> ${comNegrito(a.acao)}</p>
-      ${a.expl ? `<details class="dobra pn-dobra"><summary><span class="pn-dobra-t">Por quê</span></summary><div class="pn-dobra-c"><p class="pn-p">${comNegrito(a.expl)}</p></div></details>` : ''}
-    </li>`).join('')}</ul>
-    <p class="nota">Opinião do Claude a partir da sua estratégia e do mercado na data indicada — não é recomendação profissional de investimento.</p>`;
-}
-
-function trocasDaCarteira(cart, podeMarcar = false) {
-  return {
-    lc: () => graficoEvolucaoCarteira(cart),
-    'rp-chart': () => graficoDividendos(cart),
-    steps: () => `<div class="cartao-topo"><h2>Roteiro da carteira</h2></div><div class="roteiro-cv">${roteiroCv(cart, podeMarcar)}</div>`,
-    'mkt-cards': () => mercadoPorAtivo(cart),
-  };
-}
-// Peças do painel da carteira que o app já mostra do jeito dele (destaque, roteiro)
-// (o anel e o resumo do topo da Visão repetem o destaque; o próximo passo repete o roteiro; a legenda é do gráfico SVG trocado)
-// v8.3: tabela "Assinaturas fixas" dentro de "Parcelas do cartão nos próximos meses" = "Recorrentes no cartão" de novo
-const PULAR_DO_CAIXA = '.tscroll:has(> #compromissosAssinaturas), .secttl:has(+ .tscroll > #compromissosAssinaturas)';
-// v8.3: Cartão › Gastos — o que mais importa primeiro; a comparação categoria por categoria fica recolhida
-const ORDEM_GASTOS = [/^categorias do m/i, /onde cortar/i, /ritmo por categoria/i, /base recorrente/i, /fatura por m/i];
-const RECOLHER_BLOCOS = [
-  [/como cada m[eê]s vai fechar/i, 'Simular: e se eu mudar algo?'], // v9.9.7: o simulador do painel fica no fim, recolhido
-  [/m[eê]s anterior × m[eê]s atual/i, 'Mês anterior × mês atual, categoria por categoria'],
-  // v8.4: Carteira › Visão — o resumo de "Atenção" já está no topo; o detalhe e o que é consulta ficam recolhidos
-  [/precisa da sua aten/i, 'Pontos de atenção em detalhe'],
-  [/se precisar sacar/i, 'Se precisar sacar: a ordem'],
-  [/consumo de patrim/i, 'Consumo de patrimônio, mês a mês'],
-  [/^aportes do m[eê]s/i, 'Aportes do mês no caixa'],
-  [/se a fatura fechar em cada cen/i, 'Se a fatura fechar em cada cenário'], // v9.1: consulta, não o principal
-];
-// v8.4: com o resumo "Atenção" (#v-urgent-pointer) na Visão, o detalhe de cada ponto fica em Análises › Mercado
-const PULAR_DA_CARTEIRA = '#panel-ativos .card:has(#at-body), #panel-plano:has(~ #panel-visao #v-urgent-pointer) #urgent-section, .eyebrow, #panel-plano > .hero, #panel-plano > .pp-row, #panel-visao > .hero, #next-acao, .legend-inline';
-// Seções longas e pouco mutáveis que ficam recolhidas num cartão só
-const RECOLHER_SECOES = { 'c-usd': 'Dolarização: vale a pena ter mais dólar?' };
-// Um bloco do painel que é detalhe (não o principal da tela) vira uma dobra fechada com o mesmo conteúdo
-function recolherBloco(b, abertos = new Set()) {
-  const regra = RECOLHER_BLOCOS.find(([re]) => re.test(b.titulo || ''));
-  if (!regra || b.explicacao) return b;
-  const chave = `bloco:${b.secao}:${regra[1]}`;
-  return { ...b, html: `<section class="cartao dobra-grupo"><details class="dobra" data-chave="${esc(chave)}"${abertos.has(chave) ? ' open' : ''}>
-      <summary><div><h2>${esc(regra[1])}</h2><p class="cartao-sub">Toque para abrir</p></div></summary>
-      ${b.html}</details></section>` };
-}
-
-function recolherSecoes(lista, abertos = new Set()) {
-  const out = [];
-  const grupos = {};
-  for (const b of lista) {
-    const titulo = RECOLHER_SECOES[b.secao];
-    if (!titulo || b.explicacao) { out.push(b); continue; }
-    if (!grupos[b.secao]) {
-      grupos[b.secao] = { secao: b.secao, titulo, tipo: 'recolhido', partes: [], explicacao: false };
-      out.push(grupos[b.secao]);
-    }
-    grupos[b.secao].partes.push(b.html);
-  }
-  return out.map(b => (b.tipo !== 'recolhido' ? b : {
-    ...b,
-    html: `<section class="cartao dobra-grupo"><details class="dobra" data-chave="grupo:${b.secao}"${abertos.has(`grupo:${b.secao}`) ? ' open' : ''}>
-      <summary><div><h2>${esc(b.titulo)}</h2><p class="cartao-sub">${b.partes.length} partes · toque para abrir</p></div></summary>
-      ${b.partes.join('')}</details></section>`,
-  }));
-}
-
-// Ordem dos blocos numa sub-aba que mistura os dois painéis: a carteira primeiro (é a fonte), depois o que vem do caixa
-const ORDEM_SECOES = ['c-visao', 'c-plano', 'c-evol'];
-const pesoSecao = b => { const i = ORDEM_SECOES.indexOf(b.secao); return i >= 0 ? i : b.secao.startsWith('c-') ? ORDEM_SECOES.length : ORDEM_SECOES.length + 1; };
 
 // ---------- estimativa "Hoje" (cotações ao vivo; cotacoes.js) ----------
 // Só aparece com cotação para pelo menos metade da carteira; o valor oficial continua sendo o do agente.
@@ -1223,31 +292,6 @@ const horaCotacao = iso => {
   return `${d.toLocaleDateString('pt-BR', { ...o, day: '2-digit', month: '2-digit' })} às ${d.toLocaleTimeString('pt-BR', { ...o, hour: '2-digit', minute: '2-digit' })}`;
 };
 export const estimativaValida = est => !!est && est.cobertura >= COBERTURA_MINIMA;
-
-function blocoEstimativa(est, opcoes, cart) {
-  if (!estimativaValida(est)) {
-    return est?.faltaChaveB3 && opcoes.github
-      ? '<p class="nota">Para ver o valor de hoje, falta a chave gratuita da brapi no Cloudflare (passo a passo no README).</p>'
-      : '';
-  }
-  const base = cart ? baseMesAnterior(cart) : null;
-  const noMes = base?.noMes(est.total);
-  const v = noMes ? noMes.valor : est.variacao;
-  const desde = noMes ? `no mês · pela estimativa de agora` : `desde ${ddmm(est.ref)}`;
-  const varItem = i => (base ? base.var(i.chave, i.hoje) : i.variacao);
-  const chave = 'estimativa';
-  const parcial = est.cobertura < 0.995 ? ` ${Math.round(est.cobertura * 100)}% da carteira tem cotação; o resto fica no valor oficial.` : '';
-  return `<div class="estimativa">
-    <p class="rotulo">Hoje · estimativa</p>
-    <p class="est-valor">${brl(est.total)}</p>
-    <p class="est-var ${v < 0 ? 'ruim' : 'bom'}">${brlSinal(v)} (${pctSinal((noMes ? noMes.base : est.oficial) ? v / (noMes ? noMes.base : est.oficial) : 0)}) ${desde}</p>
-    <details class="dobra" data-chave="${chave}"${opcoes.abertos?.has(chave) ? ' open' : ''}>
-      <summary><span class="link">Ativo por ativo</span></summary>
-      <ul class="linhas">${est.itens.map(i => `<li><span>${esc(i.nome)} <small class="suave">· ${esc(i.fonte)}</small></span><b>${brl0(i.hoje)} <small class="${varItem(i) < 0 ? 'ruim' : ''}">${varItem(i) == null ? '—' : pctSinal(varItem(i))}</small></b></li>`).join('')}</ul>
-      <p class="nota">Conta do app: valor oficial × variação de cada ativo desde ${ddmm(est.ref)}.${base ? ` As porcentagens comparam com o fechamento de ${mesCurto(base.mes)}, sem os aportes e resgates do mês.` : ''} Cotações de ${horaCotacao(est.cotadoEm)} (B3 com até 30 min de atraso).${parcial} É uma estimativa — o número oficial é o do gestor de carteira.</p>
-    </details>
-  </div>`;
-}
 
 // v11.6: a estimativa no Patrimônio — uma linha (valor de hoje e a variação) que abre a gaveta com o ativo por ativo. Só
 // num dia depois da posição gravada (no mesmo dia são dois números quase iguais) e com cotação para metade da carteira.
@@ -1265,28 +309,6 @@ function estimativaCv(est, o, cart, modelos) {
     valorSub: `<span class="${v < 0 ? 'cai' : 'sobe'}">${esc(brlSinal(v))} (${pctSinal(ref ? v / ref : 0)}) ${noMes ? 'no mês' : `desde ${ddmm(est.ref)}`}</span>`, attr: 'data-detalhe="det-estimativa"' })]));
 }
 
-// Destaque de Carteira › Visão: a posição registrada pelo gestor de carteira
-function heroCarteira(cart, opcoes) {
-  const p = posicao(cart);
-  const r = reserva(cart);
-  const [, mm, dd] = String(p.data).split('-');
-  const div = p.h.dividendos;
-  // v9.21: o patrimônio e a variação do mês estão no topo — aqui só o resto
-  return `<section class="cartao">
-    <p class="hero-sub">Posição de ${dd}/${mm}, ${p.h.atualizacoesApp?.at(-1)?.data === p.data ? 'atualizada no app' : 'registrada pelo gestor de carteira'}</p>
-    ${String(p.data).slice(0, 10) < hojeBrasil() ? blocoEstimativa(opcoes.estimativa, opcoes, cart) : ''}
-    <div class="chips">
-      ${r ? (r.atual >= r.alvo ? chip('bom', `Reserva de emergência completa · ${brl0(r.atual)}`) : chip('atencao', `Reserva ${brl0(r.atual)} de ${brl0(r.alvo)}`)) : ''}
-      ${typeof div === 'number' && div > 0 ? chip('info', `Dividendos no mês · ${brl0(div)}`) : ''}
-    </div>
-    ${opcoes.github ? `<div class="modelo-botoes">
-      <button type="button" class="botao-sec" data-modelo="parcial">Atualização parcial</button>
-      <button type="button" class="botao-sec" data-modelo="fechamento">Fechamento do mês</button>
-    </div>
-    <p class="nota">Monta o documento para colar na conversa da carteira no Claude.</p>` : ''}
-  </section>`;
-}
-
 function semCarteira(opcoes) {
   return `<section class="cartao dica-agente">
     <div class="cartao-topo"><h2>Carteira</h2></div>
@@ -1301,85 +323,6 @@ function semCarteira(opcoes) {
 const pct1 = v => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 // ---------- v8.8: orçamento, renda passiva, dólar mês a mês, assinaturas, metas, imposto de renda ----------
 const pctBr = v => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
-
-function orcamentoCartao(dados, ctx, opcoes = {}, compacto = false) {
-  const lista = orcamentoDoMes(dados, ctx);
-  if (!lista.length) return ''; // v9.1: sem convite vazio na tela (menu → Orçamento / Metas)
-  const mostrar = compacto ? lista.filter(o => o.pct >= 0.8).slice(0, 3) : lista;
-  if (compacto && !mostrar.length) return '';
-  // v9.5: uma linha por categoria (nome, gasto/limite, barra fina); quem passou ou está perto fica aberto, o resto
-  // numa dobra — antes eram 20 barras com uma frase cada ("muito poluído", Bruno)
-  const linhaO = o => `<li class="orc-linha tom-${o.tom}">
-    <div class="orc-topo"><span>${esc(o.nome)}</span><b>${brl0(o.gasto)}<small> / ${brl0(o.limite)}</small></b></div>
-    <div class="orc-barra"><i style="width:${Math.min(100, Math.round(o.pct * 100))}%"></i></div>
-    ${o.pct >= 1 ? `<small class="orc-nota">passou ${brl0(-o.sobra)}</small>` : o.pct >= 0.8 ? `<small class="orc-nota">sobram ${brl0(o.sobra)}</small>` : ''}
-  </li>`;
-  const acao = compacto ? '<button type="button" class="link" data-ir-aba="cartao/gastos">Ver</button>' : opcoes.github ? '<button type="button" class="link" data-orcamento>Editar</button>' : '';
-  if (compacto) return `<section class="cartao"><div class="cartao-topo"><h2>Orçamento: atenção</h2>${acao}</div><ul class="orc-lista">${mostrar.map(linhaO).join('')}</ul></section>`;
-  const atencao = lista.filter(o => o.pct >= 0.8); // o ritmo do começo do mês exagera (dia 7 × 4): fica fora
-  const ok = lista.filter(o => !atencao.includes(o));
-  const passou = lista.filter(o => o.pct >= 1).length;
-  const gasto = lista.reduce((t, o) => t + o.gasto, 0), limite = lista.reduce((t, o) => t + o.limite, 0);
-  const chave = 'orc:ok', aberto = (opcoes.abertos || new Set()).has(chave);
-  return `<section class="cartao orcamento">
-    <div class="cartao-topo"><h2>Orçamento do mês</h2>${acao}</div>
-    <p class="orc-resumo"><b>${brl0(gasto)}</b> de ${brl0(limite)} <span class="suave">· ${passou ? `${passou} ${passou === 1 ? 'passou' : 'passaram'}` : 'nenhuma passou'}${atencao.length - passou ? ` · ${atencao.length - passou} perto` : ''}</span></p>
-    <div class="orc-barra grossa"><i style="width:${Math.min(100, Math.round((gasto / (limite || 1)) * 100))}%"></i></div>
-    ${atencao.length ? `<ul class="orc-lista">${atencao.map(linhaO).join('')}</ul>` : ''}
-    ${ok.length ? `<details class="dobra" data-chave="${chave}"${aberto ? ' open' : ''}><summary>Dentro do limite <small class="suave">${ok.length}</small></summary><ul class="orc-lista">${ok.map(linhaO).join('')}</ul></details>` : ''}
-  </section>`;
-}
-
-function rendaPassivaCartao({ c }, dados, cart, compacto = false) {
-  const r = rendaPassiva(dados, cart, (c?.fixas || 0) + (c?.variaveis || 0));
-  if (!r) return '';
-  const itens = r.serie.slice(-6).map(x => ({ rotulo: mesCurto(x.mes), valor: Math.round(x.pct * 1000) / 10, classe: x.mes === r.atual.mes ? 'destaque' : 'suave', dica: `${mesCurto(x.mes)}: dividendos ${brl(x.dividendos)} ÷ despesas ${brl(x.custo)} = ${pctBr(x.pct)}` }));
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Renda passiva × custo de vida</h2>${compacto ? '<button type="button" class="link" data-ir-aba="carteira/renda">Ver</button>' : ''}</div>
-    <p class="mini-valor">${pctBr(r.atual.pct)}</p>
-    <p class="cartao-sub">das despesas de ${esc(mesCurto(r.atual.mes))} os dividendos já pagam (${brl0(r.atual.dividendos)} de ${brl0(r.atual.custo)}).</p>
-    ${compacto ? '' : `${colunas(itens, { altura: 140, formatoY: v => `${v}%` })}
-    ${r.necessario ? `<p class="nota">No rendimento dos últimos meses (${brl0(r.divMedio)} por mês), pagar o mês inteiro com dividendos pediria cerca de <b>${brl0(r.necessario)}</b> investidos. Renda fixa reinvestida não entra na conta.</p>` : ''}`}
-  </section>`;
-}
-
-function dolarMesAMesCartao(cart) {
-  const d = dolarMesAMes(cart);
-  if (!d || d.pontos.length < 2) return '';
-  const pts = d.pontos.slice(-12);
-  const itens = pts.map((p, i) => ({ rotulo: mesCurto(p.mes), valor: Math.round(p.pct * 10) / 10, classe: i === pts.length - 1 ? 'destaque' : 'suave', dica: `${mesCurto(p.mes)}: ${p.pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% em dólar (${brl(p.valor)})` }));
-  const ult = pts[pts.length - 1], prim = pts[0];
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Em dólar mês a mês</h2></div>
-    <p class="cartao-sub">${ult.pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% hoje · ${ult.pct >= prim.pct ? '+' : ''}${(ult.pct - prim.pct).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ponto${Math.abs(ult.pct - prim.pct) >= 2 ? 's' : ''} desde ${esc(mesCurto(prim.mes))}${d.alvo ? ` · meta ${d.alvo}%${d.prazo ? ` até ${esc(mesCurto(d.prazo))}` : ''}` : ''}</p>
-    ${colunas(itens, { altura: 140, formatoY: v => `${v}%`, referencia: d.alvo ? { valor: d.alvo } : null })}
-    ${d.alvo ? '<ul class="legenda horizontal"><li><i class="destaque"></i>% em dólar</li><li><i class="ref"></i>meta</li></ul>' : ''}
-  </section>`;
-}
-
-function metasCartao(cart, opcoes = {}, compacto = false) {
-  const lista = progressoMetas(cart, opcoes.hoje);
-  if (!lista.length) return ''; // v9.1: sem convite vazio na tela (menu → Orçamento / Metas)
-  const linhaM = m => {
-    const dentro = `<div class="bh-topo"><span>${esc(m.nome)}</span><b>${brl0(m.atual)}<small>de ${brl0(m.alvo)}</small></b></div>
-      ${medidor(m.pct, { classe: m.concluida ? 'bom' : 'destaque' })}
-      <p class="orc-nota">${m.concluida ? `${icTom('bom')}Meta alcançada` : `Faltam ${brl0(m.falta)}${m.porMes ? ` · ${brl0(m.porMes)} por mês até ${esc(mesCurto(m.prazo))}` : ''}`}${m.ligadosA && !compacto ? ` · ${esc(m.ligadosA.join(', '))}` : ''}</p>`;
-    return opcoes.github && !compacto ? `<li><button type="button" class="meta-linha" data-meta="${esc(m.id)}">${dentro}</button></li>` : `<li>${dentro}</li>`;
-  };
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Metas</h2>${compacto ? '<button type="button" class="link" data-ir-aba="carteira/visao">Ver</button>' : opcoes.github ? '<button type="button" class="link" data-meta="nova">Nova</button>' : ''}</div>
-    <ul class="barrash">${(compacto ? lista.slice(0, 3) : lista).map(linhaM).join('')}</ul>
-  </section>`;
-}
-
-function impostoRendaCartao(opcoes = {}) {
-  return `<section class="cartao link-extrato-cartao">
-    <button type="button" class="link-extrato" data-pacote-ir>
-      ${svg('<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/>')}
-      <span><b>Imposto de Renda</b><small>Dividendos, aportes, resgates e posição do ano num arquivo para o Claude ou o contador</small></span>
-    </button>
-  </section>`;
-}
 
 // ---------- conferência cruzada (caixa × carteira) ----------
 const pp = v => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
@@ -1505,52 +448,6 @@ function itensConferencia(m, dados, cart, ctx) {
   return itens;
 }
 
-function conferenciaCruzada(itens) {
-  if (!itens.length) return '';
-  const ordem = { ruim: 0, atencao: 1, info: 2, bom: 3 };
-  return `<section class="cartao">
-    <div class="cartao-topo"><h2>Caixa × carteira</h2></div>
-    <p class="cartao-sub">O app confere um painel contra o outro: o que um registra precisa bater com o outro.</p>
-    <div class="pn-alertas">${[...itens].sort((a, b) => ordem[a.tom] - ordem[b.tom]).map(i => `<div class="pn-alerta tom-${i.tom}">${icTom(i.tom)}<div><b>${esc(i.titulo)}</b><p>${i.texto}</p></div></div>`).join('')}</div>
-  </section>`;
-}
-
-// Sub-abas que têm um destaque do app antes dos blocos dos painéis
-const ANTES = {
-  'mes/geral': (m, dados, ctx, opcoes) => [secao(() => heroSaldo(m, ctx, opcoes))],
-  'mes/meses': (m, dados, ctx, opcoes) => [secao(() => mesesCaixa(m, opcoes.abertos))],
-  'mes/agenda': (m, dados, ctx, opcoes) => [secao(() => heroAgenda(m, dados, ctx)), secao(() => botoesContas(ctx, !!opcoes.github, 'agenda-v8'))],
-  'cartao/fatura': (m, dados, ctx, opcoes) => [secao(() => faturaHero(m, dados, ctx)), secao(() => composicaoCartao(dados, opcoes)), secao(() => projecaoCartao(m, dados))],
-  'cartao/parcelas': (m, dados, _ctx, opcoes) => [secao(() => proximasFaturas(m, dados, opcoes.abertos, !!opcoes.github)), secao(() => recorrentesCartao(dados, opcoes))],
-  'cartao/gastos': (m, dados, ctx, opcoes) => [secao(() => orcamentoCartao(dados, ctx, opcoes))],
-  'carteira/aloc': (m, dados, ctx, opcoes) => [opcoes.carteira ? secao(() => estrategiaCartao(opcoes.carteira, opcoes)) : '', opcoes.carteira ? secao(() => rendaFixaReal(opcoes.carteira, opcoes)) : '', opcoes.carteira ? secao(() => escadaCartao(opcoes.carteira, opcoes)) : ''],
-  'carteira/renda': (m, dados, ctx, opcoes) => [opcoes.carteira ? secao(() => rendaPassivaCartao(m, dados, opcoes.carteira)) : ''],
-  'carteira/futuro': (m, dados, ctx, opcoes) => [opcoes.carteira ? secao(() => dolarMesAMesCartao(opcoes.carteira)) : ''],
-  'mes/contas': (m, dados, ctx, opcoes) => [secao(() => linkExtrato()), secao(() => contasDoMes(dados, ctx, opcoes, m)), secao(() => agendadosFuturos(dados, opcoes)), secao(() => mesesFechadosCartao(dados, opcoes))],
-  'carteira/visao': (m, dados, ctx, opcoes) => [opcoes.carteira ? secao(() => heroCarteira(opcoes.carteira, opcoes)) : semCarteira(opcoes), opcoes.carteira ? secao(() => metasCartao(opcoes.carteira, { ...opcoes, hoje: ctx.hoje || opcoes.hoje })) : '', opcoes.carteira ? secao(() => movimentarCarteira(opcoes)) : ''],
-  'carteira/ativos': (m, dados, ctx, opcoes) => [opcoes.carteira ? secao(() => seusAtivos(opcoes.carteira, opcoes)) : '', opcoes.carteira ? secao(() => ganhosPerdas(opcoes.carteira, opcoes.abertos)) : ''],
-  'analises/saude': (m, dados, _ctx, opcoes) => [secao(() => scoreCartao(m)), secao(() => analisesAgente(dados, opcoes))],
-  'analises/conferir': (m, dados, ctx, opcoes) => [opcoes.carteira ? secao(() => conferenciaCruzada(itensConferencia(m, dados, opcoes.carteira, ctx))) : ''],
-};
-const DEPOIS = {
-  'mes/meses': (m, dados) => [secao(() => valoresConhecidos(dados)), secao(() => decimoTerceiro(dados))],
-  'carteira/renda': (m, dados, ctx, opcoes) => [opcoes.carteira ? secao(() => impostoRendaCartao(opcoes)) : ''],
-};
-
-// Explicações dos painéis ("Como o ciclo funciona", "Como ler isso"…) recolhidas num cartão só, no fim.
-function entenda(lista, abertos = new Set()) {
-  if (!lista.length) return '';
-  return `<section class="cartao entenda">
-    <div class="cartao-topo"><h2>${svg(ICONE_IDEIA)}Entenda</h2></div>
-    ${lista.map(b => {
-      const chave = `entenda:${b.titulo}`;
-      return `<details class="dobra pn-dobra" data-chave="${esc(chave)}"${abertos.has(chave) ? ' open' : ''}>
-        <summary><span class="pn-dobra-t">${esc(b.titulo)}</span></summary>
-        <div class="pn-dobra-c pn-p">${b.corpo}</div>
-      </details>`;
-    }).join('')}
-  </section>`;
-}
 
 // v9.17: o Claude deixou o fechamento pronto pelo conector (rascunho); nada foi para a família até o Bruno aplicar.
 // Depois de aplicar, o mesmo lugar mostra "Fechamento aplicado · Desfazer" por 2 dias (`aplicado` = IDB antesDoFechamento).
@@ -1705,267 +602,11 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
 export function htmlAba(aba, m, dados, opcoes = {}) {
   const ctx = contexto(dados, opcoes.agora || new Date());
   if (aba === 'mais') return maisCv(m, dados, ctx, opcoes); // v12.0
-  if (aba === 'inicio' || !SUBABAS[aba]) return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
-  // v9.26: cada tela é desenhada do zero; os blocos do painel (a leitura de antes) só em "Tudo do painel"
-  if (TELAS_CV[aba] && !opcoes.tudo) return TELAS_CV[aba](m, dados, ctx, opcoes);
-  let blocos = [];
-  try {
-    if (opcoes.doc) blocos = blocosDoPainel(opcoes.doc, { trocas: trocasDeGraficos(m, dados, ctx), abertos: opcoes.abertos, diaHoje: ctx.mesPassou ? 0 : ctx.diaHoje, pular: PULAR_DO_CAIXA });
-  } catch (e) {
-    console.warn('Tradução do painel indisponível:', e);
-  }
-  const v2 = { mes: abaMes, cartao: abaCartao, carteira: abaFuturo, analises: abaAnalises }[aba];
-  if (!blocos.length) return v2(m, dados, ctx, opcoes); // painel sem blocos reconhecíveis: telas da v2
-  const temCarteira = !!(opcoes.docCarteira && opcoes.carteira);
-  if (temCarteira) {
-    try {
-      blocos = blocos.concat(blocosDoPainel(opcoes.docCarteira, { trocas: trocasDaCarteira(opcoes.carteira, !!opcoes.github), abertos: opcoes.abertos, prefixo: 'c-', fonte: 'carteira', pular: PULAR_DA_CARTEIRA }));
-    } catch (e) {
-      console.warn('Tradução da carteira indisponível:', e);
-    }
-  }
-  // os blocos do painel de uma sub-aba, já na ordem e recolhidos
-  const doLugar = chave => {
-    let daqui = blocos.filter(b => lugarDoBloco(b, temCarteira) === chave);
-    if (aba === 'carteira') daqui = daqui.map((b, i) => ({ b, i })).sort((x, y) => pesoSecao(x.b) - pesoSecao(y.b) || x.i - y.i).map(x => x.b);
-    // v8.5: na Agenda, a lista do mês logo abaixo do destaque (os indicadores e o aviso do agente vêm depois)
-    if (chave === 'mes/agenda') daqui = daqui.map((b, i) => ({ b, i })).sort((x, y) => (y.b.html.includes('pn-agenda') - x.b.html.includes('pn-agenda')) || x.i - y.i).map(x => x.b);
-    if (chave === 'cartao/gastos') {
-      const peso = b => { const i = ORDEM_GASTOS.findIndex(re => re.test(b.titulo || '')); return i < 0 ? ORDEM_GASTOS.length : i; };
-      daqui = daqui.map((b, i) => ({ b, i })).sort((x, y) => peso(x.b) - peso(y.b) || x.i - y.i).map(x => x.b);
-    }
-    daqui = daqui.map(b => recolherBloco(b, opcoes.abertos));
-    return recolherSecoes(daqui, opcoes.abertos);
-  };
-  const lugar = aba !== 'carteira' ? doLugar : k => { const l = doLugar(k); return k === 'carteira/visao' ? [...l.filter(ehRoteiro), ...l.filter(b => !ehRoteiro(b))] : l; };
-  const args = [m, dados, ctx, { ...opcoes, carteira: temCarteira ? opcoes.carteira : null }];
-  if (opcoes.tudo) return `<div class="tudo-topo-cv"><button type="button" class="link-cv" data-tudo="">‹ Voltar</button><h2>Detalhes</h2><p>Tudo o que o painel do Claude mostra, por assunto. Toque num assunto para ir até ele, ou busque.</p></div>${tudoV10(aba, LEITURAS_V10[aba], lugar, opcoes.abertos, args)}`;
-  return leituraV10(LEITURAS_V10[aba], lugar, opcoes.abertos, VAZIO_V10[aba], args);
+  if (TELAS_CV[aba]) return TELAS_CV[aba](m, dados, ctx, opcoes);
+  return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
 }
 
-// Repaginação (v9.20–v9.24): cada destino é uma leitura só, de cima para baixo, juntando as sub-abas de antes —
-// tudo o que elas mostravam, inclusive os blocos do painel de cada uma. Grupo = [título, sub-aba, partes do app antes
-// dos blocos do painel, partes depois] (antes/depois: lista pronta ou função (m, dados, ctx, opcoes); sem eles, os
-// ANTES/DEPOIS da sub-aba). Título só onde há conteúdo, com âncora para os links (data-ir-aba) rolarem até ele; as
-// explicações de todas as partes vão juntas no Entenda do fim.
-export function leituraV10(grupos, doLugar, abertos, vazio, args = []) {
-  const parte = (f, padrao) => (typeof f === 'function' ? f(...args) : f || padrao?.(...args) || []);
-  const lugares = grupos.map(g => doLugar(g[1]));
-  return [
-    ...grupos.map(([titulo, chave, antes, depois], i) => {
-      const h = [...parte(antes, ANTES[chave]), ...lugares[i].filter(b => !b.explicacao).map(b => b.html), ...parte(depois, DEPOIS[chave])].filter(Boolean).join('');
-      return h ? `${titulo ? `<h3 class="secao-v10" id="v10-${chave.replace('/', '-')}">${titulo}</h3>` : ''}${h}` : '';
-    }),
-    entenda(lugares.flat().filter(b => b.explicacao), abertos),
-  ].filter(Boolean).join('') || `<section class="cartao"><p class="cartao-sub">${vazio}</p></section>`;
-}
-
-// v9.27 (pedido do Bruno: "Tudo do painel" estava feio): um índice limpo em vez da pilha de blocos. Cada sub-aba de
-// antes vira um grupo (com o nome dela); cada bloco do painel, uma linha (ícone, título, um resumo) que abre ali mesmo
-// (details — os controles do painel, simuladores e pago/a pagar continuam funcionando). Nada some.
-const textoLimpo = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-const IC_TUDO = {
-  tabela: '<path d="M4 6h16M4 12h16M4 18h16M9 6v12"/>',
-  grafico: '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>',
-  numeros: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
-  aviso: ICONE_IDEIA,
-  texto: '<path d="M5 6h14M5 11h14M5 16h9"/>',
-};
-// v10.0 (áudio do Bruno, 18/11: "coisas tão simples, não precisa ser segmentado"): pares do mesmo assunto viram uma linha
-// só — o segundo entra embaixo do primeiro, com o título dele. [o que entra, onde entra, título da linha]
-const JUNTAR_TUDO = [
-  [/^Aportes do mês/i, /^Consumo de patrimônio/i, 'Consumo de patrimônio e aportes do mês'],
-  [/^Custo médio/i, /^Eficiência da Renda Fixa/i, 'Renda fixa: eficiência, custo médio e retorno real'],
-  [/^Termômetro de longo prazo/i, /^Variação do patrimônio/i, 'Variação do patrimônio, do mês ao longo prazo'],
-];
-function juntarTudo(itens) {
-  for (const [de, em, titulo] of JUNTAR_TUDO) {
-    const a = itens.findIndex(it => de.test(it.titulo)), b = itens.findIndex(it => em.test(it.titulo));
-    if (a < 0 || b < 0) continue;
-    itens[b] = { ...itens[b], titulo, html: `${itens[b].html}<div class="junto-cv"><p class="junto-titulo">${esc(itens[a].titulo)}</p>${itens[a].html}</div>` };
-    itens.splice(a, 1);
-  }
-  return itens;
-}
-// blocos do painel que a tela nova já mostra inteiros (o mercado por ativo vira o carrossel das Análises)
-const REPETE_TELA_V10 = /class="mercado-acao"/;
-// v11.16 (T2): o saldo (o topo do Mês, com o acerto do banco), as categorias e as recorrentes (o Mês, editáveis) já estão nas telas
-const REPETE_TITULO_V10 = /^(Saldo em conta|Categorias do mês|Recorrentes no cartão)$/i;
-// "<section>…</section><section>…</section>" → um pedaço por cartão de primeiro nível (texto solto vai com o seguinte)
-function cartoesSoltos(html) {
-  const out = [];
-  let prof = 0, ini = 0;
-  for (const t of String(html).matchAll(/<(\/?)section\b[^>]*>/g)) {
-    if (!t[1]) prof++;
-    else if (--prof === 0) { out.push(html.slice(ini, t.index + t[0].length)); ini = t.index + t[0].length; }
-  }
-  const resto = html.slice(ini);
-  if (resto.trim()) out.push(resto);
-  return out;
-}
-function itemTudo(html, titulo) {
-  // bloco que a leitura recolhia ("Toque para abrir"): aqui a própria linha já abre — tira a dobra de dentro
-  const rec = String(html).match(/^\s*<details class="dobra"[^>]*>\s*<summary>[\s\S]*?<\/summary>([\s\S]*)<\/details>\s*$/);
-  if (rec) html = rec[1];
-  const t = titulo || textoLimpo(html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] || html.match(/class="(?:rotulo|pn-h|pn-dobra-t)"[^>]*>([\s\S]*?)<\/(?:p|b|span)>/)?.[1] || html.match(/class="link-extrato"[\s\S]*?<b>([\s\S]*?)<\/b>/)?.[1]) || 'Indicadores';
-  const sub = textoLimpo(html.match(/class="cartao-sub"[^>]*>([\s\S]*?)<\/p>/)?.[1] || html.match(/class="hero-sub"[^>]*>([\s\S]*?)<\/p>/)?.[1] || html.match(/class="link-extrato"[\s\S]*?<small>([\s\S]*?)<\/small>/)?.[1]);
-  const tipo = /pn-tab|<table|pn-registros/.test(html) ? 'tabela' : /<svg[^>]*class="[^"]*(grafico|g-)/.test(html) || /barrash|colunas|hero-grafico/.test(html) ? 'grafico'
-    : /class="tiles"|pn-solto/.test(html) ? 'numeros' : /pn-callout|pn-alerta|analise/.test(html) ? 'aviso' : 'texto';
-  let resumo = /^toque para abrir$/i.test(sub) ? '' : sub;
-  // v10.0 (o Bruno viu blocos "vazios"): sem nada além do título, o bloco diz isso em vez de abrir em branco
-  if (!/<(svg|canvas|input|select|textarea|button)\b/.test(html) && textoLimpo(html.replace(/<h2[^>]*>[\s\S]*?<\/h2>/, '').replace(/<p class="cartao-sub"[\s\S]*?<\/p>/, '')).replace(/[—–-]/g, '').trim().length < 3) {
-    html += '<p class="cv-nota vazio-cv">O painel do Claude não trouxe dados para este bloco agora. Se continuar assim, mande o Diagnóstico (menu → Configurações → Suporte) ou peça no próximo fechamento.</p>';
-    resumo ||= 'sem dados agora';
-  }
-  html = html.replace(/<li[^>]*>\s*<span[^>]*>\s*Saldo em conta hoje\s*<\/span>[\s\S]*?<\/li>/g, ''); // v11.16 (T2): o saldo é o do topo
-  html = html.replace(/>(\s*)([^<>]+?)(\s*)</g, (x, a, n, b) => (EM_PORTUGUES[n] ? `>${a}${EM_PORTUGUES[n]}${b}<` : x)); // v11.16 (T4)
-  // v9.29: aberto, o bloco não repete o nome da linha (título do aviso igual ao da linha) nem diz "Toque para abrir"
-  html = html.replace(/<p class="cartao-sub">\s*Toque para abrir\s*<\/p>/gi, '');
-  const igual = [...html.matchAll(/<(\w+) class="pn-h"[^>]*>([\s\S]*?)<\/\1>/g)].find(x => textoLimpo(x[2]).toLowerCase() === t.toLowerCase());
-  if (igual) html = html.replace(igual[0], '');
-  // dobra única (ou grupos da fatura) já vem aberta; várias dobras (ex.: ano a ano) ficam fechadas para tocar uma a uma
-  const varias = (html.match(/<details[^>]*class="[^"]*\bdobra\b/g) || []).length > 1;
-  return { titulo: t, sub: resumo.length > 90 ? `${resumo.slice(0, 88)}…` : resumo, tipo, html: html.replace(varias ? /<details(?![^>]*\sopen)([^>]*class="[^"]*comp-grupo[^"]*")/g : /<details(?![^>]*\sopen)([^>]*class="[^"]*(?:dobra|comp-grupo)[^"]*")/g, '<details open$1').replace(/<details(?=[^>]*class="[^"]*\bdobra\b)/g, varias ? '<details data-varias' : '<details data-unica') };
-}
-// v10.1 (19/11, o Bruno escolheu no quadro a junção dos modelos F e G): os assuntos no topo, cada um com o número que o
-// resume (tocar rola até ele), e embaixo os blocos do painel já abertos, agrupados por assunto — sem lista de títulos.
-// Assunto = [nome, títulos que caem nele, o número dele]; o bloco vai para o primeiro assunto cujo padrão casa com o
-// título e, sem nenhum, para o primeiro da lista (o que o Claude criar de novo aparece sempre). Aba sem assuntos: um por
-// sub-aba. O número: função (m, dados, ctx, opcoes) → { num, sub } ou numTudo(título do bloco, valor no texto dele, legenda)
-// — "{R}" é um valor em R$; um segundo grupo entra na legenda. Sem achar, o primeiro valor dos blocos do assunto.
-const RS_TUDO = '[−-]?\\s?R\\$\\s?[−-]?\\s?\\d[\\d.]*(?:,\\d+)?';
-const VALOR_TUDO = new RegExp(`${RS_TUDO}|[−+-]?\\d+(?:,\\d+)?\\s?%|\\d+\\s?\\/\\s?100`);
-const numTudo = (de, valor, sub) => ({ de, valor: valor ? new RegExp(valor.replace('{R}', `(${RS_TUDO})`), 'i') : VALOR_TUDO, sub });
-export const ASSUNTOS_TUDO = {
-  carteira: [
-    ['Desempenho', /score|ganhos e perdas|retorno|evolução de cada|^evolução$|variação|^mês a mês|renda fixa|raio-x|resumo do mês|^leitura/i, numTudo(/score/i, '', 'score da carteira')],
-    ['Renda', /dividend|renda passiva|quem paga|yield|imposto/i, numTudo(/dividendos projetados/i, '', 'dividendos do mês')],
-    ['Estratégia', /estratégia|alocação|exclui reserva|em dólar|alvo/i, (m, dados, ctx, o) => {
-      const { fiel } = saudeCarteira(alocacaoVsAlvo(o.carteira), reserva(o.carteira));
-      return fiel == null ? null : { num: `${fiel}%`, sub: 'fiel ao alvo' };
-    }],
-    ['Liquidez', /sacar|disponível|liquidez|resgat/i, numTudo(/disponível/i, 'D\\+0\\)\\s*{R}', 'cai na conta hoje')],
-    ['Futuro', /projeç|projetad|patrimônio hoje|ano a ano|aposentadoria/i, numTudo(/patrimônio projetado/i, ' a {R} em ([\\w/]+)', 'em')],
-    ['Plano', /roteiro|o que fazer|simulador de aporte|atenção|aportes? do mês|consumo/i, numTudo(/roteiro/i, '(\\d+ a fazer)', 'no roteiro')],
-  ],
-  cartao: [
-    ['Fatura', /compõe|fatura do ciclo|composição/i, numTudo(/fatura do ciclo/i, '', 'até agora')],
-    ['Quanto cabe', /posso gastar|orçamento|limite/i, (m, dados) => {
-      const limite = dados.regras?.limiteSaudavelItau || 0, itau = m.c?.itau || 0;
-      if (!limite) return null;
-      return itau > limite ? { num: `+${curtoTudo(brl(itau - limite))}`, sub: 'acima do limite' } : { num: curtoTudo(brl(limite - itau)), sub: 'ainda cabe no limite' };
-    }],
-    ['Fechamento', /fechamento|cenário/i, numTudo(/projeção de fechamento/i, 'ritmo atual {R}', 'no ritmo atual')],
-    ['Categorias', /categoria|cortar|gasto livre/i, (m, dados) => { // v11.16: a lista saiu daqui (está no Mês); a contagem vem do dado
-      const n = ((dados.despesasVariaveis || []).find(x => x.id === 'var-itau')?.categorias || []).filter(x => x.valor > 0).length;
-      return n ? { num: String(n), sub: 'categorias no mês' } : null;
-    }],
-    ['Recorrentes', /recorrente|assinatura|parcela/i, numTudo(/recorrentes/i, '', 'por mês')],
-    ['Histórico', /fatura por mês|histórico|mês anterior/i, numTudo(/fatura por mês/i, 'média: {R}', 'média por fatura')],
-  ],
-  mes: [
-    ['Saldo', /saldo|resgate necessário/i, (m, dados, ctx, o) => { // v11.16 (T2): o mesmo número do topo do Mês
-      const t = numerosDoTopo('mes', m, dados, o.carteira, o.agora || new Date());
-      return t.valor == null ? null : { num: curtoTudo(brl(t.valor)), sub: 'na conta hoje' };
-    }],
-    ['Resultado', /receitas ×|composição das despesas|resultado do mês/i, numTudo(/resultado do mês/i, 'resultado projetado {R}', 'projetado no mês')],
-    ['Agenda', /agenda do mês|salvar alterações|outros itens/i, (m, dados) => {
-      const a = proximasContas(m, dados).filter(x => x.valor < 0).reduce((s, x) => s - x.valor, 0);
-      return { num: curtoTudo(brl(a)), sub: 'a pagar até o fim do mês' };
-    }],
-    ['Contas', /entradas|saídas/i, numTudo(/entradas/i, '', 'entram no mês')],
-    ['Investir', /investiment|dividend|aporte/i, numTudo(/investimentos/i, 'já feito {R}', 'investido no mês')],
-    ['12 meses', /cada mês vai fechar|valores já conhecidos|13º|agendado|próximos meses|12 meses/i, m => {
-      const meses = m.p12?.meses?.length ? resumoMeses(m.p12.meses) : [];
-      return meses.length ? { num: curtoTudo(brl(meses.reduce((s, x) => s + x.sobra, 0) / meses.length)), sub: 'sobra média por mês' } : null;
-    }],
-  ],
-};
-// curto para caber no quadradinho: R$ sem centavos, "mil" de 10 mil para cima; o resto sem espaços sobrando
-export const curtoTudo = v => {
-  if (!/R\$/.test(v)) return v.replace(/\s+/g, v.includes('/') ? '' : ' ').trim();
-  const n = Number(v.replace(/[^\d,]/g, '').replace(',', '.')), s = /[−-]/.test(v) ? '−' : '';
-  return `${s}R$ ${n >= 10000 ? `${Math.round(n / 1000).toLocaleString('pt-BR')} mil` : Math.floor(n).toLocaleString('pt-BR')}`;
-};
-export function numeroTudo(itens, regra, args = []) {
-  try {
-    if (typeof regra === 'function') { const r = regra(...args); if (r?.num) return r; }
-    else if (regra) {
-      const it = itens.find(x => regra.de.test(x.titulo));
-      const v = it && textoLimpo(it.html).match(regra.valor);
-      if (v) return { num: curtoTudo(v[1] || v[0]), sub: v[2] ? `${regra.sub} ${v[2]}` : regra.sub };
-    }
-  } catch { /* sem o dado: o genérico abaixo */ }
-  for (const it of itens) {
-    const v = textoLimpo(it.html).match(VALOR_TUDO)?.[0];
-    if (v) return { num: curtoTudo(v), sub: it.titulo };
-  }
-  return { num: String(itens.length), sub: itens.length === 1 ? 'bloco' : 'blocos' };
-}
-export function tudoV10(aba, grupos, doLugar, abertos, args = []) {
-  const parte = (f, padrao) => (typeof f === 'function' ? f(...args) : f || padrao?.(...args) || []);
-  const nomes = Object.fromEntries((SUBABAS[aba] || []).map(([id, nome]) => [`${aba}/${id}`, nome]));
-  const lugares = grupos.map(g => doLugar(g[1]));
-  // peças do app: um bloco por cartão (contas do mês = entradas, saídas, investimentos…), sem os botões de lançar
-  const doApp = l => l.filter(Boolean).flatMap(cartoesSoltos).filter(h => !/class="cartao contas-acoes"|class="acoes-rapidas"/.test(h)).map(h => itemTudo(h));
-  const todos = grupos.flatMap(([, chave, antes, depois], i) => {
-    const itens = [
-      ...doApp(parte(antes, ANTES[chave])),
-      ...lugares[i].filter(b => !b.explicacao && !REPETE_TELA_V10.test(b.html || '')).map(b => itemTudo(b.html, b.titulo)),
-      ...doApp(parte(depois, DEPOIS[chave])),
-    ].filter(it => textoLimpo(it.html).length > 2 && !REPETE_TITULO_V10.test(it.titulo));
-    // a âncora antiga (v10-aba-sub) vai no primeiro bloco do grupo: os links "Ver todas" das telas continuam rolando até ele
-    return juntarTudo(itens).map((it, j) => ({ ...it, ancora: j ? '' : `v10-${chave.replace('/', '-')}`, nomeGrupo: nomes[chave] || 'Outros' }));
-  });
-  const defs = ASSUNTOS_TUDO[aba];
-  const assuntos = defs
-    ? defs.map(([nome, , regra]) => ({ nome, regra, itens: [] }))
-    : [...new Set(todos.map(it => it.nomeGrupo))].map(nome => ({ nome, itens: [] }));
-  for (const it of todos) {
-    const i = defs ? Math.max(0, defs.findIndex(([, re]) => re.test(it.titulo))) : assuntos.findIndex(a => a.nome === it.nomeGrupo);
-    assuntos[i].itens.push(it);
-  }
-  const cheios = assuntos.map((a, i) => ({ ...a, id: `tudo-${aba}-${i}` })).filter(a => a.itens.length);
-  const bloco = it => `${it.ancora ? `<span id="${it.ancora}"></span>` : ''}<section class="tudo-bloco"><h3>${esc(it.titulo)}</h3>${it.sub ? `<p class="tudo-sub">${esc(it.sub)}</p>` : ''}<div class="tudo-corpo">${it.html}</div></section>`;
-  const topo = cheios.length > 1 ? `<div class="assuntos-cv">${cheios.map(a => {
-    const { num, sub } = numeroTudo(a.itens, a.regra, args);
-    return `<button type="button" class="assunto-cv" data-ir-detalhe="v10-${a.id}"><span>${esc(a.nome)}</span><b${/^−/.test(num) ? ' class="cai"' : ''}>${esc(num)}</b><small>${esc(sub)}</small></button>`;
-  }).join('')}</div>` : '';
-  const partes = cheios.map(a => `<div class="tudo-assunto">${secaoCv(a.nome, { id: `v10-${a.id}`, contagem: a.itens.length })}${a.itens.map(bloco).join('')}</div>`);
-  const indice = `<div class="tudo-indice"><input type="search" class="campo" data-busca-tudo placeholder="Buscar em Detalhes…" aria-label="Buscar em Detalhes" autocomplete="off">${cheios.length > 1 ? `<nav class="tudo-chips" aria-label="Assuntos">${cheios.map(a => `<button type="button" data-ir-detalhe="v10-${a.id}">${esc(a.nome)}</button>`).join('')}</nav>` : ''}</div><p class="cv-nota tudo-nada" hidden>Nada encontrado nos Detalhes.</p>`;
-  // explicações fixas ("Como ler isso"): no fim, recolhidas — é o único lugar onde o texto fica atrás de um toque
-  const exp = lugares.flat().filter(b => b.explicacao);
-  if (exp.length) partes.push(`${secaoCv('Entenda', { contagem: exp.length })}<div class="tudo-lista">${exp.map((b, j) => `<details class="tudo-item" data-chave="tudo:entenda:${aba}:${j}"${abertos?.has(`tudo:entenda:${aba}:${j}`) ? ' open' : ''}><summary><span class="ic-tile">${svg(IC_TUDO.aviso)}</span><span class="li-txt"><b>${esc(b.titulo)}</b></span>${svg('<path d="m9 6 6 6-6 6"/>', 'tudo-seta')}</summary><div class="tudo-corpo"><div class="pn-p">${b.corpo}</div></div></details>`).join('')}</div>`);
-  // v11.20: os assuntos num contêiner próprio — no computador largo ele vira duas colunas, e o índice continua fixo em cima
-  return partes.length ? `${topo}${indice}<div class="tudo-colunas">${partes.join('')}</div>` : '<p class="cv-nota">Nada do painel sobre este assunto.</p>';
-}
-
-// v9.29: o que vai para "Tudo do painel" — um grupo por sub-aba de antes. As peças do app que as telas novas já mostram
-// inteiras (destaques, botões de lançar, metas, movimentar, ativos, nota, análises, mercado, conferência, 12 meses) ficam
-// de fora ([] = nenhuma); o resto (contas do mês com edição, recorrentes, estratégia, renda fixa…) continua aqui.
-export const LEITURAS_V10 = {
-  cartao: [
-    ['', 'cartao/fatura', (m, dados, ctx, opcoes) => [secao(() => composicaoCartao(dados, opcoes))]],
-    ['Por categoria', 'cartao/gastos'],
-    ['Próximas faturas', 'cartao/parcelas', (m, dados, ctx, opcoes) => [secao(() => recorrentesCartao(dados, opcoes))]],
-  ],
-  carteira: [
-    ['', 'carteira/visao', []],
-    ['Estratégia', 'carteira/aloc'],
-    ['Seus ativos', 'carteira/ativos', (m, dados, ctx, opcoes) => [opcoes.carteira ? secao(() => ganhosPerdas(opcoes.carteira, opcoes.abertos)) : '']],
-    ['Renda', 'carteira/renda'],
-    ['Evolução', 'carteira/futuro'],
-  ],
-  mes: [
-    ['', 'mes/geral', []],
-    ['Contas a pagar', 'mes/agenda', []],
-    ['Contas do mês', 'mes/contas', (m, dados, ctx, opcoes) => [secao(() => contasDoMes(dados, ctx, opcoes, m)), secao(() => agendadosFuturos(dados, opcoes)), secao(() => mesesFechadosCartao(dados, opcoes))]],
-    ['Próximos 12 meses', 'mes/meses', []],
-  ],
-  analises: [['', 'analises/saude', []], ['Mercado', 'analises/mercado'], ['Histórico', 'analises/historico'], ['Conferir caixa × carteira', 'analises/conferir', []]],
-};
-const VAZIO_V10 = { cartao: 'Nada no cartão por enquanto.', carteira: 'Nada nos investimentos por enquanto.', mes: 'Nada no caixa por enquanto.', analises: 'Nenhuma análise por enquanto.' };
-const ehRoteiro = b => /class="roteiro-n"|class="roteiro-cv"/.test(b.html || ''); // o bloco "steps" do painel, trocado por roteiroCarteira
+ // o bloco "steps" do painel, trocado por roteiroCarteira
 
 // ---------- v9.26: o redesenho "Carteira de cartões" (escolhido pelo Bruno em 15/11/2026; .impeccable/surfaces) ----------
 // Cada tela da interface nova é desenhada do zero com os componentes de carvao.js — o que importa vira um cartão que se
@@ -1990,7 +631,7 @@ const ORDEM_TOM = { ruim: 0, atencao: 1, bom: 2 };
 
 function investimentosCv(m, dados, ctx, o) {
   const cart = o.carteira, gh = !!o.github;
-  if (!cart) return `<span id="v10-carteira-visao"></span>${semCarteira(o)}${tudoDoPainelCv('carteira', 'O patrimônio')}`;
+  if (!cart) return `<span id="v10-carteira-visao"></span>${semCarteira(o)}`;
   const partes = ['<span id="v10-carteira-visao"></span>'], modelos = [];
   const aloc = alocacaoVsAlvo(cart);
   const merc = cart.analise_mercado?.ativos || [];
@@ -2071,7 +712,7 @@ function investimentosCv(m, dados, ctx, o) {
       acao('Valores', 'data-investir="valores"', '<path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/>'),
     ].join('')}</div><p class="links-cv">Com o Claude: ${linkCv('Atualização parcial', 'data-modelo="parcial"')} · ${linkCv('Fechamento do mês', 'data-modelo="fechamento"')}</p>`);
   }
-  partes.push(tudoDoPainelCv('carteira', 'Score, dividendos, renda fixa, simuladores e mais'), ...modelos); // a data da posição está no topo
+  partes.push(...modelos); // a data da posição está no topo
   return partes.join('');
 }
 
@@ -2144,7 +785,7 @@ function cartaoTelaCv(m, dados, ctx, o) {
         ${listaCv(rec.map(a => linhaCv({ icone: iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq'), titulo: a.nome, sub: `dia ${esc(a.dia ?? '?')}${a.foraDoMes === dados.periodo ? ' · fora deste mês' : ''}`, valor: esc(brl(a.valor)), attr: gh ? `data-assinatura="${a.i}"` : '' })))}
         ${gh ? `<p class="cv-nota">Toque numa recorrente para mudar o valor ou cancelar. ${linkCv('+ Nova recorrente', 'data-nova-recorrente')}</p>` : ''}`));
   }
-  partes.push(tudoDoPainelCv('cartao', 'Parcelas mês a mês, onde cortar, histórico e mais'), ...modelos);
+  partes.push(...modelos);
   return partes.join('');
 }
 
@@ -2157,18 +798,19 @@ function contasCv(m, dados, ctx, o) {
   const hoje = o.hoje || hojeBrasil();
   const aPagar = contas.filter(x => x.valor < 0).reduce((s, x) => s - x.valor, 0);
   const aEntrar = contas.filter(x => x.valor > 0).reduce((s, x) => s + x.valor, 0);
-  partes.push(secaoCv(aEntrar ? 'Contas e entradas' : 'Contas a pagar', { id: 'v10-mes-agenda', contagem: contas.length || null, link: linkCv('O mês inteiro', 'data-tudo="mes" data-tudo-secao="mes-contas"') }));
+  partes.push(secaoCv(aEntrar ? 'Contas e entradas' : 'Contas a pagar', { id: 'v10-mes-agenda', contagem: contas.length || null, link: linkCv('O mês inteiro', 'data-extrato-abrir') }));
+  const todas = o.abertos?.has('contas-mes');
   partes.push(blocoCv(ctx.mesPassou
     ? `<p class="cv-nota">O mês virou — as contas de ${esc(MESES[ctx.mes - 1])} ficam no fechamento com o Claude.</p>`
     : contas.length
-      ? `<p class="cv-resumo"><b>${esc(brl(aPagar))}</b> a pagar${aEntrar ? ` · <b class="sobe">${esc(brl(aEntrar))}</b> a entrar` : ''} até o fim do mês</p>${listaCv(contas.slice(0, 5).map(x => {
+      ? `<p class="cv-resumo"><b>${esc(brl(aPagar))}</b> a pagar${aEntrar ? ` · <b class="sobe">${esc(brl(aEntrar))}</b> a entrar` : ''} até o fim do mês</p>${listaCv(contas.slice(0, todas ? contas.length : 5).map(x => {
         const pode = gh && x.item && PAGAVEIS.includes(x.lista);
         return linhaCv({
           icone: diaCv(x.dia, semanaDe(x.data), x.data === hoje), titulo: nomeCurto(x.desc), sub: x.valor > 0 ? 'a receber' : 'a pagar',
           valor: `${x.valor > 0 ? '+' : ''}${esc(brl(Math.abs(x.valor)))}`, attr: pode ? `data-conta="${esc(x.lista)}|${esc(x.item)}"` : '',
           acao: pode ? { rotulo: x.valor > 0 ? 'Recebi' : 'Paguei', attr: `data-pagar="${esc(x.lista)}|${esc(x.item)}"`, icone: CHECK } : null,
         });
-      }))}${contas.length > 5 ? linkCv(`Ver todas (${contas.length})`, 'data-tudo="mes" data-tudo-secao="mes-agenda"') : ''}`
+      }))}${contas.length > 5 && !todas ? linkCv(`Ver todas (${contas.length})`, 'data-abrir="contas-mes"') : ''}`
       : '<p class="cv-nota">Nada a pagar até o fim do mês.</p>'));
   if (gh) partes.push(acoesCv([{ rotulo: '+ Entrada', attr: 'data-nova-conta="receita"' }, { rotulo: '+ A pagar', attr: 'data-nova-conta="despesa"' }, { rotulo: '+ Investir', attr: 'data-investir="aporte"' }]));
   partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), titulo: 'Extrato do mês', sub: 'Busque em tudo: contas, cartão e investimentos', attr: 'data-extrato-abrir' })]), 'compacto'));
@@ -2181,7 +823,7 @@ function mesesCv(m, modelos) {
   const meses = m.p12?.meses?.length ? resumoMeses(m.p12.meses) : [];
   if (meses.length) {
     const media = meses.reduce((s, x) => s + x.sobra, 0) / meses.length;
-    partes.push(secaoCv('Próximos 12 meses', { id: 'v10-mes-meses', link: linkCv('Detalhes', 'data-tudo="mes" data-tudo-secao="mes-meses"') }),
+    partes.push(secaoCv('Próximos 12 meses', { id: 'v10-mes-meses' }),
       `<p class="cv-resumo fora">Sobra média <b class="${media < 0 ? 'cai' : ''}">${esc(brl(media))}</b> por mês</p>`,
       carrosselCv(meses.map((x, i) => {
         modelos.push(detalheCv(`det-mes-${i}`, x.label, `${linhasDet([['Entra', esc(brl(x.entra))], ['Sai', esc(brl(-x.sai))], ['Sobra do mês', esc(brl(x.sobra))], ['Começar o mês com', esc(brl(x.colchao)), 'a conta desce antes do salário'], x.vermelho ? ['Vermelho no dia', String(x.minDia)] : null])}${x.fora?.length ? `<p class="cv-nota">Fora do comum: ${x.fora.map(e => esc(nomeCurto(e.desc))).join(', ')}.</p>` : ''}`));
@@ -2277,7 +919,7 @@ function mesCv(m, dados, ctx, o) {
     <div class="mf11 mf11-cartao">${resumoCartao}${secao(() => cartaoTelaCv(m, dados, ctx, o))}</div>
     <div class="mf11 mf11-cat">${blocoCv(`${barrasAlvoCv(linhasCat)}${orc.length ? '<p class="cv-legenda"><i></i>gasto<em></em>orçamento · a cor avisa antes: no ritmo, vai passar, passou</p>' : '<p class="cv-nota">Sem orçamento por categoria — defina em menu › Orçamento para o app avisar antes de passar.</p>'}`)}</div>
     <div class="mf11 mf11-conta"><span id="v10-mes-contas"></span>${secao(() => contasDoMes(dados, ctx, o, m))}</div></section>`);
-  partes.push(tudoDoPainelCv('mes', 'Agenda, contas do mês, gráficos e projeções'), ...modelos);
+  partes.push(...modelos);
   return partes.join('');
 }
 
@@ -2318,7 +960,7 @@ function patrimonioCv(m, dados, ctx, o) {
       return `<button type="button" class="tm11 tm11-${i % 7} ${d > 0.5 ? 'acima' : d < -0.5 ? 'abaixo' : ''}" style="left:${(r.x / W * 100).toFixed(2)}%;top:${(r.y / H * 100).toFixed(2)}%;width:${(r.w / W * 100).toFixed(2)}%;height:${(r.h / H * 100).toFixed(2)}%" data-detalhe="det-classe-${i}" aria-label="${esc(l.nome)}: ${pct1v(l.pct)}, alvo ${pct1v(l.alvo)}">
         ${r.w < 58 || r.h < 46 ? '' : pequeno ? `<b class="num">${pct1v(l.pct)}</b><small>${esc(l.nome.split(' ')[0])}</small>` : `<span>${esc(l.nome)}</span><b class="num">${pct1v(l.pct)}</b><small>${nota}</small>`}</button>`;
     }).join('');
-    partes.push(secaoCv('Onde está o dinheiro', { id: 'v10-carteira-aloc', link: linkCv('Ordem e gatilhos', 'data-tudo="carteira" data-tudo-secao="carteira-aloc"') }),
+    partes.push(secaoCv('Onde está o dinheiro', { id: 'v10-carteira-aloc' }),
       `<div class="mapa11">${tiles}</div><ul class="mapa11-lista">${linhas.map((l, i) => `<li><button type="button" data-detalhe="det-classe-${i}"><i class="tm11-${i % 7}"></i><span>${esc(l.nome)}</span><b class="num">${pct1v(l.pct)}</b><small class="num">${esc(brl0(l.atual))}</small></button></li>`).join('')}</ul><p class="cv-legenda mapa11-leg">cada retângulo do tamanho do que vale · toque para ver os ativos e o alvo</p>`,
       gh ? acoesCv([{ rotulo: 'Revisar estratégia', attr: 'data-revisar-estrategia' }, { rotulo: 'Pesquisar ativo', attr: 'data-pesquisar=""' }]) : '');
   }
@@ -2565,7 +1207,7 @@ function analisesCv(m, dados, ctx, o) {
   }
   const hist = secao(() => fechadosCv(dados));
   if (hist) partes.push(secaoCv('Meses fechados', { id: 'v10-analises-historico' }), blocoCv(hist));
-  partes.push(tudoDoPainelCv('analises', 'Leitura automática, radar de risco, histórico e mais'), ...modelos);
+  partes.push(...modelos);
   return partes.join('');
 }
 

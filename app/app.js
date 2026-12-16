@@ -1,6 +1,6 @@
 import { b64, cifrar, decifrar, derivarBruta, gerarSenha, importarChave, novoSal, ITERACOES } from './cofre.js';
 import { banco } from './banco.js';
-import { aplicarDados, extrairDados, lerArquivo, mesBonito, remendarMotor, resumo } from './painel.js';
+import { aplicarDados, extrairDados, lerArquivo, mesBonito, remendarMotor, remendosFora, resumo } from './painel.js';
 import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
 import { ligarOrdenar } from './ordenar.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from './feedback.js';
@@ -37,7 +37,7 @@ import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, m
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 
-const VERSAO_APP = '12.2.0';
+const VERSAO_APP = '12.3.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -320,7 +320,14 @@ const SONDA = '<script>window.__errosPainel=[];'
   + '<\/script>';
 const comSonda = html => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + SONDA) : SONDA + html);
 // v11.6.5: o valor de um mês que vem informado no app entra na projeção do painel (só no cálculo; lancamentos.js)
-const comConhecidos = html => { try { const d = extrairDados(html), d2 = conhecidosNaProjecao(d), h = remendarMotor(html); return d2 === d ? h : aplicarDados(h, d2); } catch { return html; } };
+// v12.2.1: o painel novo do Claude mudou o código que o app remenda → a projeção pode ter perdido salário, 13º ou recorrentes
+function avisarRemendos(fora) {
+  estado.remendosFora = fora;
+  if (!fora.length || !estado.github || estado.remendosAvisados === fora.join('|')) return; // só para quem publica, uma vez
+  estado.remendosAvisados = fora.join('|');
+  aviso({ titulo: 'A projeção pode estar incompleta', detalhe: `O painel novo do Claude mudou e o app não conseguiu incluir: ${fora.join(', ')}. Mande o Diagnóstico (menu › Configurações › Suporte) para o Claude.` }, { erro: true, fixo: true });
+}
+const comConhecidos = html => { try { avisarRemendos(remendosFora(html)); const d = extrairDados(html), d2 = conhecidosNaProjecao(d), h = remendarMotor(html); return d2 === d ? h : aplicarDados(h, d2); } catch { return html; } };
 
 // Categorias editadas (v6.3) ficam no painel (categoriasApp); a cópia no aparelho cobre um painel novo do agente
 // que venha sem elas: o app continua mostrando a lista do Bruno e a devolve ao painel no próximo lançamento.
@@ -563,19 +570,18 @@ function abrirAportePlano() {
 function renderizarApp(aba, { remendo = false } = {}) {
   const anterior = estado.aba;
   estado.aba = ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais'].includes(aba) ? aba : 'inicio';
-  // v11.1: na Meia-noite o Cartão mora no Mês (filtro Cartão); o "Tudo do painel" do cartão ainda abre a tela dele
-  if (estado.aba === 'cartao' && estado.tudo !== 'cartao') { estado.aba = 'mes'; estado.mesSel = { ...estado.mesSel, 'mes-filtro': 'cartao' }; }
+  // v11.1: na Meia-noite o Cartão mora no Mês (filtro Cartão)
+  if (estado.aba === 'cartao') { estado.aba = 'mes'; estado.mesSel = { ...estado.mesSel, 'mes-filtro': 'cartao' }; }
   const sub = estado.sub[estado.aba] || subPadrao(estado.aba);
   const r = $('resumo');
   // v9.11: seletor de mês em Caixa e Cartão; fora do mês atual a tela é a do mês escolhido (fechado ou projeção)
   const comMes = ['mes', 'cartao'].includes(estado.aba) && estado.dados && estado.motor;
   if (comMes && estado.mesVer && (estado.mesVer === estado.dados.periodo || !mesesDoSeletor(estado.dados, estado.motor).includes(estado.mesVer))) estado.mesVer = null; // mês virou ou saiu da projeção
   const outroMes = comMes && estado.mesVer;
-  if (estado.tudo && estado.tudo !== estado.aba) estado.tudo = null; // trocou de tela: sai do "Tudo do painel"
   const cabeca = htmlTopoCarvao(numerosDoTopo(estado.aba, estado.motor, estado.dados, estado.cart.dados, new Date()), { esconder: valoresEscondidos() });
   const html = `<div class="app-conteudo v10">${cabeca}<section class="folha-v10">${comMes ? seletorMes(estado.dados, estado.motor, outroMes) : ''}
     <main class="app-aba">${outroMes ? telaDoMes(estado.aba, outroMes, estado.motor, estado.dados, { github: estado.github, hoje: hojeBrasil() }) : htmlAba(estado.aba, estado.motor, estado.dados, {
-      github: estado.github, sub, abertos: estado.abertos, doc: estado.frame?.contentDocument, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesSel: estado.mesSel, tudo: estado.tudo === estado.aba,
+      github: estado.github, sub, abertos: estado.abertos, doc: estado.frame?.contentDocument, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesSel: estado.mesSel,
       docCarteira: estado.cart.frame?.contentDocument, carteira: estado.cart.dados, estimativa: estimativaAtual(), cdiHist: estado.cdiHist?.cdi, gatilhos: valoresGatilhos(),
       desde: estado.desde, ligados: { itau: !!estado.pluggy, binance: !!estado.binance }, organizar: !!estado.organizarRelance,
     })}</main></section></div>
@@ -743,7 +749,6 @@ function ligarApp(r) {
     if (el.dataset.agendaItem) return abrirDaAgenda(el.dataset.agendaItem);
     if (el.dataset.agendaCalc !== undefined) return explicarCalculado(el.dataset.agendaCalc);
     if (el.dataset.proxy === '#btnExport') return abrirLevarClaude();
-    if (el.hasAttribute('data-ajustar-caixa')) return ajustarCaixa(el);
     if (el.hasAttribute('data-conferir-banco')) return abrirConferirBanco();
     if (el.dataset.compra) return abrirCompra(Number(el.dataset.compra));
     if (el.dataset.conta) return abrirConta(el.dataset.conta);
@@ -770,11 +775,6 @@ function ligarApp(r) {
       return;
     }
     if (el.dataset.irDetalhe) return document.getElementById(el.dataset.irDetalhe)?.scrollIntoView({ block: 'start' }); // v11.16: só rola, sem redesenhar
-    if (el.dataset.tudo !== undefined) { // v9.26: "Tudo do painel" de cada tela (a leitura de antes) e a volta
-      estado.tudo = el.dataset.tudo || null;
-      if (el.dataset.tudoSecao) estado.irSecao = el.dataset.tudoSecao;
-      return renderizarApp(estado.tudo || estado.aba); // v11.1: o Tudo do Cartão abre de dentro do Mês
-    }
     if (el.classList.contains('v10-aba') && r.classList.contains('abas-curtas') && matchMedia('(max-width: 959px)').matches) return mostrarAbas(true); // v12.2: a pílula abre a barra
     if (el.dataset.aba || el.dataset.irAba) {
       const [aba, sub] = (el.dataset.aba || el.dataset.irAba).split('/');
@@ -1632,7 +1632,7 @@ async function configHtml() {
     ${estado.instalar ? itemMenu('instalar', 'instalar', 'Instalar na tela inicial', 'Abre como app, sem barra do navegador') : ''}
     ${DEMO ? '' : estado.github ? `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Token do GitHub', token)}` : `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Configurar publicação', 'Só no celular de quem lança (token do GitHub)')}`}
     <p class="grupo">Suporte</p>
-    ${itemMenu('diagnostico', 'lupa', 'Diagnóstico', estado.diagnostico ? 'Houve um problema ao desenhar o painel' : 'Versão, publicação e erros — mande quando algo não funcionar')}
+    ${itemMenu('diagnostico', 'lupa', 'Diagnóstico', estado.diagnostico ? 'Houve um problema ao desenhar o painel' : estado.remendosFora?.length ? 'A projeção pode estar incompleta' : 'Versão, publicação e erros — mande quando algo não funcionar')}
     ${estado.conteudo ? itemMenu('paineisTeste', 'enviar', 'Baixar os painéis para testes', 'Os dois painéis vão para Downloads, para o Claude Code testar') : ''}
     ${estado.resumoOk && estado.vista === 'resumo' ? itemMenu('painel', 'resumo', 'Ver o arquivo do agente', 'O painel como o agente gerou — só para conferência') : ''}
     <div class="zona-perigo"><p class="grupo">Zona de perigo</p>
@@ -3399,8 +3399,7 @@ function abrirTrazerAparelho() {
 async function abrirFeedback() {
   const lista = (await banco.ler('feedback').catch(() => null)) || [];
   const r = $('resumo');
-  // v11.5: a aba da barra (o Tudo do Cartão não está na barra: vale o título do topo) e, se for o caso, o Tudo do painel
-  const tela = estado.vista === 'resumo' ? [r.querySelector('.abas .aba.on span')?.textContent || r.querySelector('.topo-oi b')?.textContent, estado.tudo ? 'Detalhes' : ''].filter(Boolean).join(' › ') : 'painel original';
+  const tela = estado.vista === 'resumo' ? r.querySelector('.abas .aba.on span')?.textContent || r.querySelector('.topo-oi b')?.textContent || '' : 'painel original';
   const pendentes = lista.filter(f => !f.enviado);
   const folha = abrirFolha(`
     <h2>Ideias e feedback</h2>
@@ -3511,41 +3510,12 @@ function igualarPatrimonio() {
     .catch(e => aviso(e.message, { erro: true, fixo: true }));
 }
 
-// ---------- v7.2: o que só simula × o que grava ----------
-// Simuladores do painel (12 meses, "posso gastar", aporte) mudam só a tela: o app os marca para não confundir.
-// O acerto com o saldo do banco ganha o botão que grava a diferença.
-const SIMULADORES = '[data-proxy*="proj12Scenario"], [data-proxy*="simDecisoes"], [data-proxy="#simValor"], [data-proxy="#simModo"], [data-proxy="#sim-valor"]';
+// v12.3: sem o Detalhes, as telas não têm mais blocos do painel (selo de simulação, "Gerar JSON", acerto pelo #recSaldo);
+// o "Conferir com o saldo do banco" do Mês é a folha abrirConferirBanco.
 function extrasDaTela(r) {
   marcarPendencias();
   ligarCarrosseis(r); // v9.26: o cartão que encaixa acende em brasa
-  for (const el of r.querySelectorAll(SIMULADORES)) {
-    const cartao = el.closest('section') || el.parentElement;
-    if (!cartao || cartao.querySelector('.selo-sim')) continue;
-    cartao.insertAdjacentHTML('afterbegin', '<p class="selo-sim">Simulação — mexer aqui não muda os seus dados</p>');
-  }
-  // "Salvar alterações / Gerar JSON" do painel: no app tudo já grava sozinho — o botão leva para o Claude
-  const exportar = r.querySelector('[data-proxy="#btnExport"]');
-  const cartaoExp = exportar?.closest('section');
-  if (cartaoExp && !cartaoExp.dataset.ajustado) {
-    cartaoExp.dataset.ajustado = '1';
-    cartaoExp.classList.add('so-quem-publica'); // o Rafael não marca nada: o cartão não faz sentido para ela
-    exportar.textContent = 'Levar para o Claude';
-    const h = cartaoExp.querySelector('h2');
-    if (h) h.textContent = 'Fechamento com o Claude';
-    for (const p of cartaoExp.querySelectorAll('p')) if (/JSON|Drive/i.test(p.textContent)) p.textContent = 'O que você marca na agenda já fica salvo e vai para a família. No fim do mês, leve o caixa para o Claude fechar.';
-  }
-  if (!estado.github) r.classList.add('so-consulta');
-  else r.classList.remove('so-consulta');
-  const saldo = r.querySelector('[data-proxy="#recSaldo"]');
-  const caixa = saldo?.closest('section');
-  caixa?.querySelector('.acertar-banco')?.remove();
-  if (!saldo || !estado.github || !estado.dados || !saldo.value.trim()) return; // campo vazio não é "saldo zero"
-  const v = lerValor(saldo.value);
-  if (!Number.isFinite(v)) return;
-  const dif = Math.round((v - naContaHoje().valor) * 100) / 100;
-  if (Math.abs(dif) < 0.05) return;
-  caixa.insertAdjacentHTML('beforeend', `<div class="acertar-banco"><button type="button" class="btn prim" data-ajustar-caixa="${v}">Ajustar o caixa: ${dif > 0 ? 'entrada' : 'saída'} de ${brlTexto(Math.abs(dif))} hoje</button>
-    <p class="nota">Lança a diferença para o caixa bater com o banco agora. No fechamento, o Claude acha a origem.</p></div>`);
+  r.classList.toggle('so-consulta', !estado.github);
 }
 
 // Agenda: pago/a pagar de verdade no celular de quem publica (o Rafael só vê)
@@ -3619,18 +3589,6 @@ function abrirConferirBanco() {
   });
 }
 
-async function ajustarCaixa(el) {
-  const saldo = Number(el.dataset.ajustarCaixa);
-  el.disabled = true;
-  try {
-    await aplicarLancamento(x => acertarComBanco(x, { saldo, aLiquidar: naContaHoje().aLiquidar }, hojeBrasil()), `Caixa ajustado ao saldo do banco (${brlTexto(saldo)})`);
-  } catch (e) {
-    aviso(e.message, { erro: true, fixo: true });
-  } finally {
-    el.disabled = false;
-  }
-}
-
 // ---------- v7.3: nada fica parado sem aviso ----------
 // Lançamento que não publicou fica só neste celular: a faixa no topo mostra o motivo até publicar.
 // Só depois de um envio que falhou de verdade — durante um envio normal a mudança também está "só aqui" por alguns
@@ -3685,6 +3643,7 @@ async function textoDiagnostico() {
     desfazer: ((await banco.ler('desfazer')) || []).length,
     ultimosLancamentos: hist,
     painel: estado.diagnostico || 'sem erros',
+    remendosDoMotorFora: estado.remendosFora || [], // v12.2.1: ver remendosFora (painel.js)
     // v9.6: abertura e fluidez (tempos em ms desde que o app começou a abrir)
     abertura: {
       tipo: performance.getEntriesByType?.('navigation')?.[0]?.type || null,
@@ -4729,19 +4688,6 @@ function prepararAmbiente() {
   });
   ligarDicas($('resumo'));
   // v11.15: Organizar a faixa do Hoje (a ordem fica neste aparelho)
-  // v11.16 (T1): a busca dos Detalhes esconde os blocos (e assuntos) que não têm o texto; não redesenha nada
-  $('resumo').addEventListener('input', e => {
-    if (!e.target.matches('[data-busca-tudo]')) return;
-    const q = norm(e.target.value);
-    let algum = false;
-    for (const a of document.querySelectorAll('#resumo .tudo-assunto')) {
-      let tem = false;
-      for (const b of a.querySelectorAll('.tudo-bloco')) { const ok = !q || norm(b.textContent).includes(q); b.hidden = !ok; tem ||= ok; }
-      a.hidden = !tem; algum ||= tem;
-    }
-    const nada = document.querySelector('#resumo .tudo-nada');
-    if (nada) nada.hidden = algum;
-  });
   ligarOrdenar($('resumo'), { grupo: '.rl11.organizando', item: '.rl11-item', aoMudar: ids => {
     try { localStorage.setItem('lastro-ordem-relance', JSON.stringify(ids)); } catch { /* sem armazenamento */ }
     if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'hoje', ids), 'Ordem da faixa do Hoje', { quieto: true }).catch(e => aviso(e.message, { erro: true })); // v11.25: vai para os outros aparelhos
