@@ -47,14 +47,6 @@ html.lastro{
 .lastro .topo h1{font-size:27px;font-weight:700;letter-spacing:-.025em;line-height:1.05;margin:0}
 
 /* ===== sub-abas: pílulas numa faixa presa no topo ===== */
-.lastro .subabas{gap:6px;padding:8px 16px;margin:0 -16px 12px;border:0;border-radius:0;
-  background:color-mix(in srgb, var(--bg) 86%, transparent);overflow-x:auto;scrollbar-width:none}
-.lastro .subabas::-webkit-scrollbar{display:none}
-.lastro .subabas button{flex:0 0 auto;min-height:38px;padding:0 15px;border-radius:99px;font-size:14px;font-weight:620;color:var(--ink-2);background:var(--card);
-  transition:background-color .25s var(--v8-ease),color .25s var(--v8-ease)}
-.lastro .subabas button.on{background:var(--accent-soft);color:var(--accent-ink);box-shadow:none}
-
-@media (max-width:380px){.lastro .subabas button{padding:0 12px;font-size:13.5px}}
 
 /* ===== barra de abas presa embaixo; "+" no meio para quem publica ===== */
 .lastro .abas{left:0;right:0;bottom:0;max-width:none;height:calc(66px + var(--base));padding:0 max(8px, calc((100vw - 560px) / 2)) var(--base);
@@ -70,13 +62,10 @@ html.lastro{
 
 .lastro .resumo{padding-bottom:calc(var(--base) + 100px)}
 .lastro .aviso{bottom:calc(var(--base) + 84px)}
-.lastro .resumo.abas-fora ~ .aviso{bottom:calc(var(--base) + 16px)}
-.lastro .resumo.abas-fora .abas{transform:translateY(calc(100% + 24px))}
 
 /* ===== superfícies ===== */
 .lastro .app-aba{gap:12px}
-.lastro .cartao,.lastro .pn-solto{border:0;border-radius:var(--v8-raio);padding:18px 18px 18px;box-shadow:var(--sombra)}
-.lastro .pn-solto{padding:4px}
+.lastro .cartao{border:0;border-radius:var(--v8-raio);padding:18px 18px 18px;box-shadow:var(--sombra)}
 
 /* destaque: um número grande, uma frase, as pílulas; brilho de brasa no canto (igual em todos os tons) */
 .lastro .hero,.lastro .hero[class*="tom-"]{padding:20px 20px 18px;
@@ -107,7 +96,6 @@ html.lastro{
 .lastro .acao-txt p{color:var(--ink-2)}
 .lastro .pn-callout{background:linear-gradient(180deg, color-mix(in srgb, var(--tom) 9%, var(--card)) 0%, var(--card) 80%);border-radius:var(--v8-raio);padding:16px 18px;box-shadow:var(--sombra)}
 .lastro .pn-callout > .ic{width:34px;height:34px;padding:7px;border-radius:12px;background:color-mix(in srgb, var(--tom) 16%, transparent);flex:none;margin-top:0}
-.lastro .pn-cartao .pn-callout{background:var(--card-2);box-shadow:none;border-radius:16px}
 .lastro .pn-callout .pn-h{font-family:var(--display);font-weight:650;font-size:16px;letter-spacing:-.01em;line-height:1.3}
 .lastro .entenda,.lastro .dica-agente{background:transparent;border:1px dashed color-mix(in srgb, var(--ink) 16%, transparent);box-shadow:none}
 
@@ -142,31 +130,23 @@ html.lastro{
 .lastro .pn-hoje{margin:18px 0 2px;font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
 .lastro .pn-passados{border-radius:16px}
 /* a instrução do painel ("toque no status…") sobra: a linha do tempo já mostra o que tocar */
-.lastro .pn-cartao:has(.pn-agenda) > :is(.cartao-sub,.pn-longo){display:none}
 .lastro .cat-rapida{border:0;background:var(--card-2)}
 .lastro .cat-rapida.on{background:var(--accent-soft)}
 
 /* ===== indicadores, barras, tabelas ===== */
-.lastro .pn-solto .tiles{gap:0;background:none;border-radius:20px}
-.lastro .pn-solto .tile{padding:14px 15px}
-.lastro .pn-solto .tile:nth-child(n+3){border-top:1px solid var(--line)}
-.lastro .pn-solto .tile:nth-child(odd):not(:last-child){border-right:1px solid var(--line)}
 .lastro .tile{border-radius:16px}
 .lastro .tile .rotulo{font-size:12.5px}
 .lastro .tile-valor{font-size:21px;font-weight:650;letter-spacing:-.02em}
-.lastro .mini-valor{font-size:24px;font-weight:650}
 .lastro .pn-grande{font-weight:700}
 .lastro :is(.medidor,.bh-trilho){height:7px}
 .lastro .bh-topo span{font-weight:560}
-.lastro .barrash,.lastro .alocacao{gap:13px}
+.lastro .barrash{gap:13px}
 .lastro .pn-registros > li,.lastro .mercado > li{border-radius:18px}
 .lastro .pn-ver-mais{background:transparent;border-top:1px solid var(--line);border-radius:0;margin-top:8px;min-height:46px}
-.lastro .pn-solto .pn-ver-mais{border-radius:0 0 20px 20px}
 .lastro .pn-rolagem .pn-opcao{border:0;background:var(--card-2)}
 .lastro .pn-rolagem .pn-opcao.on{background:var(--ink);color:var(--bg)}
 .lastro .segmento,.lastro .escolha{background:var(--card-2);border-radius:16px}
 .lastro .segmento .pn-opcao.on,.lastro .escolha button.on{background:var(--accent-soft);color:var(--accent-ink);box-shadow:none}
-.lastro .score-anel b{font-weight:700}
 
 /* ===== botões e campos ===== */
 .lastro .btn,.lastro .botao-sec{border-radius:18px;transition:transform .25s var(--v8-mola),background-color .2s}
@@ -256,7 +236,7 @@ html.lastro{
 .lastro .g-col{transform-box:fill-box;transform-origin:50% 100%;animation:v8-coluna .55s var(--v8-mola) .1s both}
 .lastro .g-col.neg{transform-origin:50% 0}
 @keyframes v8-coluna{from{transform:scaleY(0)}}
-.lastro .medidor i,.lastro .bh-trilho i,.lastro .empilhada i,.lastro .mam-barra i{transform-origin:left;animation:v8-enche .7s var(--v8-ease) .12s both}
+.lastro .medidor i,.lastro .bh-trilho i,.lastro .empilhada i{transform-origin:left;animation:v8-enche .7s var(--v8-ease) .12s both}
 @keyframes v8-enche{from{transform:scaleX(0)}}
 .lastro .anel-valor{animation:v8-veu .7s ease-out .1s both}
 .lastro .resumo.sem-anim :is(.g-linha,.g-serie,.g-area,.g-col,.medidor i,.bh-trilho i,.empilhada i,.mam-barra i,.anel-valor){animation:none}
@@ -269,19 +249,14 @@ html.lastro{
 
 /* ===== computador (≥960px): barra lateral; o "+" vira o primeiro botão dela ===== */
 @media (min-width:960px){
-  .lastro .abas,.lastro .resumo.abas-fora .abas{left:16px;top:16px;bottom:16px;right:auto;width:var(--lateral);height:auto;padding:18px 12px;
+  .lastro .abas{left:16px;top:16px;bottom:16px;right:auto;width:var(--lateral);height:auto;padding:18px 12px;
     border:0;border-radius:24px;background:var(--card);box-shadow:var(--sombra);transform:none}
   .lastro .abas::before{order:-1}
   .lastro .abas .aba::before{display:none}
   .lastro .abas .aba{order:1;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;height:48px;padding:0 14px;font-size:15px;border-radius:14px}
   .lastro .abas .aba .ic{width:22px;height:22px}
   .lastro .aba.on{background:var(--accent-soft)}
-  
-  
-  
-  
-  .lastro .subabas{margin:0 0 14px;padding:0;background:none}
-  .lastro .aviso,.lastro .resumo.abas-fora ~ .aviso{bottom:24px}
+  .lastro .aviso{bottom:24px}
   .lastro .folha.folha-discar{background:var(--card);pointer-events:auto;padding:22px;overflow-y:auto}
   .lastro .folha-discar .so-leitor{position:static;width:auto;height:auto;clip:auto;margin-bottom:14px}
   .lastro .discar-op{box-shadow:none;background:var(--card-2)}
@@ -293,7 +268,7 @@ html.lastro{
 .lastro .conta-pagar{min-height:36px}
 @media (prefers-contrast: more){
   html.lastro{--muted:var(--ink-2);--line:color-mix(in srgb, var(--ink) 28%, transparent)}
-  .lastro .cartao,.lastro .pn-solto{border:1px solid var(--line)}
+  .lastro .cartao{border:1px solid var(--line)}
 }
 
 @media (prefers-reduced-motion: reduce){
@@ -306,7 +281,6 @@ html.lastro{
 .lastro .contas-mes li.com-acao{display:flex;align-items:center;gap:8px}
 .lastro .contas-mes li.com-acao .rec-linha{flex:1;min-width:0}
 .lastro .contas-mes li.com-acao .conta-pagar{flex:none}
-.lastro .hero .hero-acao{margin-top:14px;width:100%}
 
 /* v9.5: "o valor novo vale para" e campos lado a lado */
 .duas-colunas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -316,41 +290,15 @@ html.lastro{
 .lastro .linha-botao:active{opacity:.7}
 
 /* v9.5: orçamento enxuto */
-.lastro .orc-resumo{margin:2px 0 8px;font-size:15px}
-.lastro .orc-barra{height:4px;border-radius:99px;background:var(--line);overflow:hidden}
-.lastro .orc-barra.grossa{height:8px;margin-bottom:12px}
-.lastro .orc-barra i{display:block;height:100%;border-radius:inherit;background:var(--dado)}
-.lastro .orc-lista{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.lastro .orcamento details .orc-lista{margin-top:10px}
-.lastro .orc-topo{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;margin-bottom:5px}
-.lastro .orc-topo b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.lastro .orc-topo small{color:var(--muted);font-weight:500}
-.lastro .orc-nota{display:block;margin-top:4px;color:var(--muted);font-size:12.5px}
-.lastro .orc-linha.tom-ruim .orc-barra i{background:var(--ruim)}
-.lastro .orc-linha.tom-ruim .orc-nota{color:var(--ruim-txt,var(--ruim))}
-.lastro .orc-linha.tom-atencao .orc-barra i{background:var(--atencao)}
 .lastro .recorrentes-mes{margin-top:6px}
 .lastro .recorrentes-mes summary{display:flex;align-items:center;gap:8px}
 .lastro .recorrentes-mes summary > span{flex:1;min-width:0}
-.lastro .ativo-dir{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap}
-.lastro .ativo-dir small{font-size:12px;font-weight:600}
 .lastro .ruim-txt{color:var(--ruim-txt)}
 .lastro .acoes-ativo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .lastro .acoes-ativo .btn{margin:0}
 /* v9.5: estratégia — barra da alocação com o alvo marcado */
-.lastro .est-barra{position:relative;height:6px;border-radius:99px;background:var(--line)}
-.lastro .est-barra i{display:block;height:100%;border-radius:inherit;background:var(--dado)}
-.lastro .est-barra i[class*="tom-"]{background:var(--tom)}
-.lastro .est-barra em{position:absolute;top:-4px;width:2px;height:14px;margin-left:-1px;background:var(--ink);border-radius:2px}
 
 /* v9.7: pontos a rever no plano (Estratégia) e prazo de resgate na folha do ativo */
-.lastro .pontos-plano{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.lastro .pontos-plano .rotulo{font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
-.lastro .pontos-plano ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.lastro .pontos-plano li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:12px;border-radius:16px;background:var(--tom-soft)}
-.lastro .pontos-plano li .ic{color:var(--tom);width:20px;height:20px;margin-top:1px}
-.lastro .pontos-plano li b{display:block;font-size:14.5px;font-weight:650;color:var(--ink);margin-bottom:3px}
-.lastro .pontos-plano li small{display:block;font-size:13px;line-height:1.45;color:var(--ink-2)}
 .lastro .resgate-prazo{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:center;margin:4px 0 14px;padding:12px 14px;border-radius:16px;background:var(--card-2)}
 .lastro .resgate-prazo .etapa-ic{width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent-ink)}
 .lastro .resgate-prazo .etapa-ic .ic{width:20px;height:20px}
@@ -359,13 +307,6 @@ html.lastro{
 .lastro .estrategia .acoes-ativo .btn.prim{grid-column:1/-1}
 
 /* v9.8: escada (quando o dinheiro fica disponível) e simulador de troca na renda fixa */
-.lastro .escada-degrau summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;list-style:none;padding:10px 0}
-.lastro .escada-corpo{min-width:0}
-.lastro .escada-degrau summary::-webkit-details-marker{display:none}
-.lastro .escada-topo{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:8px;font-size:14.5px}
-.lastro .escada-topo b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.lastro .escada-topo small{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:4px}
-.lastro .escada-rotulo{font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px}
 .lastro .sim-resultado{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 10px}
 .lastro .sim-resultado > div{padding:14px;border-radius:16px;background:var(--card-2);min-width:0}
 .lastro .sim-resultado > div.melhor{background:var(--bom-soft);box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--bom) 55%, transparent)}
@@ -414,8 +355,6 @@ html.lastro{
 .lastro .itau-inv select.campo,.lastro .itau-inv .lista-esc{margin:0}
 
 /* v9.9.6: tabela com 3 colunas de valor (sem o "R$" nas células) e a barra de abas que só desliza (sem ficar transparente) */
-
-@media (prefers-reduced-motion:no-preference){.lastro .resumo.abas-fora .abas{opacity:1}}
 .lastro .nov-tipo{display:inline-block;margin:0 6px 3px 0;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:1px;background:var(--accent-soft);color:var(--accent-ink)}
 .lastro .nov-tipo.correcao{background:color-mix(in srgb,var(--info) 18%,transparent);color:var(--ink)}
 .lastro .nov-versao > ul{margin-top:6px}
@@ -425,11 +364,7 @@ html.lastro{
 .lastro .m12 > summary{list-style:none;cursor:pointer;border-top:0}
 .lastro .m12 > summary::-webkit-details-marker{display:none}
 .lastro .m12[open] > summary{background:var(--accent-soft);border-radius:12px}
-.lastro .mam-nota{grid-column:2 / -1;display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12.5px;font-weight:550}
-.lastro .mam-nota .ic{width:14px;height:14px}
 .lastro .m12 > .linhas{margin:6px 6px 10px}
-.lastro .m12-evs{font-size:13px}
-.lastro .m12-evs small{color:var(--muted);font-weight:500}
 /* v9.9.12: o menu do "+" sai com movimento; ações de cada passo do roteiro */
 @keyframes v8-opcao-sai{to{opacity:0;transform:translateY(26px) scale(.96)}}
 .lastro .folha-discar.saindo .discar-op{animation:v8-opcao-sai .18s ease-in both;animation-delay:calc((4 - var(--i)) * 18ms)}
@@ -507,13 +442,6 @@ html.lastro{
 html.demo body::before{content:"Demonstração · dados fictícios";position:fixed;z-index:60;top:calc(env(safe-area-inset-top,0px) + 4px);left:50%;transform:translateX(-50%);padding:3px 12px;border-radius:99px;background:color-mix(in srgb,var(--marca) 85%,#000);color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.02em;pointer-events:none;white-space:nowrap}
 
 /* v9.13: ordem dos aportes da estratégia, com Pausar/Retomar */
-.lastro .est-ordens{list-style:none;margin:0;padding:0;display:block}
-.lastro .est-ordens li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px;color:var(--ink)}
-.lastro .est-ordens li:last-child{border-bottom:0}
-.lastro .est-ordens .n{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px}
-.lastro .est-ordens li.pausado span{color:var(--muted)}
-.lastro .est-ordens li.pausado .t{text-decoration:line-through}
-.lastro .est-ordens .link{flex:none;width:auto;padding:4px 0;min-height:32px}
 
 /* v9.13: cartão "Hoje" — a linha leva para a tela do assunto; o botão ao lado faz a ação na hora */
 .hoje .destaques li{display:flex;align-items:center;gap:10px}
@@ -522,9 +450,6 @@ html.demo body::before{content:"Demonstração · dados fictícios";position:fix
 /* v9.15: a faixa da demonstração cobria o título da tela */
 html.demo.lastro .topo{padding-top:26px}
 /* v9.15: o que o gráfico do saldo já conta sem estar confirmado */
-.lastro .hero-pendente{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--ink-2)}
-.lastro .hero-pendente svg{flex:none;margin-top:2px}
-.lastro .hero-pendente .link{display:inline;padding:0;margin:0;min-height:0;font-size:inherit}
 /* v9.16: resumo da semana */
 .lastro .resumo-semana .rs-total{margin:2px 0 10px;color:var(--ink-2)}
 .lastro .resumo-semana .rs-total b{display:block;font-family:var(--display);font-size:30px;font-weight:700;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -612,7 +537,6 @@ html.lastro .resumo.compacto .topo-mini { opacity: 1; visibility: visible; }
 /* o conteúdo sobe como uma folha por cima do topo */
 html.lastro .folha-v10 { position: relative; z-index: 6; margin-top: -26px; padding: 12px 16px 120px; border-radius: 28px 28px 0 0; background: var(--v10-chao); }
 html.lastro .folha-v10::before { content: ''; display: block; width: 36px; height: 4px; margin: 0 auto 12px; border-radius: 9px; background: #3a322c; }
-html.lastro .folha-v10 .subabas { position: static; }
 
 /* barra de vidro flutuante com o ＋ no meio */
 /* v11.22 (o Bruno, de novo: a aba ativa ficava maior que as outras e encostava no ＋): cada aba ganha a mesma fatia da
@@ -631,7 +555,6 @@ html.lastro .v10-nav .v10-aba.on svg { color: var(--cv-brasa-tx); background: rg
 html.lastro .v10-mais { justify-self: center; width: 54px; height: 54px; margin: 0; border-radius: 50%; display: grid; place-items: center; color: var(--cv-tinta);
   background: var(--v10-brasa); border: 0; }
 html.lastro .v10-mais svg { width: 24px; height: 24px; stroke-width: 2.4; }
-html.lastro .resumo.abas-fora .v10-nav { transform: translate(-50%, calc(100% + 24px + var(--base, 0px))); }
 
 /* números que sobem e caem: âmbar e coral (nunca verde) */
 html.lastro .s, html.lastro .sobe { color: var(--v10-sobe); }
@@ -705,7 +628,6 @@ html.lastro .comp-legenda-v10 li.cai, html.lastro .comp-legenda-v10 li.cai b { c
 html.lastro .ritmo-v10 { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--v10-linha); font-size: 14px; font-weight: 600; color: var(--v10-tx); }
 html.lastro .ritmo-v10.cai { color: var(--v10-cai); }
 html.lastro .ritmo-v10 small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 500; color: var(--v10-mut); }
-html.lastro .secao-v10 { margin: 26px 4px 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--v10-mut); }
 
 /* v9.23 (etapa 6): a abertura — a marca no anel em brasa, a saudação e a digital embaixo */
 html.lastro #trava { background: radial-gradient(120% 70% at 50% 0%, #2a1609 0%, var(--v10-chao) 60%); }
@@ -772,22 +694,17 @@ html.lastro :is(.folha-v10, #folha) :is(.ruim, .neg, .ruim-txt) { color: var(--v
 html.lastro :is(.folha-v10, #folha) .linhas li { border-top-color: var(--v10-linha); color: var(--v10-tx2); font-size: 14px; padding: 11px 0; }
 html.lastro :is(.folha-v10, #folha) :is(.linhas b, .rec-linha b, .bh-topo b, .orc-topo b, .pn-dia-v b, .mam-linha b, .conta-valor, .legenda b) { font-family: var(--display); font-weight: 650; color: var(--v10-tx); }
 html.lastro :is(.folha-v10, #folha) .rec-linha { border-color: var(--v10-linha); padding-top: 11px; padding-bottom: 11px; }
-html.lastro :is(.folha-v10, #folha) .rec-nome small, html.lastro :is(.folha-v10, #folha) .bh-topo small, html.lastro :is(.folha-v10, #folha) .orc-topo small { color: var(--v10-mut); }
+html.lastro :is(.folha-v10, #folha) .rec-nome small, html.lastro :is(.folha-v10, #folha) .bh-topo small { color: var(--v10-mut); }
 /* barras: finas, âmbar; atenção = brasa; problema = coral */
 html.lastro :is(.folha-v10, #folha) :is(.bh-trilho, .orc-barra, .est-barra, .mam-barra) { height: 6px; border-radius: 9px; background: rgba(var(--cv-creme-rgb), .07); }
 html.lastro :is(.folha-v10, #folha) :is(.bh-trilho, .orc-barra, .est-barra, .mam-barra) > i { border-radius: 9px; background: var(--dado); }
-html.lastro :is(.folha-v10, #folha) .orc-barra.grossa { height: 8px; }
 html.lastro :is(.folha-v10, #folha) .tom-atencao :is(.orc-barra, .bh-trilho) > i { background: var(--v10-brasa); }
 html.lastro :is(.folha-v10, #folha) .tom-ruim :is(.orc-barra, .bh-trilho) > i { background: var(--v10-cai); }
-html.lastro :is(.folha-v10, #folha) .est-barra > em { background: var(--v10-tx); width: 2px; }
 /* números soltos do painel (tiles) */
 html.lastro :is(.folha-v10, #folha) .tile { background: var(--v10-fundo2); border-radius: 16px; padding: 12px 13px; }
 html.lastro :is(.folha-v10, #folha) .tile-valor { font: 700 18px/1.15 var(--display); color: var(--v10-tx); }
 html.lastro :is(.folha-v10, #folha) .tile-valor.bom { color: var(--v10-sobe); }
 html.lastro :is(.folha-v10, #folha) .tile-pe { color: var(--v10-mut); }
-html.lastro .folha-v10 .pn-solto { padding: 4px; }
-html.lastro .folha-v10 .pn-solto .tiles { background: var(--v10-linha); gap: 1px; }
-html.lastro .folha-v10 .pn-solto .tile { background: var(--v10-bloco); border-radius: 0; }
 /* pílulas */
 html.lastro :is(.folha-v10, #folha) .chip { background: var(--v10-fundo2); border: 1px solid var(--v10-linha); color: var(--v10-tx2); font-size: 12.5px; font-weight: 600; padding: 5px 11px 5px 8px; }
 html.lastro :is(.folha-v10, #folha) .pn-pill { background: var(--v10-fundo2); color: var(--v10-tx2); border-radius: 99px; }
@@ -917,7 +834,7 @@ html.lastro .lista-cv { list-style: none; margin: 0; padding: 0; }
 /* v11.32 (o Bruno: "esteticamente tá feio", lista esticada na largura toda do computador, o valor longe do nome): cada
    quadro da tela é um contêiner; lista em quadro de 720 px ou mais vira duas colunas, como dois celulares lado a lado.
    Regra para telas novas: CLAUDE.md › Visual. */
-html.lastro :is(.app-aba > *, .tudo-assunto) { container-type: inline-size; }
+html.lastro .app-aba > * { container-type: inline-size; }
 @container (min-width: 720px) {
   html.lastro :is(.lista-cv, .barras-cv):has(> li:nth-child(2)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
   html.lastro :is(.lista-cv, .barras-cv) > li:nth-child(2) { border-top: 0; }
@@ -945,11 +862,6 @@ html.lastro .dia-cv { flex: none; width: 40px; height: 44px; border-radius: 13px
   background: var(--v10-fundo2); color: var(--v10-tx); line-height: 1.05; }
 html.lastro .dia-cv b { font: 700 16px var(--display); } html.lastro .dia-cv small { font-size: 12px; color: var(--v10-mut); }
 html.lastro .dia-cv.hoje { box-shadow: inset 0 0 0 1.5px var(--v10-brasa); } html.lastro .dia-cv.hoje small { color: var(--cv-brasa-tx); }
-
-html.lastro .numeros-cv { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-html.lastro .numeros-cv span { display: block; font-size: 12.5px; color: var(--v10-mut); }
-html.lastro .numeros-cv b { display: block; margin-top: 4px; font: 700 24px/1.1 var(--display); letter-spacing: -.02em; color: var(--v10-tx); }
-html.lastro .numeros-cv small { display: block; margin-top: 3px; font-size: 12px; color: var(--v10-mut); }
 html.lastro .acoes-cv { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
 html.lastro .acoes-cv button { min-height: 44px; padding: 0 16px; border-radius: 99px; font: 650 14px var(--sans); color: var(--v10-tx); background: var(--v10-fundo2); border: 1px solid var(--v10-linha); }
 html.lastro .acoes-cv button.principal { color: var(--cv-tinta); background: var(--v10-brasa); border-color: transparent; }
@@ -984,8 +896,6 @@ html.lastro .passo-cv .passo-txt .li-seta { width: 16px; height: 16px; flex: non
 html.lastro .passo-cv .passo-txt > span:last-of-type { flex: 1; }
 html.lastro .barras-cv.compacto .ba-rot > span:last-child { white-space: normal; overflow: visible; line-height: 1.25; } /* nome longo quebra em 2 linhas, não corta */
 html.lastro .passo-cv .passo-txt b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
-
-html.lastro .numeros-cv > div:only-child { grid-column: 1 / -1; }
 html.lastro .cv-resumo b.sobe { color: var(--v10-sobe); }
 html.lastro .cv-texto { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--v10-tx2); }
 html.lastro .cv-texto b { color: var(--v10-tx); }
@@ -1006,14 +916,6 @@ html.lastro .cartao-cv.meta { width: 196px; }
    resumo, seta que gira); aberto, o bloco entra liso dentro da linha — sem repetir o título e sem cartão dentro de cartão */
 
 /* v10.1 — Tudo do painel = modelos F + G: assuntos com o número no topo (3 por linha), blocos já abertos embaixo */
-html.lastro .assuntos-cv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
-html.lastro .assunto-cv { display: flex; flex-direction: column; gap: 4px; min-height: 96px; padding: 12px; text-align: left; border-radius: 20px;
-  background: var(--v10-bloco); border: 1px solid var(--v10-linha); color: var(--v10-tx); font: inherit; cursor: pointer; }
-html.lastro .assunto-cv span { font-size: 12px; color: var(--v10-tx2); }
-html.lastro .assunto-cv b { font: 800 17px/1.1 var(--display); letter-spacing: -.02em; color: var(--cv-ambar); overflow-wrap: anywhere; }
-html.lastro .assunto-cv b.cai { color: var(--v10-cai); }
-html.lastro .assunto-cv small { margin-top: auto; font-size: 12px; line-height: 1.3; color: var(--v10-mut); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-html.lastro .assunto-cv:focus-visible { outline: 2px solid var(--cv-brasa-tx); outline-offset: 2px; }
 /* v11.18: o código de "Levar para outro aparelho" */
 html.lastro .codigo-levar { margin: 18px 0 8px; text-align: center; font: 800 40px/1.1 var(--display); letter-spacing: .08em; color: var(--v10-tx); }
 /* v11.16 (T1): índice fixo dos Detalhes — busca e atalhos dos assuntos ficam no topo ao rolar */
@@ -1101,8 +1003,6 @@ html.lastro .topo-pilulas span.tom-atencao svg { color: var(--v10-brasa); } html
   html.lastro .v10-nav .v10-aba.on svg { animation: v10-acende-ic .35s cubic-bezier(.16, 1, .3, 1); }
   @keyframes v10-sobe-bloco { from { opacity: 0; transform: translateY(14px) scale(.98); } }
   @keyframes v10-acende-ic { 0% { transform: scale(.7); } 100% { transform: none; } }
-  html.lastro .tudo-seta { transition: transform .25s cubic-bezier(.16, 1, .3, 1), color .2s; }
-  html.lastro .tudo-item[open] > .tudo-corpo { animation: v10-abre .3s cubic-bezier(.16, 1, .3, 1); }
   @keyframes v10-abre { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   html.lastro .cartao-cv::before, html.lastro .cartao-cv::after { transition: opacity .4s cubic-bezier(.16, 1, .3, 1); }
   html.lastro .carrossel-cv > div:nth-child(2) { animation-delay: 60ms; } html.lastro .carrossel-cv > div:nth-child(n+3) { animation-delay: 110ms; }
@@ -1172,8 +1072,7 @@ html.lastro .cartao-cv.classe-outro::before { background: linear-gradient(140deg
    não podem ser partidas entre colunas. O celular não muda (tudo aqui dentro da media query). ===== */
 @media (min-width: 960px) {
   html.lastro { --lateral: 232px; }
-  html.lastro .resumo { padding: 24px 32px 56px calc(var(--lateral) + 48px); }
-  html.lastro .tudo-indice { top: 22px; } /* v11.16: a rolagem tem 24px de espaço em cima; fica logo abaixo do .topo-mini */
+  html.lastro .resumo { padding: 24px 32px 56px calc(var(--lateral) + 48px); } /* v11.16: a rolagem tem 24px de espaço em cima; fica logo abaixo do .topo-mini */
   html.lastro .app-conteudo.v10 { max-width: 880px; margin: 0 auto; }
   html.lastro .app-aba { display: block; columns: auto; }
   html.lastro .topo-carvao { border-radius: 28px; padding: 22px 28px 52px; border: 1px solid rgba(var(--cv-brasa-rgb), .35); }
@@ -1185,7 +1084,7 @@ html.lastro .cartao-cv.classe-outro::before { background: linear-gradient(140deg
   /* os gráficos crescem com a largura (o texto junto): na tela larga, ficam do tamanho de leitura */
   html.lastro .grafico-cv { max-width: 640px; margin-inline: auto; }
   /* barra lateral */
-  html.lastro .abas.v10-nav, html.lastro .resumo.abas-fora .abas.v10-nav { left: 16px; top: 16px; bottom: 16px; right: auto; width: var(--lateral); height: auto; max-width: none;
+  html.lastro .abas.v10-nav { left: 16px; top: 16px; bottom: 16px; right: auto; width: var(--lateral); height: auto; max-width: none;
     transform: none; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 18px 12px; border-radius: 24px; box-shadow: none; opacity: 1; pointer-events: auto; }
   html.lastro .abas.v10-nav::before { order: -1; color: var(--v10-tx); }
   html.lastro .v10-nav .v10-aba { order: 1; width: auto; height: 48px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; border-radius: 14px; }
@@ -1208,20 +1107,16 @@ html.lastro .cartao-cv.classe-outro::before { background: linear-gradient(140deg
 }
 
 /* v10.0 (áudio do Bruno, 18/11): o roteiro da carteira — por dia, com o valor e o "Feito"; os feitos numa linha que abre */
-html.lastro .roteiro-cv .cv-barra { margin: 4px 0 6px; }
 html.lastro .passo-dia-cv { margin: 16px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cv-brasa-tx); }
 html.lastro .passo-dia-cv.cai { color: var(--v10-cai); }
 html.lastro .passo-n-cv { flex: none; width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font: 700 13px var(--display); color: var(--cv-ambar); background: var(--v10-fundo2); }
 html.lastro .passo-n-cv.feito { color: var(--v10-mut); }
 html.lastro .passo-nota-cv { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; line-height: 1.45; }
-html.lastro .roteiro-cv .li-txt .link-cv { display: inline-block; margin-top: 4px; font-size: 12.5px; color: var(--v10-mut); }
 html.lastro .feitos-cv { margin-top: 14px; border-top: 1px solid var(--v10-linha); }
 html.lastro .feitos-cv > summary { padding: 12px 0 4px; font-size: 13.5px; font-weight: 600; color: var(--v10-tx2); cursor: pointer; list-style: none; }
 html.lastro .feitos-cv > summary::-webkit-details-marker { display: none; }
 html.lastro .feitos-cv > summary::after { content: " ›"; color: var(--v10-mut); }
 html.lastro .feitos-cv[open] > summary::after { content: " ⌄"; }
-html.lastro .junto-cv { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--v10-linha); }
-html.lastro .junto-titulo { margin: 0 0 8px; font: 650 14.5px var(--display); color: var(--v10-tx); }
 
 /* v10.0 — revisão final de design (impeccable, 7/10 → ajustes) */
 html.lastro .topo-assinatura { top: auto; bottom: -44px; right: -36px; } /* a marca d'água saía atrás do ⋯ */
@@ -1623,11 +1518,8 @@ label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin:0 0
 .resumo[hidden] ~ .abas{display:none}
 /* some enquanto a tela rola (nos dois sentidos) e volta ao parar (app.js → ligarBarraAbas) */
 .abas{transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .28s ease;will-change:transform}
-.resumo.abas-fora .abas{transform:translateY(calc(100% + 18px + var(--base)));opacity:0;pointer-events:none;
-  transition:transform .3s cubic-bezier(.55,0,.75,.2),opacity .22s ease .06s}
 .aviso{transition:bottom .3s ease}
-.resumo.abas-fora ~ .aviso{bottom:calc(var(--base) + 16px)}
-@media (prefers-reduced-motion:reduce){.abas,.resumo.abas-fora .abas{transition:opacity .15s}.resumo.abas-fora .abas{transform:none}}
+@media (prefers-reduced-motion:reduce){.abas{transition:opacity .15s}}
 .aba{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;border-radius:18px;color:var(--muted);font-size:11px;font-weight:600;padding:0}
 .aba .ic{width:23px;height:23px}
 .aba.on{color:var(--accent-ink);background:var(--accent-soft)}
@@ -1676,12 +1568,6 @@ details summary::-webkit-details-marker{display:none}
 .recolhido{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .recolhido.aberto{display:block}
 
-.dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-
-.mini-valor{font-size:23px;font-weight:720;letter-spacing:-.02em;margin:0 0 8px}
-
-.minigrafico{display:block;width:100%;height:44px}
-
 .contas{list-style:none;margin:6px 0 0;padding:0}
 .contas li{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 .contas li:first-child{border-top:0}
@@ -1702,21 +1588,13 @@ details summary::-webkit-details-marker{display:none}
 .tile .rotulo{font-size:12.5px;margin-bottom:4px}
 .tile-valor{font-size:19px;font-weight:720;letter-spacing:-.015em;margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .par{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 6px}
-.destaque-txt{font-size:16px;color:var(--ink-2);margin:6px 0 0}
-.destaque-txt b{color:var(--ink);font-weight:700}
 
 .agenda{list-style:none;margin:6px 0 0;padding:0}
 .agenda > li{display:grid;grid-template-columns:46px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .agenda > li:first-child{border-top:0}
 .agenda > li.passado{opacity:.5}
-.agenda-dia{display:flex;flex-direction:column;align-items:center;line-height:1.1;padding-top:2px}
-.agenda-dia b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
-.agenda-dia span{font-size:10.5px;color:var(--muted);font-weight:600}
-.agenda > li.hoje .agenda-dia{color:var(--accent-ink)}
 .agenda ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .agenda ul li{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;align-items:baseline}
-.ev-nome{min-width:0}
-.ev-nome i{font-style:normal;font-size:11px;font-weight:650;margin-left:7px;padding:2px 7px;border-radius:99px;background:var(--bom-soft);color:var(--bom-txt);vertical-align:1px}
 .agenda ul b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 .medidor{position:relative;height:8px;border-radius:99px;background:color-mix(in srgb, var(--fill, var(--dado)) 16%, var(--card))}
@@ -1724,14 +1602,11 @@ details summary::-webkit-details-marker{display:none}
 .medidor b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
 .medidor.destaque{--fill:var(--dado)} .medidor.bom{--fill:var(--bom)} .medidor.atencao{--fill:var(--atencao)} .medidor.ruim{--fill:var(--ruim)}
 .medidor.suave{--fill:var(--muted)}
-
-.empilhada-box{position:relative;margin:18px 0 4px}
 .empilhada{display:flex;gap:2px;height:14px;border-radius:8px;overflow:hidden}
 .empilhada i{display:block;height:100%;flex-grow:0;flex-shrink:0}
 .s1{background:var(--s1)} .s2{background:var(--s2)} .s3{background:var(--s3)}
 .trilho{background:color-mix(in srgb, var(--ink) 9%, var(--card))}
 .estouro{background:var(--ruim)}
-.marca-limite{position:absolute;top:-5px;bottom:-5px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
 .legenda{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:9px}
 .legenda li{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink-2)}
 .legenda li > i{width:10px;height:10px;border-radius:3px;flex:none}
@@ -1741,7 +1616,7 @@ details summary::-webkit-details-marker{display:none}
 .legenda.horizontal{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
 .legenda.horizontal li{font-size:12.5px;gap:7px}
 
-.barrash,.alocacao,.criterios{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:11px}
+.barrash{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:11px}
 .bh-topo{display:flex;justify-content:space-between;align-items:baseline;gap:2px 10px;flex-wrap:wrap;font-size:14px;margin-bottom:6px}
 .bh-topo span{color:var(--ink);font-weight:500}
 .bh-topo b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto;text-align:right}
@@ -1749,14 +1624,8 @@ details summary::-webkit-details-marker{display:none}
 .bh-trilho{height:8px;border-radius:99px;background:var(--card-2)}
 .bh-trilho i{display:block;height:100%;border-radius:99px;background:var(--dado)}
 .bh-trilho i.suave{background:var(--muted)}
-.criterios .nota{margin-top:6px}
-.criterios{margin-top:14px}
 
 .score{display:flex;gap:18px;align-items:center}
-.score-anel{position:relative;width:112px;height:112px;flex:none}
-.score-anel > div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.score-anel b{font-size:32px;font-weight:750;letter-spacing:-.03em;line-height:1}
-.score-anel span{font-size:12px;color:var(--muted)}
 .anel{width:112px;height:112px;display:block}
 .anel-trilho{fill:none;stroke:color-mix(in srgb, var(--tom) 16%, var(--card))}
 .anel-valor{fill:none;stroke:var(--tom);stroke-linecap:round}
@@ -1771,12 +1640,7 @@ details summary::-webkit-details-marker{display:none}
 .analises{list-style:none;margin:4px 0 0;padding:0}
 .analises li{padding:14px 0;border-top:1px solid var(--line)}
 .analises li:first-child{border-top:0;padding-top:6px}
-.analise-topo{display:flex;align-items:center;gap:9px}
-.analise-topo b{font-size:15.5px;font-weight:650}
-.analise-topo span{margin-left:auto;font-size:12.5px;color:var(--muted)}
 .analises p{margin:7px 0 0;font-size:14.5px;line-height:1.55;color:var(--ink-2)}
-.analise-acao{background:var(--card-2);border-radius:12px;padding:10px 12px}
-.analise-acao b{color:var(--ink)}
 .dica-agente{background:transparent;box-shadow:none;border:1px dashed var(--axis)}
 
 .botao-sec{width:100%;min-height:54px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);font-size:15px;font-weight:600;margin-top:4px}
@@ -1804,18 +1668,13 @@ details summary::-webkit-details-marker{display:none}
 .legenda li > i.ref{height:2px;width:14px;border-radius:1px;background:var(--ink-2)} .legenda li > i.destaque{background:var(--dado)}
 .g-rotulo.com-fundo{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
 .legenda li > i.s1{background:var(--s1)} .legenda li > i.s2{background:var(--s2)}
-.alocacao .nota{margin-top:6px}
 .g-toque{fill:var(--ink);opacity:0}
 .g-toque.tocado{opacity:.06}
 .dica{position:fixed;z-index:40;max-width:min(280px,calc(100vw - 16px));background:var(--ink);color:var(--card);border-radius:12px;padding:8px 11px;font-size:12.5px;line-height:1.4;font-weight:550;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none}
 .dica[hidden]{display:none}
 
 /* ===== v3: sub-abas e blocos traduzidos do painel (traduzir.js) ===== */
-.subabas{position:sticky;top:0;z-index:5;display:flex;gap:4px;padding:4px;margin:0 0 14px;border-radius:16px;
-  background:color-mix(in srgb, var(--card-2) 92%, transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line)}
-.subabas button{flex:1 1 auto;white-space:nowrap;min-height:40px;border:0;border-radius:12px;background:none;color:var(--ink-2);font-size:14px;font-weight:620;padding:0 6px}
-.subabas button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.10)}
-.subabas button.on,.segmento .pn-opcao.on{background:#3a3a36}
+.segmento .pn-opcao.on{background:#3a3a36}
 .suave{color:var(--muted)}
 .tile-pe{font-size:12px;color:var(--muted);line-height:1.35;margin:5px 0 0}
 .tile.critico{background:var(--tom-soft)}
@@ -1824,13 +1683,6 @@ details summary::-webkit-details-marker{display:none}
 .cartao .tiles{margin:10px 0 4px}
 .cartao > .tiles:first-child,.cartao > div:first-child > .tiles:first-child{margin-top:0}
 /* indicadores soltos do painel: um cartão só, grade com divisórias finas */
-.pn-solto{background:var(--card);border-radius:22px;box-shadow:var(--sombra);border:1px solid var(--line);padding:4px;overflow:hidden}
-.pn-solto .tiles{margin:0;gap:1px;background:var(--line);border-radius:18px;overflow:hidden}
-.pn-solto .tile{background:var(--card);border-radius:0;padding:13px 14px}
-.pn-solto .tiles > .tile:last-child:nth-child(odd){grid-column:1/-1}
-.pn-solto .tile.critico{background:var(--card)}
-.pn-solto .tile.critico .rotulo::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ruim);margin-right:6px;vertical-align:1px}
-.pn-solto .pn-ver-mais{margin:4px 0 0;border-radius:0 0 18px 18px}
 .tiles > .tile:only-child{grid-column:1/-1}
 .tile-pe{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
@@ -1864,21 +1716,18 @@ details summary::-webkit-details-marker{display:none}
 .pn-passados .pn-dia{opacity:.75}
 .pn-hoje{margin:16px 0 0;color:var(--accent-ink);font-weight:650}
 .pn-hoje + .pn-dia{border-top:0}
-.pn-cartao > .cartao-topo + .cartao-sub{margin-top:4px}
-.pn-cartao .nota b,.pn-cartao .cartao-sub b{color:var(--ink);font-weight:650}
 .pn-p{font-size:14.5px;line-height:1.55;color:var(--ink-2);margin:8px 0}
 .pn-p b{color:var(--ink)}
 .pn-lista{margin:8px 0;padding-left:20px;color:var(--ink-2);font-size:14.5px;line-height:1.5}
 
 .pn-alertas{display:grid}
 .pn-alerta{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45;color:var(--ink-2)}
-.pn-alertas > .pn-alerta:first-child,.pn-cartao > .pn-alerta:first-of-type,div > .pn-alerta:first-child{border-top:0}
+.pn-alertas > .pn-alerta:first-child,div > .pn-alerta:first-child{border-top:0}
 .pn-alerta .ic{margin-top:1px}
 .pn-alerta b{color:var(--ink);font-size:15px;font-weight:650}
 .pn-alerta p{margin:3px 0 0}
 .pn-alerta .nota{margin:0}
 .pn-callout{display:flex;gap:12px;align-items:flex-start;background:var(--tom-soft);border-radius:20px;padding:15px 16px;font-size:14.5px;line-height:1.55;color:var(--ink-2)}
-.pn-cartao .pn-callout{border-radius:14px;margin:10px 0}
 .pn-callout b{color:var(--ink)}
 .pn-callout .pn-h{display:block;color:var(--tom-txt);font-size:15px;margin-bottom:4px}
 
@@ -1895,7 +1744,6 @@ details summary::-webkit-details-marker{display:none}
 .pn-registros dt{font-size:11.5px;color:var(--muted);font-weight:550}
 .pn-registros dd{margin:1px 0 0;font-size:13px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pn-registros dd.ruim{color:var(--ruim-txt)} .pn-registros dd.bom{color:var(--bom-txt)} .pn-registros dd.atencao{color:var(--atencao-txt)}
-.pn-tab{margin:8px 0 0;font-size:13px;font-variant-numeric:tabular-nums;display:grid;column-gap:10px}
 
    
 
@@ -1928,7 +1776,6 @@ details summary::-webkit-details-marker{display:none}
 
 .pn-dobra{border-top:1px solid var(--line);margin-top:10px}
 .pn-dobra + .pn-dobra{margin-top:0}
-.pn-cartao > .pn-dobra:first-child{border-top:0;margin-top:0}
 .pn-dobra summary{padding:13px 0;gap:10px}
 .pn-dobra-t{font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.4;min-width:0}
 .pn-dobra-t > .suave:first-child{font-weight:500;font-variant-numeric:tabular-nums;margin-right:8px}
@@ -1964,21 +1811,14 @@ details summary::-webkit-details-marker{display:none}
 /* o painel da carteira roda escondido, com tamanho de tela (alguns cálculos dele medem a página) */
 #moldura-carteira{position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1}
 #moldura-carteira iframe{display:block;width:100%;height:100%;border:0}
-
-@media (max-width:380px){.subabas button{font-size:13px;padding:0 3px}}
 .modelo-botoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
 .modelo-botoes .botao-sec{min-height:46px;margin:0;font-size:14px;color:var(--accent-ink)}
 .hero .modelo-botoes + .nota{margin-top:8px}
 .estimativa{margin:16px 0 4px;padding-top:14px;border-top:1px solid var(--line)}
 .estimativa .rotulo{margin-bottom:2px}
-.est-valor{font-size:26px;font-weight:720;letter-spacing:-.025em;margin:0;font-variant-numeric:tabular-nums}
-.est-var{font-size:14px;font-weight:600;margin:2px 0 0;font-variant-numeric:tabular-nums}
-.est-var.bom{color:var(--bom-txt)} .est-var.ruim{color:var(--ruim-txt)}
 .estimativa .dobra summary .link{padding:10px 0 0;width:auto}
 .estimativa .linhas b small{font-weight:550;color:var(--muted);margin-left:6px}
 .estimativa .linhas small.ruim{color:var(--ruim-txt)}
-
-.destaque-txt.pequeno{font-size:14px;margin-top:12px;line-height:1.45}
 .linhas small{font-size:12px}
 .modelo{height:42vh;font-size:12px;margin:0 0 10px}
 .modelo-check{margin:0 0 12px}
@@ -1990,18 +1830,8 @@ details summary::-webkit-details-marker{display:none}
 .roteiro li .chip{padding:3px 9px 3px 6px;font-size:11.5px;margin-left:4px;vertical-align:1px}
 .roteiro li .chip .ic{width:13px;height:13px}
 .roteiro li:not(.pendente){opacity:.72}
-.roteiro-n{width:26px;height:26px;border-radius:50%;background:var(--card-2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--ink-2)}
-.roteiro li.pendente .roteiro-n{background:var(--accent-soft);color:var(--accent-ink)}
 .mercado{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
 .mercado > li{background:var(--card-2);border-radius:16px;padding:12px 14px}
-.mercado-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.mercado-topo b{font-size:16px;font-weight:720;letter-spacing:-.01em}
-.mercado-topo .chip{padding:4px 10px 4px 7px;font-size:12px}
-.mercado-classe{margin:2px 0 6px;font-size:12.5px;color:var(--muted)}
-.mercado-nums{margin:0 0 6px;font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.mercado-nums b{color:var(--ink)}
-.mercado-acao{margin:0;font-size:14px;line-height:1.45;color:var(--ink-2)}
-.mercado-acao b{color:var(--ink)}
 .mercado .pn-dobra{margin-top:8px}
 .mercado .pn-dobra summary{padding:8px 0}
 .pn-ordem{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.4}
@@ -2010,9 +1840,6 @@ details summary::-webkit-details-marker{display:none}
 .pn-sub{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
 .pn-sub b{color:var(--ink)}
 .pn-sub.em-linha{display:inline;margin:0;font-size:inherit}
-.dobra-grupo .dobra summary{align-items:flex-start}
-.dobra-grupo .dobra[open] > summary{margin-bottom:6px}
-.dobra-grupo .cartao,.dobra-grupo .pn-callout{box-shadow:none;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
 
 /* ===== menu (folha inferior) ===== */
 .veu{position:fixed;inset:0;background:var(--veu);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);z-index:20}
@@ -2021,16 +1848,6 @@ details summary::-webkit-details-marker{display:none}
 .folha{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto;background:var(--card);border-radius:26px 26px 0 0;
   padding:10px 18px calc(var(--base) + 20px);animation:sobe .24s cubic-bezier(.22,.75,.3,1);max-width:600px;margin:0 auto}
 @keyframes sobe{from{transform:translateY(40px);opacity:.4}}
-.mes-a-mes{list-style:none;margin:0;padding:0}
-.mam-linha{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:2px;width:100%;min-height:44px;padding:8px 6px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--ink);text-align:left;font:inherit;font-size:14.5px}
-.mes-a-mes li:first-child .mam-linha{border-top:0}
-.mam-linha.on{background:var(--accent-soft);border-radius:12px;border-top-color:transparent}
-.mam-mes{font-weight:650}
-.mam-barra{height:6px;border-radius:99px;background:color-mix(in srgb, var(--dado) 14%, var(--card));overflow:hidden}
-.mam-barra i{display:block;height:100%;border-radius:99px;background:var(--dado)}
-.mam-barra i.neg{background:var(--ruim)}
-.mam-linha b{font-variant-numeric:tabular-nums;font-weight:650}
-.mam-linha b.ruim{color:var(--ruim-txt)}
 
 .passos-curtos{margin:0 0 14px;padding-left:20px;display:grid;gap:6px;font-size:14px;line-height:1.45;color:var(--ink-2)}
 .passos-curtos b{color:var(--ink)}
@@ -2040,9 +1857,6 @@ details summary::-webkit-details-marker{display:none}
 .destaques button{width:100%;display:flex;gap:10px;align-items:center;padding:12px 0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .destaques button span{flex:1;min-width:0}
 .destaques .seta{width:16px;height:16px;flex:none;color:var(--muted)}
-.comp-grupo summary{display:flex;align-items:center;gap:8px}
-.comp-grupo summary > span{flex:1;min-width:0}
-.comp-grupo summary > b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .etapas-fech{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
 .etapas-fech button{width:100%;display:flex;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-radius:16px;border:1px solid var(--line,transparent);background:var(--card-2,var(--bg));color:var(--ink);font:inherit;cursor:pointer}
 .etapas-fech button small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
@@ -2159,10 +1973,6 @@ select.campo{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .extrato-total{font-size:13.5px;color:var(--ink-2);margin:2px 0 6px}
 .extrato-total b{color:var(--ink);font-variant-numeric:tabular-nums}
 .extrato-total b.bom{color:var(--bom-txt)}
-.link-extrato,button.cartao.link-extrato{display:flex;align-items:center;gap:14px;padding:14px 16px}
-.link-extrato > svg{width:38px;height:38px;padding:9px;border-radius:12px;background:var(--accent-soft);color:var(--accent-ink);flex:none}
-.link-extrato b{display:block;font-size:15.5px;font-weight:650}
-.link-extrato small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
 .organizar{list-style:none;margin:6px 0 16px;padding:0}
 .organizar li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
 .organizar li:first-child{border-top:0}
@@ -2176,21 +1986,16 @@ select.campo{appearance:none;-webkit-appearance:none;background-image:linear-gra
 .com-cursor .g-cursor{opacity:1}
 .g-cursor line{stroke:var(--ink-2);stroke-width:1;stroke-dasharray:3 3}
 .g-cursor circle{fill:var(--pos);stroke:var(--card);stroke-width:2}
-.carimbo{display:inline-block;margin:6px 0 0!important;padding:3px 9px;border-radius:99px;background:var(--atencao-soft);color:var(--atencao-txt)!important;font-size:12px!important;font-weight:600;line-height:1.4!important}
 .hero{position:relative}
 html.esconder :is(.g-eixo,.g-rotulo,.minigrafico){visibility:hidden}
 html.esconder body > .dica{display:none}
 /* v8.8: orçamento, metas, assinaturas, imposto de renda */
-.orc-nota{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:12.5px;color:var(--ink-2)}
-.orc-nota .ic{width:15px;height:15px;flex:none}
 .rec-nome .sobe{display:flex;align-items:center;gap:4px;color:var(--atencao-txt);font-weight:600}
 .rec-nome .sobe .ic{width:13px;height:13px}
 .meta-linha{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;font:inherit}
 .meta-ativos{display:grid;gap:2px;margin:0 0 12px}
 .meta-ativos .marcar{margin:0;padding:6px 0}
 .cartao .revisar{margin:6px 0 4px;padding:10px 12px;border-radius:14px;background:var(--card-2);border:0;width:100%;text-align:left;color:inherit}
-.link-extrato-cartao{padding:0}
-.link-extrato-cartao .link-extrato{width:100%;border:0;background:none;color:inherit;text-align:left;font:inherit}
 .historico-app{list-style:none;margin:0 0 16px;padding:0;max-height:42vh;overflow-y:auto}
 .historico-app li{display:grid;grid-template-columns:48px 1fr;gap:10px;padding:10px 2px;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
 .historico-app li:first-child{border-top:0}
@@ -2288,8 +2093,6 @@ html.esconder body > .dica{display:none}
 .contas-mes small .pendente{color:var(--atencao-txt);font-weight:600}
 .rec-linha b.bom,.cartao-topo b.bom{color:var(--bom-txt)}
 .cartao-topo > b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.botoes-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.botoes-grade .botao-sec{margin:0;min-height:48px}
 .contas-acoes .modelo-botoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .contas-acoes .modelo-botoes .botao-sec{margin:0;min-height:48px;padding:4px 6px;font-size:13.5px;line-height:1.25}
 .cartao h3.sub-titulo,.folha h3.sub-titulo,.sub-titulo{font-size:12.5px;line-height:1.3;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:18px 0 6px}
@@ -2318,17 +2121,16 @@ html.esconder body > .dica{display:none}
   .topo{padding:4px 4px 20px}
   
   .topo h1{font-size:36px}
-  .subabas{max-width:720px}
   .app-aba{display:block;columns:2 420px;column-gap:16px}
   .app-aba > *{break-inside:avoid;margin:0 0 16px;display:block;width:100%}
   .app-aba > .hero{column-span:all}
-  .abas,.resumo.abas-fora .abas{position:fixed;left:16px;top:16px;bottom:16px;right:auto;width:var(--lateral);height:auto;max-width:none;margin:0;
+  .abas{position:fixed;left:16px;top:16px;bottom:16px;right:auto;width:var(--lateral);height:auto;max-width:none;margin:0;
     display:flex;flex-direction:column;gap:4px;padding:18px 12px;border-radius:24px;transform:none;opacity:1;pointer-events:auto;transition:none}
   .abas::before{content:"Lastro";display:flex;align-items:center;height:44px;padding-left:52px;margin:0 6px 18px;
     background:url(icons/logo.svg) no-repeat left center/42px;font-size:20px;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
   .aba{flex-direction:row;justify-content:flex-start;gap:12px;height:48px;padding:0 14px;font-size:15px;border-radius:14px}
   .aba .ic{width:22px;height:22px}
-  .resumo.abas-fora ~ .aviso,.aviso{left:calc(var(--lateral) + 40px);right:32px;bottom:24px;max-width:560px}
+  .aviso{left:calc(var(--lateral) + 40px);right:32px;bottom:24px;max-width:560px}
   .veu{backdrop-filter:none;-webkit-backdrop-filter:none}
   .folha{left:auto;right:16px;top:16px;bottom:16px;width:440px;max-height:none;border-radius:24px;padding:18px 22px 22px;
     animation:entraLado .22s cubic-bezier(.22,.75,.3,1);box-shadow:0 20px 60px rgba(0,0,0,.25)}
@@ -2345,7 +2147,6 @@ html.esconder body > .dica{display:none}
 @media (hover:hover){
   button,summary,[data-ir-aba],[data-dica]{cursor:pointer}
   .aba:not(.on):hover,.item:hover,.cat-linha:not(.on):hover{background:var(--card-2)}
-  .subabas button:not(.on):hover{color:var(--ink)}
   .link:hover{text-decoration:underline}
 }
 
@@ -2362,11 +2163,6 @@ html.esconder body > .dica{display:none}
   html.lastro .app-aba > * { break-inside: avoid; }
   /* v11.31: encaixarColunas (carvao.js) põe cada seção na coluna mais curta, numa grade de linhas de 1 px */
   html.lastro .app-aba.encaixe { display: grid; columns: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; row-gap: 0; grid-auto-rows: 1px; align-items: start; }
-  html.lastro .app-aba:has(> .tudo-indice) { columns: auto; } /* v11.16: o índice fixo fica fora das colunas… */
-  html.lastro .tudo-colunas { columns: 2; column-gap: 32px; } /* v11.20: …e os assuntos dos Detalhes em duas (o Bruno pediu) */
-  html.lastro .tudo-colunas :is(.tudo-bloco, .tudo-item) { break-inside: avoid; }
-  html.lastro .tudo-colunas :is(.secao-cv, span[id], .tudo-bloco > h3) { break-after: avoid; }
-  html.lastro .tudo-colunas .tudo-assunto:first-child .secao-cv { margin-top: 0; }
   html.lastro .app-aba > :is(.secao-cv, span[id], .gr11, .prog11), html.lastro .app-aba > :has(+ .cv-legenda) { break-after: avoid; }
   html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje)) { column-span: all; }
   html.lastro .hoje-cv.hj11 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; }

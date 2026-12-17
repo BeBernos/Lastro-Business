@@ -4,6 +4,7 @@
 // painel da carteira faz. Funções puras.
 import { listaAtivos } from './investimentos.js';
 import { posicao, reserva } from './carteira.js';
+import { brl0, brlTexto as brl } from './formato.js';
 
 const NOMES = { renda_fixa: 'Renda fixa', etfs_fiis: 'ETFs e FIIs', fiis: 'FIIs', etfs: 'ETFs', acoes_br: 'Ações e ETFs no Brasil', ouro: 'Ouro', dolar: 'Dólar e exterior', cripto: 'Cripto', reserva: 'Reserva' };
 // classe do alvo → classes da carteira (listaAtivos)
@@ -43,7 +44,6 @@ export function alocacaoVsAlvo(cart) {
   return { fonte: a.fonte, base: Math.round(base * 100) / 100, reservaFora: semReserva, linhas, tese: cart.estrategia?.tese || '', revisada: cart.estrategia?.revisada_em || null, prioridade: cart.estrategia?.prioridade_aporte || [] };
 }
 
-const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export function textoPesquisa(cart, ativo, nomeArquivo) {
   const al = alocacaoVsAlvo(cart);
@@ -158,7 +158,7 @@ export function rendimentoRendaFixa(cart, cdi) {
 }
 
 // Linhas para os textos do Claude (MODO PLANO / revisão): o rendimento real de cada fundo
-export const textoRendaFixaReal = lista => (lista || []).map(f => `- ${f.nome}: ${f.pct == null ? 's/d' : `${Math.round(f.pct)}% do CDI`} de ${f.de.split('-').reverse().join('/')} a ${f.ate.split('-').reverse().join('/')} (${f.meses} ${f.meses === 1 ? 'mês' : 'meses'}; último mês ${f.ultimo.pct == null ? 's/d' : `${Math.round(f.ultimo.pct)}%`})${f.pct12m != null ? ` · banco diz ${f.pct12m}% em 12 meses` : ''}${f.taxa != null ? ` · taxa ${String(f.taxa).replace('.', ',')}% a.a.` : ''}${f.liquidez ? ` · ${f.liquidez}` : ''} · hoje ${f.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`);
+export const textoRendaFixaReal = lista => (lista || []).map(f => `- ${f.nome}: ${f.pct == null ? 's/d' : `${Math.round(f.pct)}% do CDI`} de ${f.de.split('-').reverse().join('/')} a ${f.ate.split('-').reverse().join('/')} (${f.meses} ${f.meses === 1 ? 'mês' : 'meses'}; último mês ${f.ultimo.pct == null ? 's/d' : `${Math.round(f.ultimo.pct)}%`})${f.pct12m != null ? ` · banco diz ${f.pct12m}% em 12 meses` : ''}${f.taxa != null ? ` · taxa ${String(f.taxa).replace('.', ',')}% a.a.` : ''}${f.liquidez ? ` · ${f.liquidez}` : ''} · hoje ${brl(f.valor)}`);
 
 // v9.7 — O Lastro confere o plano de aportes contra as regras do Bruno e os números (o que o Claude apontou à mão em
 // 05/11/2026): aporte em fundo que rende mal, dolarização num ativo que ele já tem, dinheiro com data marcada num fundo
@@ -173,12 +173,11 @@ export function alertasPlano(cart, cdi = null, { liquidez = () => null } = {}) {
   const out = [];
   const rf = rendimentoRendaFixa(cart, cdi) || [];
   const tem = new Map(listaAtivos(cart).filter(a => a.valor > 0).map(a => [a.chave, a]));
-  const reais = v => Math.round(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   for (const [k, x] of Object.entries(porAtivo)) {
     const f = rf.find(r => r.chave === k);
-    if (f && f.tom !== 'bom') out.push({ tom: f.tom, titulo: `Aporte num fundo que rende pouco: ${f.nome}`, texto: `O plano põe ${reais(x.total)} em ${f.nome} (${x.meses.length} ${x.meses.length === 1 ? 'mês' : 'meses'}), que rendeu ${Math.round(f.pct)}% do CDI — abaixo dos outros fundos no mesmo período${f.taxa != null ? `, com taxa de ${String(f.taxa).replace('.', ',')}%` : ''}.` });
+    if (f && f.tom !== 'bom') out.push({ tom: f.tom, titulo: `Aporte num fundo que rende pouco: ${f.nome}`, texto: `O plano põe ${brl0(x.total)} em ${f.nome} (${x.meses.length} ${x.meses.length === 1 ? 'mês' : 'meses'}), que rendeu ${Math.round(f.pct)}% do CDI — abaixo dos outros fundos no mesmo período${f.taxa != null ? `, com taxa de ${String(f.taxa).replace('.', ',')}%` : ''}.` });
     const dolar = x.motivos.some(m => /dolar|dólar/i.test(m));
-    if (dolar && tem.has(k)) out.push({ tom: 'atencao', titulo: 'Dólar num ativo que você já tem', texto: `A dolarização do plano (${reais(x.total)}) vai para ${tem.get(k).nome}, que já está na carteira. A sua regra é dólar com ativos novos e globais, não só EUA.` });
+    if (dolar && tem.has(k)) out.push({ tom: 'atencao', titulo: 'Dólar num ativo que você já tem', texto: `A dolarização do plano (${brl0(x.total)}) vai para ${tem.get(k).nome}, que já está na carteira. A sua regra é dólar com ativos novos e globais, não só EUA.` });
     // dinheiro com data (ex.: "sai em abril", "chaves abr/27") num ativo de resgate demorado
     const data = x.motivos.join(' ').match(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\/?\s*(\d{2,4})\b/i);
     const liq = liquidez(k);

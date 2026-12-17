@@ -2,6 +2,15 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.3.3': [
+    ['Arrumação por dentro (3)', 'Saíram do estilo do app 186 regras que não desenhavam mais nada (sobras das telas antigas). Conferimos 54 fotos das telas, no celular e no computador, antes e depois: todas iguais.', 'melhoria'],
+  ],
+  '12.3.2': [
+    ['Arrumação por dentro (2)', 'O arquivo principal do app foi dividido em partes menores (lembretes, categorias, ferramentas do menu, ajuda e levar para outro aparelho). Por fora nada muda: fica mais fácil mexer sem quebrar outra coisa.', 'melhoria'],
+  ],
+  '12.3.1': [
+    ['Arrumação por dentro', 'O jeito de escrever os valores em reais agora fica num lugar só do app. Por fora nada muda: é para não aparecer um valor escrito de um jeito numa tela e de outro em outra.', 'melhoria'],
+  ],
   '12.3.0': [
     ['Sem o Detalhes', 'O botão Detalhes, no fim das telas, saiu: ele repetia a leitura antiga do painel do Claude, que vocês não usavam mais. Tudo o que importa já está nas telas.', 'melhoria'],
     ['Contas a pagar', 'No Mês, "O mês inteiro" abre o Extrato do mês e "Ver todas" mostra a lista inteira ali mesmo, sem sair da tela.', 'melhoria'],
