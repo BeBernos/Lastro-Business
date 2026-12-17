@@ -11,7 +11,7 @@ import { extratoDoMes } from './extrato.js';
 
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const centavos = v => Math.round(v * 100) / 100;
-const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+import { brlTexto as brl } from './formato.js';
 
 // "16/11/2026" ou "2026-11-16" → 16, se for do mês do caixa
 export function diaPagamento(pagamento, periodo) {

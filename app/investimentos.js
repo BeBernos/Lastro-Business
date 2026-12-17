@@ -16,7 +16,7 @@ import { posicao } from './carteira.js';
 import { tickerDividendo } from './lancamentos.js';
 
 const centavos = v => Math.round(v * 100) / 100;
-const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/g, ' ');
+import { brlTexto as brl } from './formato.js';
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const nomeMes = ym => { const [a, m] = ym.split('-').map(Number); return `${MESES[m - 1]}/${a}`; };
 const dataBR = iso => iso.split('-').reverse().join('/');

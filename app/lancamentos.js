@@ -21,7 +21,7 @@ export function parcelasItau(valor, n) {
   const parcela = Math.floor((valor / n) * 100 + 1e-6) / 100;
   return { parcela, primeira: centavos(valor - parcela * (n - 1)) };
 }
-const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/g, ' ');
+import { brlTexto as brl } from './formato.js';
 const ddmm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 

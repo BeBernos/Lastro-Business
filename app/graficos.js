@@ -7,9 +7,8 @@
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// "−R$ 1.234,56" — sinal de menos tipográfico e espaço fixo, nunca quebra no meio
-export const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace('-', '−').replace(/\s/g, ' ');
-export const brl0 = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).replace('-', '−').replace(/\s/g, ' ');
+import { brl, brl0 } from './formato.js'; // v12.3.1: o formatador mora em formato.js
+export { brl, brl0 };
 // eixo: 0 · 2 mil · 1,5 mil · −3,6 mil
 export function compacto(v) {
   const a = Math.abs(v);
