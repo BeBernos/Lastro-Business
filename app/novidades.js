@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.3.4': [
+    ['Quadros separados', 'No Mês › Conta, os quadros de Entradas, Saídas e Investimentos ficavam grudados um no outro. Agora têm espaço entre eles, o mesmo das outras telas. E o app passou a conferir sozinho, em todas as telas, no celular e no computador, que nenhum quadro encosta no outro.', 'correcao'],
+  ],
   '12.3.3': [
     ['Arrumação por dentro (3)', 'Saíram do estilo do app 186 regras que não desenhavam mais nada (sobras das telas antigas). Conferimos 54 fotos das telas, no celular e no computador, antes e depois: todas iguais.', 'melhoria'],
   ],
