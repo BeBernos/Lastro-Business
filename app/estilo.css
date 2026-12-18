@@ -489,6 +489,7 @@ html.lastro {
 }
 html.lastro {
   color-scheme: dark;
+  --entre-quadros: 10px; /* v12.3.4: o espaço entre dois quadros, um número só para o app todo (CLAUDE.md › Visual) */
   --v10-chao: var(--cv-chao); --v10-bloco: var(--cv-bloco); --v10-linha: rgba(var(--cv-creme-rgb), .08);
   --v10-tx: var(--cv-tx); --v10-tx2: var(--cv-tx2); --v10-mut: var(--cv-mut);
   --v10-brasa: var(--cv-brasa); --v10-sobe: var(--cv-sobe); --v10-cai: var(--cv-cai);
@@ -803,8 +804,11 @@ html.lastro .grade-cv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px
 html.lastro .grade-cv .cartao-cv { width: auto; min-height: 140px; padding: 14px; }
 html.lastro .grade-cv .cv-codigo { font-size: 22px; }
 
-html.lastro .bloco-cv { margin: 0 0 10px; padding: 14px 16px; background: var(--v10-bloco); border: 1px solid var(--v10-linha); border-radius: 22px; }
+html.lastro .bloco-cv { margin: 0 0 var(--entre-quadros); padding: 14px 16px; background: var(--v10-bloco); border: 1px solid var(--v10-linha); border-radius: 22px; }
 html.lastro .bloco-cv.compacto { padding: 2px 14px; }
+/* v12.3.4: quadro do jeito antigo (.cartao) seguido de quadro nunca encosta (Mês › Conta ficava grudado). Dentro do .app-aba
+   o espaço já vem do gap da grade; a bateria (R36) confere em todas as telas que nenhum quadro encosta no outro. */
+html.lastro :not(.app-aba, .hj11) > .cartao + :is(.cartao, .bloco-cv) { margin-top: var(--entre-quadros); }
 html.lastro .cv-resumo { margin: 0 0 8px; font-size: 13.5px; color: var(--v10-tx2); }
 html.lastro .cv-resumo b { font: 700 17px var(--display); color: var(--v10-tx); font-variant-numeric: tabular-nums; }
 html.lastro .cv-resumo.fora { margin: -2px 4px 10px; }
