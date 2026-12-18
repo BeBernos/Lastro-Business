@@ -5,7 +5,7 @@ import { planilhaFatura } from './extrato.js';
 import { $, abrirFolha, aviso, brlTexto, dataCurta, esc } from './ui.js';
 import { TIPO_XLSX, gerarXlsx } from './xlsx.js';
 import { REGRAS_ESTRATEGIA, RESPOSTA_PLANO, rendimentoRendaFixa, textoAlertas, textoRendaFixaReal } from './estrategia.js';
-import { historicoApp, hojeBrasil } from './lancamentos.js';
+import { conhecidosQueValem, historicoApp, hojeBrasil } from './lancamentos.js';
 import { mesCurto } from './lancar.js';
 import { posicao } from './carteira.js';
 import { dolarizacao, listaAtivos, nomeAtivo, planoDoMes } from './investimentos.js';
@@ -113,7 +113,7 @@ function textoCaixa(d, nome, hoje, fecharModo) {
     hist.length ? `Lançado ou mudado pelo app neste mês (${hist.length}):` : 'Nada foi lançado pelo app neste mês.',
     ...(hist.length > 60 ? [`(mostrando os últimos 60; o resto está em "atualizacoes" no arquivo)`] : []),
     ...linhas,
-    ...((d.valoresConhecidos || []).length ? ['', 'Valores já conhecidos dos próximos meses (campo valoresConhecidos — use na projeção e ao abrir cada mês):', ...d.valoresConhecidos.map(v => `- ${v.descricao}, ${mesCurto(v.mes)}: ${brlTexto(v.valor)}`)] : []),
+    ...(conhecidosQueValem(d).length ? ['', 'Valores já conhecidos dos próximos meses (campo valoresConhecidos — use na projeção e ao abrir cada mês):', ...conhecidosQueValem(d).map(v => `- ${v.descricao}, ${mesCurto(v.mes)}: ${brlTexto(v.valor)}`)] : []),
     '',
     'Por favor:',
     '1. Confira os itens com origem "app" ou "sms" (e var-itau.lancamentosApp) contra a fatura e o extrato reais — se precisar, eu mando a fatura ou os prints.',

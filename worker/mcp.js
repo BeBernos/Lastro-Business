@@ -12,6 +12,7 @@
 
 import { b64, cifrar, decifrar, importarChave, salDo } from '../app/cofre.js';
 import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial, conferirGravacaoCarteira } from '../app/parcial.js';
+import { anotar } from '../app/lancamentos.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
 const VERSAO = '9.17.0';
@@ -311,7 +312,7 @@ async function gravar(cfg, { arquivo, campos, resumo, so_validar }) {
   const rotulo = `Do Claude: ${mudou.map(k => NOME_CAMPO[k] || k).join(', ')}${arquivo === 'carteira' ? ' na carteira' : ' no caixa'}${resumo ? ` (${String(resumo).slice(0, 120)})` : ''}`;
   const antesDepois = Object.fromEntries(mudou.map(k => [k, { antes: tamanho(atual.dados[k]), depois: tamanho(dados[k]), ...(Array.isArray(dados[k]) ? { itens: `${(atual.dados[k] || []).length} → ${dados[k].length}` } : {}) }]));
   if (so_validar) return { valido: true, vai_mudar: antesDepois, ...(estrategia.length ? { estrategia_muda: estrategia } : {}), ignorados, historico: rotulo, proximo_passo: 'Mostre ao Bruno e chame gravar de novo com so_validar=false depois do "pode gravar".' };
-  if (arquivo === 'caixa') (dados.atualizacoes ||= []).push({ data: hojeBR(), acao: `[app] ${rotulo}` });
+  if (arquivo === 'caixa') anotar(dados, hojeBR(), `[app] ${rotulo}`);
   if (arquivo === 'carteira') (dados.meta_arquivo ||= {}).alterado_app = hojeBR();
   const html = atual.conteudo.html.replace(ARQ[arquivo].re, (_, abre, _v, fecha) => abre + JSON.stringify(dados).replace(/<\//g, '<\\/') + fecha);
   const envelope = await cifrar({ ...atual.conteudo, html }, atual.chave, salDo(atual.envelope), atual.envelope.kdf.iteracoes);

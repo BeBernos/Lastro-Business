@@ -1,7 +1,7 @@
 // O "+" de lançar (saiu do app.js em 14/11/2026): as opções em cartões (v8.5), as abas do "+" (cartão, Pix/débito,
 // entrada, investir), contas do Caixa, valores futuros, investir e atualizar valores. O que precisa do app.js chega por
 // configurarLancar, chamado no fim do app.js.
-import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
+import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
 import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, escolherAlcance, fecharFolha } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau } from './investimentos.js';
@@ -131,7 +131,7 @@ export function abrirConta(ref, rascunho = null) {
   const entrada = sinalDe(lista, it) > 0;
   const temCat = ['receitas', 'despesasFixas', 'despesasVariaveis'].includes(lista);
   const t = lista === 'receitas' ? tickerDividendo(it.descricao) : null;
-  const repete = (lista === 'despesasFixas' || (lista === 'receitas' && !t)) && (it.origem !== 'app' || it.recorrenteApp);
+  const repete = (lista === 'despesasFixas' || (lista === 'receitas' && !t)) && (it.origem !== 'app' || it.recorrenteApp) && seRepete(lista, it);
   const parcelado = (d.parcelamentosExternos || []).some(p => p.idCaixa === it.id); // Pix/débito parcelado: tem parcelas nos próximos meses
   // categoria: para despesas, o nome do catálogo (o slug do agente só é trocado se a pessoa escolher outra)
   const r = rascunho || { desc: it.descricao, valor: virgula(Math.abs(it.valor).toFixed(2)), data: `${d.periodo}-${pad2(it.dia || 1)}`, pago: it.status === 'confirmado', cat: lista === 'receitas' ? it.categoria || '' : categoriaDoItem(it), nota: it.nota || '' };
@@ -160,7 +160,7 @@ export function abrirConta(ref, rascunho = null) {
     </form>
     <button type="button" class="btn perigo" id="cExcluir">Excluir ${entrada ? 'esta entrada' : 'esta conta'}</button>
     <p class="erro" id="cErro"></p>
-    ${LISTAS_CONHECIDAS.includes(lista) ? htmlConhecidos(d, lista, id) : ''}`);
+    ${seRepete(lista, it) ? htmlConhecidos(d, lista, id) : ''}`);
   const $c = sel => folha.querySelector(sel);
   $c('#cFuturo')?.addEventListener('click', () => abrirValorFuturo(ref));
   folha.querySelectorAll('[data-tirar-futuro]').forEach(b => {
@@ -203,7 +203,7 @@ export function abrirConta(ref, rascunho = null) {
     return [x => {
       let y = editarItem(x, { lista, id, descricao: f.desc, valor: v, dia, pago: f.pago, categoria: temCat && !t ? f.cat : undefined, nota: f.nota, alcance }, hojeBrasil());
       // a projeção do painel lê valoresConhecidos: o mês que vem já sai com o valor certo
-      if (mudouValor && alcance !== 'todos' && LISTAS_CONHECIDAS.includes(lista)) y = valorConhecido(y, { lista, id, mes: mesSeguinte(y.periodo), valor: alcance === 'mes' ? Math.abs(it.valor) : v }, hojeBrasil());
+      if (mudouValor && alcance !== 'todos' && seRepete(lista, it)) y = valorConhecido(y, { lista, id, mes: mesSeguinte(y.periodo), valor: alcance === 'mes' ? Math.abs(it.valor) : v }, hojeBrasil());
       return y;
     }, `${f.desc.trim()}: ${brlTexto(v)}${mudouValor && alcance === 'mes' ? ' (só este mês)' : mudouValor && alcance === 'proximos' ? ' (do mês que vem em diante)' : ''}`];
   });
