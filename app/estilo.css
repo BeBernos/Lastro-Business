@@ -2347,3 +2347,15 @@ html.lastro .discar-op em { display: none; }
   html.lastro .abas.v10-nav, html.lastro .v10-nav .v10-aba, html.lastro .v10-gota, html.lastro .v10-gota.pra-esq, html.lastro .v10-dica { transition: none; }
   html.lastro .folha-discar .discar-op, html.lastro .folha-discar.saindo .discar-op, html.lastro .veu[hidden] ~ .aviso.na-barra { animation: none; }
 }
+/* v12.4: o Detalhes (detalhes.js) — os assuntos em quadros de duas colunas, cada assunto aberto embaixo, quadros separados */
+html.lastro .detalhes-cv > .campo { width: 100%; margin: 4px 0 14px; }
+html.lastro .assuntos-det { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 8px; }
+html.lastro .assunto-det { display: flex; flex-direction: column; gap: 2px; min-height: 76px; padding: 12px 14px; text-align: left; font: inherit; color: var(--v10-tx); background: var(--v10-bloco); border: 1px solid var(--v10-linha); border-radius: 16px; cursor: pointer; }
+html.lastro .assunto-det:nth-child(odd):last-child { grid-column: 1 / -1; }
+html.lastro .assunto-det span { font-size: 13px; font-weight: 600; }
+html.lastro .assunto-det b { font: 800 18px var(--display); font-variant-numeric: tabular-nums; }
+html.lastro .assunto-det small { font-size: 12px; color: var(--v10-mut); }
+html.lastro .assunto-aberto { margin-top: 22px; scroll-margin-top: 8px; }
+html.lastro .assunto-aberto > .cv-texto { margin: 0 2px 10px; }
+html.lastro .assunto-aberto > .bloco-cv + .bloco-cv { margin-top: 12px; }
+html.lastro .assunto-aberto .secao-cv { scroll-margin-top: 8px; }

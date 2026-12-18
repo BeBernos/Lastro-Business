@@ -27,6 +27,7 @@ import { NOME_CAMPO } from './parcial.js';
 import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem } from './ficha.js';
 import { dicaDoMais, htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo, posicionarGota } from './v10.js';
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
+import { assuntosDetalhes, htmlDetalhes, ligarDetalhes } from './detalhes.js';
 import { anteciparParcelas, descontoGuardado, impactoNoLimite, ligarV12, limparESe, textoImpacto } from './v12.js';
 import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, mesSeguinte, etapaAberta, marcarEtapa, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
@@ -39,7 +40,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '12.3.4';
+const VERSAO_APP = '12.4.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -731,6 +732,7 @@ function ligarApp(r) {
     if (el.hasAttribute('data-revisar-assinaturas')) return abrirRevisarAssinaturas();
     if (el.hasAttribute('data-pacote-ir')) return abrirPacoteIR();
     if (el.hasAttribute('data-extrato-abrir')) return abrirExtrato();
+    if (el.hasAttribute('data-detalhes')) return abrirDetalhes(el.dataset.detalhes);
     if (el.id === 'appLancar') return abrirDiscar();
     if (el.dataset.pagar) return abrirPagar(el.dataset.pagar);
     if (el.dataset.assinatura !== undefined) return abrirAssinatura(Number(el.dataset.assinatura));
@@ -1858,6 +1860,7 @@ function ligarDetalhe(f) {
     if (d.compra) return abrirCompra(Number(d.compra));
     if (d.parcelamento !== undefined) return abrirParcelamento(Number(d.parcelamento));
     if (d.assinatura !== undefined) return abrirAssinatura(Number(d.assinatura));
+    if (d.ativoAbrir) return abrirAtivo(d.ativoAbrir); // v12.4: de dentro do Detalhes
     if (d.irAba) return irDaFolha(d.irAba); // v12.0: "Ver o plano do salário" de dentro da gaveta
   });
 }
@@ -2693,6 +2696,14 @@ function abrirResumoSemana() {
   abrirFolha(`<div class="alca"></div>${resumoSemanaHtml(estado.motor, estado.dados, estado.cart.dados, contexto(estado.dados), { hoje: hojeBrasil() })}`);
 }
 
+// v12.4: o Detalhes (detalhes.js), numa folha; vindo do Mês ou do Patrimônio, já rola até o primeiro assunto daquela aba
+function abrirDetalhes(aba = '') {
+  if (!estado.dados) return;
+  const assuntos = assuntosDetalhes(estado.motor, estado.dados, estado.cart.dados, { github: estado.github });
+  const folha = abrirFolha(`<div class="detalhe-cv detalhes-cv">${htmlDetalhes(assuntos)}</div>`);
+  ligarDetalhe(folha);
+  ligarDetalhes(folha, { foco: assuntos.find(a => a.aba === aba)?.id || '' });
+}
 function abrirExtrato(inicial = {}) {
   if (!estado.dados) return;
   filtroExtrato = { ...filtroExtrato, ...inicial };
