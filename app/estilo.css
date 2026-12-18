@@ -1273,9 +1273,9 @@ html.lastro .hj11-ritmo { display: block; width: 100%; height: auto; margin-top:
 html.lastro .hr-ideal { stroke: var(--cv-mut); stroke-width: 2; stroke-dasharray: 5 5; }
 html.lastro .hr-real { stroke: var(--cv-sobe); stroke-width: 3; stroke-linecap: round; } html.lastro .hr-real.acima { stroke: var(--cv-coral); }
 html.lastro .hr-pt { fill: var(--cv-sobe); stroke: var(--cv-chao); stroke-width: 2; } html.lastro .hr-pt.acima { fill: var(--cv-coral); }
-html.lastro .hr-val { font: 800 13px var(--sans); fill: var(--cv-sobe); } html.lastro .hr-val.acima { fill: var(--cv-coral); }
+html.lastro .hr-val { font: 800 13px var(--sans); fill: var(--cv-tx); }
 html.lastro .hr-eixo { font: 500 12px var(--sans); fill: var(--cv-mut); } html.lastro .hr-eixo.hj { fill: var(--cv-tx); font-weight: 700; }
-html.lastro .rumo-leg i.hr-i { background: var(--cv-coral); }
+html.lastro .rumo-leg i.hr-i { background: var(--cv-sobe); } html.lastro .rumo-leg i.hr-i.acima { background: var(--cv-coral); }
 html.lastro .hj11-prox { display: flex; gap: 8px; overflow-x: auto; margin: 12px -16px 0; padding: 0 16px 4px; scrollbar-width: none; }
 html.lastro .hj11-prox::-webkit-scrollbar { display: none; }
 html.lastro .hj11-dia { all: unset; box-sizing: border-box; cursor: pointer; flex: none; min-width: 96px; padding: 11px 13px; border-radius: 18px; background: var(--cv-bloco); border: 1px solid var(--v10-linha); }

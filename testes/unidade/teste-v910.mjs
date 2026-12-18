@@ -90,6 +90,8 @@ ok('campo proibido é recusado', proibido.j.result.isError && /nada que o Lastro
   const parte = texto(await fech({ arquivo: 'caixa', mudancas: { caixaInicial: 950 }, so_validar: false }));
   const abre2 = await decifrar(rascunhos.caixa.envelope, chave);
   ok('nova parte soma ao rascunho (substitui o guardado)', parte.guardado && abre2.dados.caixaInicial === 950 && abre2.dados.periodo === '2026-12' && rascunhos.caixa.base === pub);
+  // v12.5: a versão que o Claude leu vai no rascunho (o app junta o que o Bruno lançar até aplicar) e não muda nas partes
+  ok('o rascunho guarda a versão lida, a mesma em todas as partes', abre.base?.periodo === '2026-11' && abre2.base?.periodo === '2026-11' && abre2.base?.caixaInicial === abre.base?.caixaInicial, JSON.stringify(abre2.base || {}).slice(0, 120));
   const ctNovo = { ...cart, historico_mensal: { ...cart.historico_mensal, '2026-11': { status: 'fechado', patrimonio_total: 520 } } };
   texto(await fech({ arquivo: 'carteira', dados: ctNovo, so_validar: false }));
   const ldr = texto(await rpc({ jsonrpc: '2.0', id: 41, method: 'tools/call', params: { name: 'ler_dados', arguments: { arquivo: 'carteira', campos: ['historico_mensal'] } } }));

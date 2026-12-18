@@ -100,7 +100,7 @@ t('barra com o ＋ e as 5 abas', (htmlNavV10('mais', { lancar: true }).match(/da
 const topo = numerosDoTopo('mais', m, { ...dados, periodo: '2026-12' }, null, new Date('2026-12-10T15:00:00Z'));
 t('topo do Mais diz se o salário paga o mês', topo.titulo === 'Mais' && /Salário: faltam/.test(topo.pilulas[0].texto), JSON.stringify(topo));
 const html = maisCv(mOA, dados, { ...ctx, diaHoje: 10 }, { carteira: cart });
-t('Mais: as cinco ferramentas e o menu', ['v10-mais-salario', 'v10-mais-sobra', 'v10-mais-ese', 'v10-mais-resumo', 'v10-mais-cartao', 'data-abrir-menu'].every(k => html.includes(k)));
+t('Mais: as cinco ferramentas (o card do menu saiu na v12.6)', ['v10-mais-salario', 'v10-mais-sobra', 'v10-mais-ese', 'v10-mais-resumo', 'v10-mais-cartao'].every(k => html.includes(k)));
 t('Mais: sem undefined nem NaN', !/undefined|NaN/.test(html.replace(/<template[\s\S]*?<\/template>/g, '')));
 t('Mais sem carteira não quebra', !/undefined|NaN/.test(maisCv(m, dados, ctx, {})));
 

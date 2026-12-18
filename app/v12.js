@@ -4,7 +4,7 @@
 // Não importa do app.js nem do telas.js (o telas.js e o hoje.js importam daqui).
 import { brl, brl0, esc, icTom, linhas } from './graficos.js';
 import { blocoCv, encaixarColunas, ic, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
-import { livreDeVerdade } from './indicadores.js';
+import { folgaDoCaixa, livreDeVerdade } from './indicadores.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { reserva } from './carteira.js';
 import { listaAtivos, nomeAtivo } from './investimentos.js';
@@ -250,7 +250,7 @@ export function ondeAplicar(m, dados, cart, ctx) {
   if (!cart || !m?.c) return null;
   const l = livreDeVerdade(m, dados, cart, ctx);
   if (l.piso == null) return null;
-  const folga = Number(dados?.regras?.bufferCaixaDesejado) || 500;
+  const folga = l.folga; // v12.5: a mesma folga do aporte (folgaDoCaixa)
   let aloc = null, ativos = [];
   try { aloc = alocacaoVsAlvo(cart); ativos = listaAtivos(cart); } catch { /* carteira sem estratégia */ }
   const base = { piso: l.piso, aportes: l.aportes, folga, mesProx: l.mesProx };
@@ -271,7 +271,7 @@ export function ondeAplicar(m, dados, cart, ctx) {
   const destinos = [];
   let resta = sobra;
   const r = reserva(cart);
-  if (r?.alvo > r.atual) {
+  if (r && r.alvo > r.atual) { // v12.5: sem reserva no perfil, quebrava e o Onde pôr a sobra sumia
     const v = Math.min(resta, Math.ceil((r.alvo - r.atual) / 100) * 100);
     destinos.push({ titulo: 'Reserva de emergência', classe: 'reserva', valor: v, porque: `faltam ${brl0(r.alvo - r.atual)} para ${brl0(r.alvo)}`, proposito: PROPOSITO.reserva });
     resta -= v;
@@ -325,7 +325,7 @@ export function anteciparParcelas(m, dados, cart, ctx, { cdiAnual = null, descon
   }).filter(Boolean);
   if (!itens.length) return null;
   const somaDe = (l, k) => centavos(soma(l.map(x => x[k])));
-  const folga = Number(dados?.regras?.bufferCaixaDesejado) || 500;
+  const folga = folgaDoCaixa(dados);
   let cabe = null, mesProx = '';
   try { const l = livreDeVerdade(m, dados, cart, ctx); if (l.caixa != null) cabe = centavos(Math.max(0, l.caixa - folga)); mesProx = l.mesProx; } catch { /* sem projeção */ }
   // o líquido do CDI de hoje no prazo de 6 meses (o IR mais alto): é o número que o desconto tem de passar
@@ -389,7 +389,7 @@ export function htmlSalario(ps, ctx) {
   const topo = ps.fecha
     ? `<p class="cv-resumo"><span class="chip tom-bom">${icTom('bom')}No ritmo, o salário paga ${esc(mes)}</span></p><p class="cv-texto">Sobram ${esc(brl0(ps.saldo))} só com o salário. Continue até ${esc(brl0(ps.teto))} em gastos variáveis.</p>`
     : `<p class="cv-resumo"><span class="chip tom-ruim">${icTom('ruim')}No ritmo, faltam ${esc(brl0(ps.falta))}</span></p><p class="cv-texto"><b>Meta de ${esc(mes)}:</b> no máximo ${esc(brl0(ps.teto))} em gastos variáveis${ps.diasRest ? `; até o fim do mês, ${esc(brl0(ps.porDia))} por dia` : ''}.${ps.mesesNeg ? ` Nos últimos ${ps.historico.length} meses, ${ps.mesesNeg} não fecharam (faltaram ${esc(brl0(ps.mediaFalta))} em média).` : ''}</p>`;
-  return `${secaoCv('Salário fechar o mês', { id: 'v10-mais-salario', link: linkCv('Como calcula', 'data-detalhe="det-v12-salario"') })}${blocoCv(`${topo}
+  return `${secaoCv('O salário fecha o mês?', { id: 'v10-mais-salario', link: linkCv('Como calcula', 'data-detalhe="det-v12-salario"') })}${blocoCv(`${topo}
     <div class="v12-meta"><span>Variáveis até agora <b class="num">${esc(brl0(ps.variaveis))}</b></span><span>Meta <b class="num">${esc(brl0(ps.teto))}</b></span></div>${barra(ps.pctUsado, ps.proj > ps.teto ? 'acima' : '')}
     <p class="cv-nota">No ritmo, o mês fecha com ${esc(brl0(ps.proj))} em variáveis.</p>${limite}${corte}`)}${det}`;
 }
@@ -478,7 +478,6 @@ export function maisCv(m, dados, ctx, o = {}) {
   partes.push(um(() => htmlResumoMes(resumoDoMes(m, dados, cart, ctx))));
   partes.push(um(() => htmlLimite(m, dados, ctx)));
   partes.push(um(() => htmlAntecipar(anteciparParcelas(m, dados, cart, ctx, { cdiAnual: o.gatilhos?.cdi ?? null, desconto: descontoGuardado() }))));
-  partes.push(`${secaoCv('Menu')}${blocoCv(`<button type="button" class="tudo-cv" data-abrir-menu><span><b>Menu e configurações</b><small>contas, análises, Levar para o Claude, ideias, proteção e o resto</small></span></button>`)}`);
   return partes.join('');
 }
 
@@ -506,7 +505,6 @@ export function ligarV12(raiz, { motor, aoMudar } = {}) {
     aoMudar?.();
   });
   raiz.addEventListener('click', e => {
-    if (e.target.closest?.('[data-abrir-menu]')) return document.getElementById('appMenu')?.click();
     const b = e.target.closest?.('[data-ese-atalho]');
     if (!b) return;
     const caixa = b.closest('[data-ese]'), m = motor?.();

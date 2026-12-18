@@ -5,7 +5,7 @@ import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
 import { ligarOrdenar } from './ordenar.js';
 import { aplicarCarteira, carteiraParaOPainel, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
 import { contexto, lerMotor, proximasContas } from './resumo.js';
-import { htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, situacoesMais, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
+import { htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
 import { dataDaCompra, extratoDoMes, filtrarExtrato, TIPOS } from './extrato.js';
 import { agendaClaude, aportePlanejado } from './indicadores.js';
 import { icTom, ligarDicas } from './graficos.js';
@@ -23,7 +23,7 @@ import { digitalDisponivel } from './trava.js';
 import { abrirComDigital, abrirComSenha, criarProtecao, protegido, regravarProtecao } from './protecao.js';
 import { ligarEscolhas } from './escolha.js';
 import { DEMO } from './modo.js';
-import { NOME_CAMPO } from './parcial.js';
+import { NOME_CAMPO, juntarTres } from './parcial.js';
 import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem } from './ficha.js';
 import { dicaDoMais, htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo, posicionarGota } from './v10.js';
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
@@ -40,7 +40,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '12.4.6';
+const VERSAO_APP = '12.6.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -532,11 +532,11 @@ function montarResumo(frame) {
   aplicarVista(history.state?.vista || base());
   mostrarNovidades();
   if (estado.cart.dados) setTimeout(conciliarAgora, 1200); // v9.0
-  setTimeout(buscarRascunhos, 1500); // v9.17: fechamento que o Claude deixou pronto pelo conector
+  setTimeout(conferirServidor, 1500); // v12.6: conector ligado? validade do token? depois o fechamento pronto (v9.17)
   if (estado.cart.dados) setTimeout(() => atualizarCriptoBinance().then(depoisDoAviso).then(() => atualizarItau()), 2500); // v9.3 / v9.9
   // v8.11: lançamento que ficou só neste celular (sem rede) volta para a fila ao abrir
   if (!envio.timer) retomarEnvio(5000);
-  avisarToken();
+  avisarToken(); // com a data que o aparelho já tem; conferirServidor atualiza para a próxima abertura
   painelProntoOk?.();
   painelProntoOk = null;
   // v8.8: histórico de preço das assinaturas (neste aparelho); redesenha se alguma subiu
@@ -918,6 +918,8 @@ async function salvarEnvelope(envelope, origem) {
 }
 
 async function guardarLocal(conteudo, { suave = false, manterFolha = false } = {}) {
+  // v12.5: a versão de onde este aparelho começou a mudar (para juntar antes de enviar, juntarComPublicada)
+  if (estado.origem !== 'local' && estado.envelope) await banco.gravar('baseCaixa', estado.envelope).catch(() => {});
   const envelope = await cifrar(conteudo, estado.cofre.chave, b64.para(estado.cofre.sal), estado.cofre.iteracoes);
   await salvarEnvelope(envelope, 'local');
   mostrarPainel(conteudo, { suave, manterFolha });
@@ -1212,6 +1214,7 @@ async function publicarAgora(opcoes = {}) {
     const mensagem = typeof opcoes.mensagem === 'string' ? opcoes.mensagem : `Painel: ${r.periodoLabel} (dados de ${r.ultimaAtualizacao})`;
     const caixa = estado.origem === 'local' || !silencioso;
     const carteira = !!estado.cart.envelope && estado.cart.origem === 'local';
+    await juntarComPublicada(gh, { caixa: estado.origem === 'local', carteira });
     let juntos = false;
     if (caixa && carteira) {
       try {
@@ -1244,6 +1247,45 @@ async function publicarAgora(opcoes = {}) {
   }
 }
 
+// v12.5 (revisão de 18/12): o envio atrasado (sem internet, app trancado) gravava a versão deste aparelho por cima da
+// publicada e apagava o que tinha chegado no meio (o Claude pelo conector, outro aparelho). Antes de enviar: se a
+// versão no GitHub não é mais a de onde este aparelho partiu, junta as duas (juntarTres) e só então envia.
+async function juntarComPublicada(gh, { caixa, carteira }) {
+  const ler = async caminho => {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${gh.repo}/contents/${caminho}?ref=${encodeURIComponent(gh.branch)}`, { headers: { Authorization: `Bearer ${gh.token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' }, cache: 'no-store' });
+      const e = r.ok ? await r.json() : null;
+      return e?.formato === 'painel-cifrado' && e.kdf?.sal === estado.cofre.sal ? e : null;
+    } catch { return null; }
+  };
+  const partes = [
+    caixa && { arq: 'caixa', caminho: gh.caminho, chaveBase: 'baseCaixa', atual: () => estado.conteudo, ler: extrairDados, gravar: aplicarDados, salvar: c => guardarLocal(c, { suave: true, manterFolha: true }) },
+    carteira && { arq: 'carteira', caminho: caminhoCarteira(gh.caminho), chaveBase: 'baseCarteira', atual: () => estado.cart.conteudo, ler: extrairCarteira, gravar: aplicarCarteira, salvar: guardarCarteira },
+  ].filter(Boolean);
+  const juntou = [];
+  let bloqueio = '';
+  for (const x of partes) {
+    try {
+      const [outra, base] = [await ler(x.caminho), await banco.ler(x.chaveBase).catch(() => null)];
+      const local = x.atual();
+      if (!outra || !base || !local || outra.publicadoEm === base.publicadoEm) continue; // ninguém mudou no meio
+      const [dOutra, dBase] = [x.ler((await decifrar(outra, estado.cofre.chave)).html), x.ler((await decifrar(base, estado.cofre.chave)).html)];
+      const dLocal = x.ler(local.html);
+      // o mês virou no meio (fechamento aplicado noutro aparelho): juntar por id levaria as contas daqui para o mês novo
+      if (x.arq === 'caixa' && dOutra.periodo !== dBase.periodo) { bloqueio = `a família já está no mês novo (${mesBonito(dOutra.periodoLabel || dOutra.periodo)}) e este aparelho tem mudanças do mês anterior: busque a versão nova e lance de novo o que faltar`; continue; }
+      const { dados, conflitos } = juntarTres(dBase, dLocal, dOutra, x.arq);
+      await banco.gravar(x.chaveBase, outra); // a outra já está aqui dentro: é a nova base
+      if (JSON.stringify(dados) === JSON.stringify(dLocal)) continue;
+      await x.salvar({ ...local, html: x.gravar(local.html, dados) });
+      juntou.push({ arq: x.arq, conflitos });
+    } catch (e) { console.warn(`Não deu para juntar ${x.arq} com a versão publicada:`, e); }
+  }
+  // avisa só quando os dois lados mexeram no mesmo ponto (o resto junta em silêncio)
+  const choques = juntou.flatMap(j => j.conflitos.map(c => `${j.arq === 'caixa' ? 'caixa' : 'carteira'}: ${NOME_CAMPO[c.split('/')[0]] || c.split('/')[0]}`));
+  if (choques.length) aviso({ titulo: 'Juntei com a versão que chegou no meio', detalhe: `Os dois lados mudaram o mesmo ponto em ${[...new Set(choques)].join(', ')}: ficou o do Claude nos campos dele e o seu no resto.` });
+  if (bloqueio) throw new Error(bloqueio); // não envia: gravar por cima desfaria o fechamento
+}
+
 async function enviarCarteira(gh) {
   const r = resumoCarteira(estado.cart.conteudo.html);
   await enviarGithub(gh, caminhoCarteira(gh.caminho), estado.cart.envelope, `Carteira: posição de ${r.data}`);
@@ -1272,6 +1314,7 @@ async function publicarCarteira() {
 
 // ---------- carteira ----------
 async function guardarCarteira(conteudo) {
+  if (estado.cart.origem !== 'local' && estado.cart.envelope) await banco.gravar('baseCarteira', estado.cart.envelope).catch(() => {});
   const envelope = await cifrar(conteudo, estado.cofre.chave, b64.para(estado.cofre.sal), estado.cofre.iteracoes);
   estado.cart.envelope = envelope;
   estado.cart.origem = 'local';
@@ -1522,9 +1565,9 @@ async function abrirConfigGithub(publicarDepois = false) {
       <input class="campo mono" id="branch" value="${esc(gh.branch)}" autocapitalize="off" spellcheck="false" required>
       <label for="caminho">Arquivo publicado</label>
       <input class="campo mono" id="caminho" value="${esc(gh.caminho)}" autocapitalize="off" spellcheck="false" required>
-      <label for="vence">Validade do token <span class="opcional">(opcional)</span></label>
+      <label for="vence">Validade do token <span class="opcional">(o app confere sozinho)</span></label>
       <input class="campo" id="vence" type="date" value="${esc((await banco.ler('tokenVence')) || '')}">
-      <p class="nota" style="margin:-8px 0 14px">O GitHub mostra a data ao criar o token ("Expires on…"). Com ela, o app avisa 7 dias antes de vencer. Token sem vencimento: deixe em branco.</p>
+      <p class="nota" style="margin:-8px 0 14px">O app pergunta a validade ao GitHub quando abre e avisa 7 dias antes de vencer. Só mude se a data estiver errada.</p>
       <p class="erro" id="erro"></p>
       <button class="btn prim" id="salvar">Testar e salvar</button>
     </form>`);
@@ -1542,6 +1585,7 @@ async function abrirConfigGithub(publicarDepois = false) {
       if (!r.ok) throw erroGithub(r);
       await gravarGithub(novo);
       await banco.gravar('tokenVence', folha.querySelector('#vence').value || null);
+      conectorPedido('estado').then(st => st.tokenVence && banco.gravar('tokenVence', st.tokenVence)).catch(() => {}); // v12.6: a do token novo
       estado.github = true;
       fecharFolha();
       if (estado.resumoOk) renderizarApp(estado.aba, { remendo: true }); // aparecem os botões de lançar
@@ -1581,7 +1625,6 @@ function menuHtml() {
       <div class="menu-acoes"><button type="button" class="botao-sec" data-acao="atualizar">Buscar atualização</button>${gh && local ? '<button type="button" class="botao-sec" data-acao="publicar">Publicar agora</button>' : ''}</div>
     </section>
     ${estado.resumoOk && estado.vista === 'painel' ? itemMenu('resumo', 'resumo', 'Voltar ao app', 'Hoje, Mês, Patrimônio e Plano') : ''}
-    ${d ? grupoCaixaV10() : ''}
     ${d ? `<p class="grupo">Do dia a dia</p>
     ${itemMenu('extrato', 'lupa', 'Extrato do mês', 'Busca em tudo: contas, cartão e investimentos')}
     ${itemMenu('semana', 'resumo', 'Resumo da semana', 'Quanto saiu nos últimos 7 dias e o que vem aí (aparece sozinho aos domingos)')}
@@ -1592,35 +1635,23 @@ function menuHtml() {
     ${gh ? `<p class="grupo">Com o Claude</p>
     ${DEMO ? '' : itemMenu('conector', 'enviar', 'Claude direto', (() => { try { return localStorage.getItem('lastro-conector') === '1' ? 'Ligado — o Claude lê e grava no Lastro' : 'Desligado — ligue para não mandar arquivo'; } catch { return 'O Claude lê e grava no Lastro'; } })())}
     ${d ? itemMenu('claude', 'enviar', 'Levar para o Claude', 'Fechamento do mês e análise do dia') : ''}
-    ${itemMenu('projeto', 'documento', 'Instruções do Projeto', projetoDesatualizado() ? `<b class="atencao-txt">Mudaram na v${VERSAO_PROJETO} — copie e cole de novo</b>` : 'O texto do Projeto "Vida financeira"')}` : ''}
+    ${itemMenu('projeto', 'documento', 'Instruções do Projeto', !projetoDesatualizado() ? (conectorLigado() ? 'Automáticas: o Claude lê pelo conector' : 'O texto do Projeto "Vida financeira"') : conectorLigado() ? '<b class="atencao-txt">Cole o texto curto uma vez e nunca mais recole</b>' : `<b class="atencao-txt">Mudaram na v${VERSAO_PROJETO} — copie e cole de novo</b>`)}` : ''}
     <p class="grupo">Dados</p>
-    ${itemMenu('importar', 'importar', 'Importar arquivo', `Caixa ou carteira (.html ou .json)${gh ? ' — e já publica' : ''}`)}
-    ${gh ? itemMenu('publicar', 'publicar', 'Publicar para a família', local ? 'Envia esta versão para o outro celular' : 'Reenvia a versão atual') : ''}
     ${gh && d ? itemMenu('lancamentos', 'lista', 'Lançamentos do app', 'Histórico, desfazer e exportar (.json)') : ''}
     ${gh && d ? itemMenu('categorias', 'etiqueta', 'Categorias', 'Criar, editar e excluir — ícone, emoji e cor') : ''}
     <p class="grupo">Ajuda</p>
     ${itemMenu('tour', 'ajuda', 'Como usar o Lastro', 'O essencial em 4 passos')}
     ${itemMenu('feedback', 'ideia', 'Ideias e feedback', gh ? 'Anote o que melhorar — vai para a lista do Claude' : 'Anote o que melhorar e mande para o Bruno')}
     ${itemMenu('novidades', 'novidade', 'Novidades e histórico', `O que mudou na v${VERSAO_APP}`)}
-    <div class="menu-config">${itemMenu('config', 'engrenagem', 'Configurações', 'Avisos, lembretes, proteção, senha, publicação e suporte')}</div>
+    <div class="menu-config">${itemMenu('config', 'engrenagem', 'Configurações', 'Avisos, proteção, publicação, importar arquivo e suporte')}</div>
     <p class="versao">app v${VERSAO_APP}</p>`;
 }
 
-// v9.22 (repaginação, etapa 5): no Mais da interface nova, o Caixa e as Análises (que não estão na barra) com a situação de cada um
-function grupoCaixaV10() {
-  let s = {};
-  try { s = estado.motor ? situacoesMais(estado.motor, estado.dados, estado.cart.dados, new Date()) : {}; } catch { /* sem motor */ }
-  // v9.27: o Caixa saiu daqui — agora está na barra (pedido do Bruno: sem duplicidade)
-  return `<p class="grupo">Análises</p>
-    ${itemMenu('ir:analises/saude', 'ideia', 'Análises do Claude', esc(s.analises || 'Saúde, mercado e histórico'))}
-    ${itemMenu('ir:analises/mercado', 'subir', 'Mercado', 'O que o Claude viu em cada ativo')}
-    ${itemMenu('ir:analises/conferir', 'lista', 'Conferir caixa × carteira', esc(s.conferir || 'Patrimônio, dividendos e resgates'))}`;
-}
 
 async function configHtml() {
   const vence = estado.github ? await banco.ler('tokenVence').catch(() => null) : null;
   const dias = vence ? Math.round((new Date(`${vence}T12:00`) - new Date(`${hojeBrasil()}T12:00`)) / 86400000) : null;
-  const token = !estado.github ? '' : !vence ? 'Validade do token não informada — informe para o app avisar antes de vencer'
+  const token = !estado.github ? '' : !vence ? 'Token sem data de validade (ou o app ainda não conferiu)'
     : dias < 0 ? `<b class="ruim-txt">Token vencido em ${esc(dataCurta(vence))} — troque para voltar a publicar</b>`
       : dias <= 7 ? `<b class="atencao-txt">Token vence em ${dias} ${dias === 1 ? 'dia' : 'dias'} (${esc(dataCurta(vence))})</b>` : `Token válido até ${esc(dataCurta(vence))}`;
   return `
@@ -1637,6 +1668,10 @@ async function configHtml() {
     ${DEMO ? '' : estado.github ? `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Token do GitHub', token)}` : `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Configurar publicação', 'Só no celular de quem lança (token do GitHub)')}`}
     <p class="grupo">Suporte</p>
     ${itemMenu('diagnostico', 'lupa', 'Diagnóstico', estado.diagnostico ? 'Houve um problema ao desenhar o painel' : estado.remendosFora?.length ? 'A projeção pode estar incompleta' : 'Versão, publicação e erros — mande quando algo não funcionar')}
+    ${itemMenu('importar', 'importar', 'Importar arquivo', `Caixa ou carteira (.html ou .json)${estado.github ? ' — e já publica' : ''}`)}
+    ${estado.github ? itemMenu('publicar', 'publicar', 'Publicar de novo', 'Reenvia a versão atual para a família') : ''}
+    ${estado.github && estado.cart.dados ? itemMenu('modeloParcial', 'documento', 'Documento da carteira (parcial)', 'Só sem o conector: para colar na conversa do Claude') : ''}
+    ${estado.github && estado.cart.dados ? itemMenu('modeloFechamento', 'documento', 'Documento da carteira (fechamento)', 'Só sem o conector: para colar na conversa do Claude') : ''}
     ${estado.conteudo ? itemMenu('paineisTeste', 'enviar', 'Baixar os painéis para testes', 'Os dois painéis vão para Downloads, para o Claude Code testar') : ''}
     ${estado.resumoOk && estado.vista === 'resumo' ? itemMenu('painel', 'resumo', 'Ver o arquivo do agente', 'O painel como o agente gerou — só para conferência') : ''}
     <div class="zona-perigo"><p class="grupo">Zona de perigo</p>
@@ -1666,6 +1701,8 @@ function ligarMenu(folha) {
     novidades: () => abrirNovidades('todas'),
     atualizar: () => { fecharFolha(); buscarAtualizacao(); buscarCarteira({ silencioso: false }); atualizarCotacoes({ forcar: true }); },
     importar: () => { fecharFolha(); escolherArquivo(); },
+    modeloParcial: () => abrirModeloCarteira(false), // v12.6: do tempo dos arquivos, saiu do Patrimônio para o Suporte
+    modeloFechamento: () => abrirModeloCarteira(true),
     orcamento: () => abrirOrcamento(),
     metas: () => abrirMeta('nova'),
     publicar,
@@ -2136,7 +2173,7 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
 const ESPERA_ENVIO = 3000;
 const ESPERAS_REENVIO = [30, 60, 120, 300, 600];
 const envio = { timer: null, tentativas: 0, rotulos: [] };
-const precisaDoBruno = erro => /token|configurad|permiss|repositório/i.test(erro || '');
+const precisaDoBruno = erro => /token|configurad|permiss|repositório|mês novo/i.test(erro || '');
 function agendarEnvio(rotulo, atraso = ESPERA_ENVIO) {
   if (rotulo) envio.rotulos.push(rotulo);
   clearTimeout(envio.timer);
@@ -2603,6 +2640,21 @@ let filtroExtrato = { texto: '', tipo: 'tudo' };
 // O Claude grava o fechamento como rascunho (worker/mcp.js, ferramenta "fechamento"); aqui o Bruno vê e aplica. Aplicar =
 // o mesmo caminho da importação de arquivo (conferências, etapa feita, publicar). IDB antesDoFechamento guarda os
 // envelopes de antes para o Desfazer (2 dias no cartão do Início).
+// v12.6 (revisão de fora, 18/12): o servidor diz se o conector está ligado (antes cada aparelho guardava o seu, e o
+// celular novo achava que estava desligado) e a validade do token do GitHub (antes o Bruno digitava a data)
+async function conferirServidor() {
+  // só sem pedir a digital: destrancou pela senha no modo digital, o token fica selado até o Bruno publicar
+  const semPedir = !(await banco.ler('github').catch(() => null))?.token ? estado.cofre?.token !== undefined : true;
+  if (!DEMO && estado.github && semPedir) {
+    try {
+      const st = await conectorPedido('estado');
+      try { if (st.ligado) localStorage.setItem('lastro-conector', '1'); else localStorage.removeItem('lastro-conector'); } catch { /* sem armazenamento */ }
+      if (st.tokenVence) await banco.gravar('tokenVence', st.tokenVence);
+    } catch { /* sem rede: fica o que o aparelho já sabia */ }
+  }
+  return buscarRascunhos();
+}
+
 async function buscarRascunhos({ forcar = false } = {}) {
   if (DEMO || !estado.github || !conectorLigado()) return;
   if (!forcar && Date.now() - (estado.rascunhosEm || 0) < 5 * 60e3) return;
@@ -2625,18 +2677,31 @@ async function abrirFechamentoPronto() {
   if (!partes.length) return aviso('Não há fechamento esperando: o Claude ainda não gravou, ou já foi aplicado.');
   const env = { caixa: await banco.ler('envelope').catch(() => null), carteira: estado.cart.envelope };
   const nome = k => (k === 'caixa' ? 'Caixa' : 'Carteira');
+  // v12.5 (revisão de 18/12): o que o Bruno lançou depois que o Claude leu entra junto (juntarTres com a versão lida, que
+  // o conector guarda no rascunho). Só não junta quando o mês virou no fechamento do caixa: aí lista o que lançar de novo.
+  const prep = {};
+  for (const k of partes) {
+    const { dados, base } = await decifrar(r[k].envelope, estado.cofre.chave);
+    const conteudo = k === 'caixa' ? estado.conteudo : estado.cart.conteudo;
+    const local = conteudo ? (k === 'caixa' ? extrairDados : extrairCarteira)(conteudo.html) : null;
+    const depois = r[k].base && env[k]?.publicadoEm && env[k].publicadoEm !== r[k].base;
+    const lancado = () => { const ja = new Set((base?.atualizacoes || []).map(a => JSON.stringify(a))); return (local?.atualizacoes || []).filter(a => !ja.has(JSON.stringify(a))).map(a => String(a.acao || '').replace(/^\[app\]\s*/, '')).filter(Boolean); };
+    if (!depois || !base || !local || (k === 'caixa' && base.periodo !== dados.periodo)) { prep[k] = { dados, perde: depois ? (base && local ? lancado() : []) : null }; continue; }
+    prep[k] = { dados: juntarTres(base, local, dados, k).dados, juntou: true };
+  }
   const bloco = k => {
     const x = r[k], c = x.conferencia || {};
     const det = k === 'caixa'
       ? [['Mês', `${mesCurto(c.periodo?.[0])} → ${mesCurto(c.periodo?.[1])}`], ['Meses fechados', (c.mesesFechados || []).join(' → ')], ...(c.caixaInicial != null ? [['Caixa inicial', brlTexto(c.caixaInicial)]] : [])]
       : [['Mês', mesCurto(c.mes?.[1])], ['Patrimônio', `${brlTexto(c.patrimonio?.[0] || 0)} → ${brlTexto(c.patrimonio?.[1] || 0)}`]];
-    const depois = x.base && env[k]?.publicadoEm && env[k].publicadoEm !== x.base;
+    const { perde, juntou } = prep[k];
     const quando = new Date(x.em);
     return `<p class="grupo">${nome(k)}</p>
       <ul class="linhas">${det.map(([a, b]) => `<li><span>${a}</span><b>${esc(String(b))}</b></li>`).join('')}</ul>
       ${x.resumo ? `<p class="meta">${esc(x.resumo)}</p>` : ''}
       <p class="nota">Gravado pelo Claude em ${esc(dataCurta(x.em.slice(0, 10)))} às ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</p>
-      ${depois ? `<p class="erro">${icTom('atencao')} Você lançou ou mudou algo depois que o Claude leu: aplicar perde isso. Peça para ele gravar de novo, ou aplique mesmo assim.</p>` : ''}`;
+      ${juntou ? `<p class="nota">${icTom('bom')} O que você lançou depois que o Claude leu entra junto.</p>` : ''}
+      ${perde ? `<p class="erro">${icTom('atencao')} ${perde.length ? `O mês virou no fechamento, então o que você lançou depois que o Claude leu não entra sozinho: ${esc(perde.slice(0, 6).join('; '))}${perde.length > 6 ? `; e mais ${perde.length - 6}` : ''}. Depois de aplicar, lance de novo no mês certo.` : 'Você lançou ou mudou algo depois que o Claude leu e este fechamento é de antes da versão que junta sozinho: aplicar perde isso. Peça para ele gravar de novo, ou aplique mesmo assim.'}</p>` : ''}`;
   };
   const folha = abrirFolha(`<h2 id="folhaTitulo">${nomeRascunho(r)}</h2>
     <p class="meta">O Claude deixou ${partes.length === 2 ? 'a carteira e o caixa' : partes[0] === 'caixa' ? 'o caixa' : 'a carteira'} prontos. Nada foi para a família ainda: ao aplicar, o app confere como numa importação e envia${partes.length === 2 ? ' (primeiro a carteira, depois o caixa)' : ''}.</p>
@@ -2658,8 +2723,7 @@ async function abrirFechamentoPronto() {
     const feitos = [];
     for (const k of partes) {
       try {
-        const { dados } = await decifrar(r[k].envelope, estado.cofre.chave);
-        const arq = `fechamento-${k}-${Date.now()}.json`, texto = JSON.stringify(dados);
+        const arq = `fechamento-${k}-${Date.now()}.json`, texto = JSON.stringify(prep[k].dados);
         if (k === 'carteira') await importarCarteira(texto, arq);
         else await importar(new File([texto], arq, { type: 'application/json' }));
         // desistiu numa confirmação da importação (ex.: "carteira mais antiga"): para aqui, o rascunho fica
@@ -3143,7 +3207,8 @@ const VERSAO_PROJETO = '12.4.4';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
-const projetoDesatualizado = () => { try { const v = localStorage.getItem('lastro-projeto'); return v === 'auto' ? !conectorLigado() : v !== VERSAO_PROJETO; } catch { return false; } };
+// v12.6: com o conector ligado, o único pedido é colar o texto curto uma vez; o texto inteiro só sem o conector
+const projetoDesatualizado = () => { try { const v = localStorage.getItem('lastro-projeto'); return conectorLigado() ? v !== 'auto' : v !== VERSAO_PROJETO; } catch { return false; } };
 // v9.9.6: o texto inteiro do Projeto = parte do caixa (docs/AGENTE-FINANCEIRO.md, no repositório privado — lida com o
 // token do GitHub, nunca vai para o site) + parte do Lastro (projeto.txt). Sem acesso ao repositório, só a do Lastro.
 async function parteCaixaDoProjeto() {
@@ -3170,10 +3235,10 @@ async function abrirInstrucoesProjeto() {
     ${auto ? `<p class="meta">${modo === 'auto' ? `${icTom('bom')} <b>Automáticas.</b> O Projeto já lê as instruções pelo conector: nada para recolar quando elas mudarem.` : '<b>Jeito novo (recomendado):</b> cole uma vez só este texto curto. Ele manda o Claude ler as instruções completas pelo conector Lastro — quando elas mudarem, nada para recolar.'}</p>
     <p class="meta">No claude.ai: Projeto "Vida financeira" → Instruções do projeto → apague <b>todo</b> o texto e cole.</p>
     <button type="button" class="btn${modo === 'auto' ? '' : ' prim'}" id="pjCurto">Copiar o texto curto</button>
-    <details class="dobra"><summary><span>Sem o conector: o texto inteiro</span></summary>` : ''}
-    <p class="meta">${!auto && modo === 'auto' ? '<b>O conector está desligado:</b> o texto curto que está no Projeto não funciona sem ele. Ligue de novo (menu → Claude direto) ou cole o texto inteiro. ' : ''}${projetoDesatualizado() && modo !== 'auto' ? `<b>Mudaram na v${VERSAO_PROJETO}.</b> ` : ''}No claude.ai: Projeto "Vida financeira" → Instruções do projeto. ${caixa ? 'Apague <b>todo</b> o texto que está lá e cole este no lugar: ele já junta as duas partes (o caixa e o Lastro).' : 'Sem acesso ao repositório agora: este é só o bloco do Lastro — apague o bloco antigo do Lastro e cole este no lugar, depois das instruções do caixa.'}</p>
-    <button type="button" class="btn${auto ? '' : ' prim'}" id="pjCopiar">Copiar as instruções</button>${auto ? '</details>' : ''}
-    <details class="dobra"><summary><span>Ver o texto</span></summary><pre class="diag">${esc(texto)}</pre></details>`);
+    ` : `
+    <p class="meta">${modo === 'auto' ? '<b>O conector está desligado:</b> o texto curto que está no Projeto não funciona sem ele. Ligue de novo (menu → Claude direto) ou cole o texto inteiro. ' : ''}${projetoDesatualizado() && modo !== 'auto' ? `<b>Mudaram na v${VERSAO_PROJETO}.</b> ` : ''}No claude.ai: Projeto "Vida financeira" → Instruções do projeto. ${caixa ? 'Apague <b>todo</b> o texto que está lá e cole este no lugar: ele já junta as duas partes (o caixa e o Lastro).' : 'Sem acesso ao repositório agora: este é só o bloco do Lastro — apague o bloco antigo do Lastro e cole este no lugar, depois das instruções do caixa.'}</p>
+    <button type="button" class="btn prim" id="pjCopiar">Copiar as instruções</button>
+    <details class="dobra"><summary><span>Ver o texto</span></summary><pre class="diag">${esc(texto)}</pre></details>`}`);
   folha.querySelector('#pjCurto')?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(PROJETO_CURTO);
@@ -3181,7 +3246,7 @@ async function abrirInstrucoesProjeto() {
       aviso({ titulo: 'Texto curto copiado', detalhe: 'Apague tudo nas instruções do Projeto e cole. Daqui em diante elas se atualizam sozinhas.' }, { tom: 'ok', duracao: 8000 });
     } catch { aviso('Não deu para copiar.', { erro: true }); }
   });
-  folha.querySelector('#pjCopiar').onclick = async () => {
+  if (folha.querySelector('#pjCopiar')) folha.querySelector('#pjCopiar').onclick = async () => {
     try {
       await navigator.clipboard.writeText(texto);
       try { localStorage.setItem('lastro-projeto', VERSAO_PROJETO); } catch { /* sem armazenamento */ }

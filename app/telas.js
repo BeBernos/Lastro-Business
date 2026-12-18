@@ -587,7 +587,7 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
     const custo = fechados.reduce((s, x) => s + x.custo, 0);
     const media = custo ? fechados.reduce((s, x) => s + x.dividendos, 0) / custo : 0;
     return media >= 0.005 ? { tom: 'info', texto: `Renda passiva paga ~${pctBr(media)} das despesas (média de 3 meses)`, ir: 'carteira/renda' } : null; });
-  tenta(() => { const l = cart ? progressoMetas(cart, opcoes.hoje) : []; return l.length ? { tom: 'info', texto: `Metas: ${l.map(x => `${x.nome} ${Math.round(x.pct * 100)}%`).slice(0, 2).join(' · ')}`, ir: 'carteira/visao' } : null; });
+  tenta(() => { const l = cart ? progressoMetas(cart, opcoes.hoje) : []; return l.length ? { tom: 'info', texto: `Metas: ${l.map(x => `${x.nome} ${Math.round(x.pct * 100)}%`).slice(0, 2).join(' · ')}`, ir: 'analises' } : null; });
   tenta(() => { const al = (m.alertas || []).filter(a => a.tom !== 'bom'); return al.length ? { tom: al.some(a => a.tom === 'ruim') ? 'ruim' : 'atencao', texto: al.length === 1 ? al[0].titulo : `${al.length} alertas: ${al[0].titulo}`, ir: 'analises/saude' } : null; });
   // v9.9.12: hora de rodar o Plano com o Claude antes do fechamento (o cenário mudou) — só no celular que publica
   tenta(() => { const p = opcoes.github && opcoes.hoje && agendaClaude(dados, cart, opcoes.hoje).find(x => x.qual === 'plano'); return p?.agora && opcoes.hoje < p.proxima ? { tom: 'atencao', texto: `Rodar o Plano com o Claude: ${p.motivo}`, attr: 'data-levar-claude' } : null; });
@@ -689,20 +689,8 @@ function investimentosCv(m, dados, ctx, o) {
     });
     partes.push(secaoCv('Projeção de cada ativo', { contagem: proj.length }), carrosselCv(cards, 'Projeção de cada ativo'));
   }
-  // 4. metas: uma linha por meta, com a barra do quanto já foi
-  const metas = progressoMetas(cart, ctx.hoje || o.hoje);
-  if (metas.length || gh) {
-    partes.push(secaoCv('Metas', { contagem: metas.length || null, link: gh ? linkCv('Nova meta', 'data-meta="nova"') : '' }), blocoCv(metas.length ? listaCv(metas.map((mt, i) => {
-      const quando = mt.concluida ? 'meta alcançada' : mt.porMes ? `${brl(mt.porMes)} por mês até ${mesCurto(mt.prazo)}` : `faltam ${brl(mt.falta)}`;
-      if (!gh) modelos.push(detalheCv(`det-meta-${i}`, mt.nome, linhasDet([['Guardado', esc(brl(mt.atual))], ['Meta', esc(brl(mt.alvo))], ['Falta', esc(brl(mt.falta))], mt.prazo ? ['Prazo', esc(mesCurto(mt.prazo))] : null, mt.porMes ? ['Por mês', esc(brl(mt.porMes))] : null])));
-      return linhaCv({
-        icone: `<span class="pct-cv${mt.concluida ? ' feito' : ''}">${Math.round(mt.pct * 100)}%</span>`, titulo: mt.nome,
-        sub: `<i class="cv-barra"><i style="width:${Math.round(mt.pct * 100)}%"></i></i>${esc(quando)}`,
-        valor: esc(brl(mt.atual)), valorSub: `de ${esc(brl(mt.alvo))}`, attr: gh ? `data-meta="${esc(mt.id)}"` : `data-detalhe="det-meta-${i}"`,
-      });
-    })) : '<p class="cv-nota">Nenhuma meta ainda — reserva, viagem, apê: quanto e até quando.</p>'));
-  }
-  // 5. movimentar (quem publica): uma fileira de ícones, e o que vai para o Claude em dois links
+  // 4. v12.6: as metas moram só no Plano (Metas, junto da reserva e do dólar); aqui era a mesma lista
+  // 5. movimentar (quem publica): uma fileira de ícones (os documentos para o Claude foram para Configurações › Suporte, v12.6)
   if (gh) {
     const acao = (rot, attr, d) => `<button type="button" ${attr}><span class="ic-tile">${svg(d)}</span>${rot}</button>`;
     partes.push(`<div class="acoes-ic-cv">${[
@@ -710,7 +698,7 @@ function investimentosCv(m, dados, ctx, o) {
       acao('Resgate', 'data-investir="resgate"', '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>'),
       acao('Dividendo', 'data-investir="dividendo"', '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 1.9 0 2.6 5 1.4 5 4 0 1.1-1.1 1.9-2.5 1.9-1.2 0-2.2-.5-2.7-1.4M12 6.8v1.5M12 15.7v1.5"/>'),
       acao('Valores', 'data-investir="valores"', '<path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/>'),
-    ].join('')}</div><p class="links-cv">Com o Claude: ${linkCv('Atualização parcial', 'data-modelo="parcial"')} · ${linkCv('Fechamento do mês', 'data-modelo="fechamento"')}</p>`);
+    ].join('')}</div>`);
   }
   // v12.4: o Detalhes, já aberto nos assuntos do patrimônio
   partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<path d="M4 6h16M4 12h16M4 18h10"/>'), titulo: 'Detalhes', sub: 'Ganhos e perdas por ativo, renda × contas, dólar e saque', attr: 'data-detalhes="carteira"' })]), 'compacto'));
@@ -886,14 +874,14 @@ function mesCv(m, dados, ctx, o) {
     partes.push(secaoCv('O mês em três baldes', { link: `<span class="cv-nota">${esc(brl(rec))} entraram</span>` }), `<div class="baldes11">
       <div><span><b>Fixo</b><b class="num">${esc(brl(fixo))}</b></span><i class="tr11"><i style="width:${pc(fixo)}"></i></i><small>contas fixas ${esc(brl(c.fixas || 0))} + o que o cartão já tem comprometido ${esc(brl(c.comprometido || 0))}</small></div>
       <div><span><b>Livre</b><b class="num">${esc(brl(livre))}</b></span><i class="tr11"><i class="livre" style="width:${pc(livre)}"></i></i><small>o gasto do dia a dia no cartão${c.itauDia ? ` até o dia ${c.itauDia}` : ''}</small></div>
-      <div><span><b>Sobra</b><b class="num ${sobra < 0 ? 'cai' : 'sobe'}">${esc(brl(sobra))} · ${Math.round((sobra / rec) * 100)}%</b></span><i class="tr11"><i class="${sobra < 0 ? 'neg' : 'sobra'}" style="width:${pc(sobra)}"></i></i><small>projetada — é a taxa de poupança do mês</small></div></div>`);
+      <div><span><b>Sobra</b><b class="num ${sobra < 0 ? 'cai' : 'sobe'}">${esc(brl(sobra))} · ${esc(pct1v((sobra / rec) * 100))}</b></span><i class="tr11"><i class="${sobra < 0 ? 'neg' : 'sobra'}" style="width:${pc(sobra)}"></i></i><small>projetada — é a taxa de poupança do mês</small></div></div>`);
   }
   // 3b. v11.30 (pedido do Bruno): o que o app notou comparando com o histórico (padroes.js); tocar abre mês a mês
   let pads = [];
   try { pads = padroesDoMes(dados, ctx); } catch { /* sem histórico */ }
   if (pads.length) {
     const todos = o.abertos?.has('padroes-mes'), vis = todos ? pads : pads.slice(0, 4);
-    partes.push(secaoCv('O que o app notou', { id: 'v10-mes-padroes', contagem: pads.length }), blocoCv(`${listaCv(vis.map((p, i) => {
+    partes.push(secaoCv('O app notou', { id: 'v10-mes-padroes', contagem: pads.length }), blocoCv(`${listaCv(vis.map((p, i) => {
       modelos.push(detalheCv(`det-pad-${i}`, p.titulo, `${linhasDet(linhasDoPadrao(p).map(([n, v, nota]) => [n, esc(v), esc(nota)]))}<p class="cv-texto">${esc(p.texto)}.</p>`));
       return linhaCv({ icone: tomTile(p.tom), titulo: p.titulo, sub: esc(p.texto), attr: `data-detalhe="det-pad-${i}"` });
     }))}${pads.length > 4 && !todos ? linkCv(`Ver todos (${pads.length})`, 'data-abrir="padroes-mes"') : ''}<p class="cv-legenda">comparando com os seus meses fechados · atualiza sozinho</p>`));
@@ -1077,10 +1065,10 @@ function planoCv(m, dados, ctx, o) {
   try { sd = cart ? sobraComDestino(m, dados, cart, ctx) : null; } catch { /* sem plano */ }
   if (sd?.destinos.length) {
     const depois = sd.piso != null ? sd.piso - sd.total : null;
-    partes.push(secaoCv('Para onde vai a sobra', { link: `<span class="cv-nota">${esc(brl(sd.total))} do plano</span>` }), blocoCv(`${listaCv(sd.destinos.map(d => linhaCv({ titulo: d.titulo, sub: d.quando ? (d.quando < hoje ? `era ${ddmmIso(d.quando)}` : `até ${ddmmIso(d.quando)}`) : '', valor: esc(brl(d.valor)) })))}
+    partes.push(secaoCv('Para onde vai a sobra', { link: `<span class="cv-nota">${esc(brl(sd.total))} do plano</span>` }), blocoCv(`${listaCv(sd.destinos.map(d => linhaCv({ titulo: d.titulo, sub: d.quando ? (d.quando < hoje ? `era ${ddmmIso(d.quando)}` : `até ${ddmmIso(d.quando)}`) : sd.dia ? (sd.dia <= ctx.diaHoje ? 'já dá para fazer' : `a partir do dia ${sd.dia}`) : '', valor: esc(brl(d.valor)) })))}
       ${depois != null ? `<p class="sobra11 ${depois < 0 ? 'cai' : ''}"><span>Pior dia de ${esc(sd.mesProx.toLowerCase())} depois dos aportes</span><b class="num">${esc(brl(depois))}</b></p>` : ''}
       ${(() => { try { const oa = ondeAplicar(m, dados, cart, ctx); return oa?.modo === 'aplicar' ? `<p class="sobra11"><span>Além do plano, sobra para aplicar</span><b class="num">${esc(brl(oa.valor))}</b></p>${linkCv('Onde pôr', 'data-ir-aba="mais/sobra"')}` : ''; } catch { return ''; } })()}
-      ${sd.divisao ? `<p class="sugestao11"><b>Sugestão do Claude:</b> ${esc(sd.divisao.passo.titulo)} com ${esc(brl0(sd.divisao.agora))} agora e ${esc(brl0(sd.divisao.depois))} no mês que vem. O pior dia de ${esc(sd.mesProx.toLowerCase())} fica em ${esc(brl0(sd.divisao.piso))}.</p>` : depois != null && depois >= 0 ? '<p class="cv-nota">Cabe: os aportes não deixam a conta negativa no mês que vem.</p>' : ''}`));
+      ${sd.divisao ? `<p class="sugestao11"><b>Sugestão do Claude:</b> ${esc(sd.divisao.passo.titulo)} com ${esc(brl0(sd.divisao.agora))} agora e ${esc(brl0(sd.divisao.depois))} no mês que vem. O pior dia de ${esc(sd.mesProx.toLowerCase())} fica em ${esc(brl0(sd.divisao.piso))}.</p>` : !sd.planoPassa ? `<p class="cv-nota">Cabe: os aportes não deixam a conta abaixo da folga de ${esc(brl0(sd.folga))}.</p>` : `<p class="cv-nota">Não cabe inteiro: faltam ${esc(brl0(sd.planoPassa))} para manter a folga de ${esc(brl0(sd.folga))} na conta.</p>`}`));
   }
   // 3. os potes: as metas, a reserva e o dólar
   const potes = [];
@@ -1093,7 +1081,7 @@ function planoCv(m, dados, ctx, o) {
   const dl = aloc?.linhas.find(l => l.classe === 'dolar');
   if (dl?.alvo) potes.push({ nome: 'Dólar', valor: pct1v(dl.pct), pct: dl.pct / dl.alvo, sub: `alvo ${pct1v(dl.alvo)}${cart.meta_dolarizacao?.prazo ? ` até ${mesCurto(cart.meta_dolarizacao.prazo)}` : ''}` });
   metas.forEach(mt => potes.push({ nome: mt.nome, valor: brl(mt.atual), pct: mt.pct, sub: mt.concluida ? 'meta alcançada' : mt.porMes ? `${brl0(mt.porMes)}/mês até ${mesCurto(mt.prazo)}` : `faltam ${brl0(mt.falta)}`, attr: gh ? `data-meta="${esc(mt.id)}"` : '' }));
-  if (potes.length || gh) partes.push(secaoCv('Potes', { contagem: potes.length || null, link: gh ? linkCv('Nova meta', 'data-meta="nova"') : '' }), `<div class="potes11">${potes.map(p => `<${p.attr ? 'button type="button"' : 'div'} class="pote11" ${p.attr || ''}><span>${esc(p.nome)}</span><b class="num">${esc(p.valor)}</b><i class="tr11"><i style="width:${Math.max(3, Math.min(100, Math.round(p.pct * 100)))}%"></i></i><small>${esc(p.sub)}</small></${p.attr ? 'button' : 'div'}>`).join('')}${gh ? '<button type="button" class="pote11 novo" data-meta="nova">+ Novo pote<small>apê, viagem: quanto e até quando</small></button>' : ''}</div>`);
+  if (potes.length || gh) partes.push(secaoCv('Metas', { contagem: potes.length || null, link: gh ? linkCv('Nova meta', 'data-meta="nova"') : '' }), `<div class="potes11">${potes.map(p => `<${p.attr ? 'button type="button"' : 'div'} class="pote11" ${p.attr || ''}><span>${esc(p.nome)}</span><b class="num">${esc(p.valor)}</b><i class="tr11"><i style="width:${Math.max(3, Math.min(100, Math.round(p.pct * 100)))}%"></i></i><small>${esc(p.sub)}</small></${p.attr ? 'button' : 'div'}>`).join('')}${gh ? '<button type="button" class="pote11 novo" data-meta="nova">+ Nova meta<small>apê, viagem: quanto e até quando</small></button>' : ''}</div>`);
   // 4. a linha do tempo das decisões: os passos do plano, na ordem do tempo, com Feito
   const passos = cart?.plano_acao?.passos || [];
   const pend = passos.filter(p => !/conclu|decidid|cancel/i.test(p.status || '')).sort((a, b) => String(a.quando || '9').localeCompare(String(b.quando || '9')));
@@ -1131,7 +1119,7 @@ function planoCv(m, dados, ctx, o) {
   if (dobro.length) notas.push([brl0(dobro.reduce((t, x) => t + x.valor, 0)), dobro.length === 1 ? `${nomeCurto(dobro[0].descricao)} duas vezes no cartão` : `${dobro.length} compras duas vezes no cartão`, `Mesma loja e mesmo valor com até 3 dias de diferença (${dobro.map(x => x.itens.map(i => ddmm(i.data)).join(' e ')).join('; ')}). Confira na fatura do Itaú; está em Mês › Cartão.`]);
   const cc = cart ? comeCotas(hoje, cart) : null;
   if (cc) notas.push([ddmmIso(cc.data), 'Come-cotas nos fundos de renda fixa', 'Contador: no último dia útil de maio e novembro esses fundos adiantam o IR. O líquido cai um pouco; é imposto, não perda.']);
-  if (notas.length) partes.push(secaoCv('O Claude notou', { contagem: notas.length }), `<div class="notou11">${notas.map(([n, t, s]) => `<div><b class="num">${esc(n)}</b><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`).join('')}</div>`);
+  if (notas.length) partes.push(secaoCv('Vale olhar', { contagem: notas.length }), `<div class="notou11">${notas.map(([n, t, s]) => `<div><b class="num">${esc(n)}</b><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`).join('')}</div>`);
   // 6. o que as Análises tinham (sem a nota de saúde): análises do Claude, alertas, mercado, conferir, meses fechados, Tudo do painel
   partes.push(analisesCv(m, dados, ctx, o), ...modelos);
   return partes.join('');
@@ -1233,25 +1221,6 @@ function fechadosCv(dados) {
 // v11.1–11.3: as telas da Meia-noite (o Cartão mora no Mês; a tela dele só abre por fora, como antes)
 export const TELAS_CV = { mes: mesCv, cartao: cartaoTelaCv, carteira: patrimonioCv, analises: planoCv };
 
-// v9.22 (repaginação, etapa 5): a linha de situação dos itens do Mais que levam ao Caixa e às Análises
-export function situacoesMais(m, dados, cart, agora = new Date()) {
-  const ctx = contexto(dados, agora);
-  const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-  let contas = 'Agenda e contas do mês';
-  try {
-    const l = proximasContas(m, dados, agora).filter(x => x.valor < 0);
-    contas = ctx.mesPassou ? `O mês virou — falta fechar ${MESES[ctx.mes - 1]}` : l.length ? `${l.length} ${l.length === 1 ? 'conta' : 'contas'} até o fim do mês · próxima ${dm(l[0].data)}` : 'Nada a pagar até o fim do mês';
-  } catch { /* sem agenda */ }
-  const n = (dados.analises || []).length;
-  let conferir = 'Precisa da carteira carregada';
-  if (cart) {
-    try {
-      const p = itensConferencia(m, dados, cart, ctx).filter(i => i.tom === 'ruim' || i.tom === 'atencao').length;
-      conferir = p ? `${p} ${p === 1 ? 'ponto' : 'pontos'} para conferir` : 'Caixa e carteira batem';
-    } catch { conferir = 'Patrimônio, dividendos e resgates'; }
-  }
-  return { contas, analises: n ? `${n} ${n === 1 ? 'análise' : 'análises'} do Claude` : 'Saúde, mercado e histórico', conferir };
-}
 
 // ---------- v9.11: seletor de mês (Caixa e Cartão; o Início fica sempre em hoje) ----------
 // Passado = o que ficou no fechamento (mesesFechados: totais, compras do app, anotação), corrigível. Futuro = a projeção do

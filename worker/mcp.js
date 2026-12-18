@@ -15,7 +15,7 @@ import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, junta
 import { anotar } from '../app/lancamentos.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
-const VERSAO = '9.17.0';
+const VERSAO = '12.6.0'; // a do app: sobe junto (revisão de 18/12)
 const ARQ = { caixa: { re: /(<script[^>]*id=["']cashflow-data["'][^>]*>)([\s\S]*?)(<\/script>)/i }, carteira: { re: /(<script[^>]*id=["']carteira-data["'][^>]*>)([\s\S]*?)(<\/script>)/i } };
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const hojeBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
@@ -33,21 +33,23 @@ const gh = (cfg, token = cfg.token) => async (caminho, op = {}) => {
     e.status = r.status;
     throw e;
   }
+  if (op.validade) return { dados: await r.json(), vence: r.headers.get('github-authentication-token-expiration') };
   return op.raw ? r.text() : r.json();
 };
 
-// O token tem de poder escrever no repositório do app: é o que separa o celular do Bruno de qualquer outra pessoa
+// O token tem de poder escrever no repositório do app: é o que separa o celular do Bruno de qualquer outra pessoa.
+// v12.6: devolve também a validade (o GitHub manda num cabeçalho que o navegador não consegue ler; o app pergunta aqui)
 async function conferirToken({ repo, token }) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '') || !token) throw new Error('faltam o repositório ou o token');
-  let r;
+  let r, vence;
   try {
-    r = await gh({ repo }, token)('');
+    ({ dados: r, vence } = await gh({ repo }, token)('', { validade: true }));
   } catch (e) {
-    if (e.status === 401) throw new Error('o token do GitHub do app venceu ou está errado: troque em menu → Avançado → Configurar publicação');
+    if (e.status === 401) throw new Error('o token do GitHub do app venceu ou está errado: troque em menu → Configurações → Token do GitHub');
     throw e;
   }
   if (!r?.permissions?.push) throw new Error('este token não pode publicar no repositório do Lastro');
-  return String(r.full_name || repo).toLowerCase(); // nome atual (o GitHub redireciona nomes antigos)
+  return { nome: String(r.full_name || repo).toLowerCase(), vence: /^\d{4}-\d{2}-\d{2}/.test(vence || '') ? vence.slice(0, 10) : null }; // nome atual (o GitHub redireciona nomes antigos)
 }
 
 async function lerEnvelope(cfg, qual) {
@@ -163,12 +165,12 @@ export async function rotaConector(acao, request, env, armazem) {
       return json({ erro: String(e.message || e) }, e.status && e.status < 500 ? e.status : 502);
     }
   }
-  const nome = await conferirToken({ repo: corpo.repo, token: corpo.token });
+  const { nome, vence } = await conferirToken({ repo: corpo.repo, token: corpo.token });
   if (guardado && nome !== guardado.repo.toLowerCase()) {
-    if (nome !== (await conferirToken({ repo: guardado.repo, token: corpo.token }))) throw new Error('o conector está ligado a outro repositório');
+    if (nome !== (await conferirToken({ repo: guardado.repo, token: corpo.token })).nome) throw new Error('o conector está ligado a outro repositório');
     await armazem.gravarConector({ ...guardado, repo: corpo.repo }); // mesmo repositório, renomeado
   }
-  if (acao === 'estado') return json(guardado ? { ligado: true, url: `${origem}/mcp/${guardado.segredo}`, em: guardado.em } : { ligado: false });
+  if (acao === 'estado') return json({ ...(guardado ? { ligado: true, url: `${origem}/mcp/${guardado.segredo}`, em: guardado.em } : { ligado: false }), tokenVence: vence });
   if (acao === 'rascunho') {
     if (corpo.acao === 'apagar') {
       if (!ARQ[corpo.arquivo]) throw new Error('arquivo tem de ser "caixa" ou "carteira"');
@@ -327,14 +329,17 @@ async function fechamento(cfg, armazem, { arquivo, dados, mudancas, acrescentar,
   if (dados == null && !mudancas && !acrescentar) throw new Error('mande dados (o JSON inteiro) ou mudancas/acrescentar');
   const atual = await abrir(cfg, arquivo);
   const guardado = (await armazem.lerRascunhos())[arquivo];
-  const base = guardado ? (await decifrar(guardado.envelope, atual.chave)).dados : atual.dados;
+  const anterior = guardado ? await decifrar(guardado.envelope, atual.chave) : null;
+  const base = anterior ? anterior.dados : atual.dados;
+  // v12.5: a versão que o Claude leu vai junto, para o app juntar o que o Bruno lançar até tocar em Aplicar
+  const lida = anterior ? anterior.base || null : atual.dados;
   let novo = dados;
   if (typeof novo === 'string') { try { novo = JSON.parse(novo); } catch { return { valido: false, erros: ['o JSON veio cortado ou inválido'] }; } }
   novo = aplicarMudancas(base, { dados: novo, mudancas, acrescentar });
   const c = conferirFechamento(atual.dados, novo, arquivo, hojeBR());
   if (c.erros.length) return { valido: false, erros: c.erros, proximo_passo: 'Corrija e chame de novo (nada foi guardado).' };
   if (so_validar) return { valido: true, vai_mudar: c.resumo, ...(guardado ? { soma_ao_rascunho_de: guardado.em } : {}), proximo_passo: 'Mostre ao Bruno e chame de novo com so_validar=false depois do "pode gravar".' };
-  const envelope = await cifrar({ dados: novo, arquivo, gravadoEm: new Date().toISOString() }, atual.chave, salDo(atual.envelope), atual.envelope.kdf.iteracoes);
+  const envelope = await cifrar({ dados: novo, base: lida, arquivo, gravadoEm: new Date().toISOString() }, atual.chave, salDo(atual.envelope), atual.envelope.kdf.iteracoes);
   await armazem.gravarRascunho(arquivo, { envelope, em: new Date().toISOString(), resumo: String(resumo || guardado?.resumo || '').slice(0, 200), conferencia: c.resumo, base: guardado?.base || atual.envelope.publicadoEm });
   return { guardado: true, vai_mudar: c.resumo, proximo_passo: 'Pronto. O Bruno aplica no app: no Hoje, "ver e aplicar" → Aplicar (é aí que vai para a família).' };
 }
