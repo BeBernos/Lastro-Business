@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.4.1': [
+    ['Mexer ou não mexer na carteira', 'O Claude agora só sugere tirar dinheiro de um investimento para pôr em outro com a conta mostrada antes: quanto ganha por ano depois de imposto e taxas, o que se perde (dinheiro preso, imposto agora) e para qual objetivo serve. Se o ganho for menor que 1% ao ano e não houver motivo de risco ou de objetivo, a resposta é não mexer.', 'melhoria'],
+  ],
   '12.4.0': [
     ['O Detalhes voltou, melhor', 'No topo do Mais (e no fim do Mês e do Patrimônio) está o Detalhes: a fatura por dentro, item a item; as faturas mês a mês; quanto cada investimento ganhou ou perdeu desde a compra; quanto das contas os dividendos pagam; a parte em dólar mês a mês; e quanto dá para sacar e em quanto tempo. Agora é feito pelo próprio app, com busca, e cada assunto num quadro separado.', 'nova'],
   ],

@@ -61,6 +61,8 @@ análise do dia e o mercado no MODO PLANO) cobre tudo, nesta ordem; se faltar um
    e dos aportes do plano (o pior dia do mês que vem, não o fim do mês) e diga onde aplicar, ou quanto resgatar e de onde,
    pelos quatro propósitos abaixo. O app mostra a sugestão dele em Mais › Onde pôr a sobra (pela ordem dos aportes e pelos
    alvos) com o primeiro item de `o_que_fazer` que fala de aporte ou resgate ao lado: concorde ou diga por que não.
+   **Mexer × não mexer:** resgate, troca ou venda só entra aqui com a conta da regra "Mexer × não mexer" (Regras de
+   negócio) feita e mostrada; ganho abaixo de 1% ao ano sobre o valor movido, sem motivo de risco ou de objetivo = NÃO MEXER.
 6. **Veredito final:** em linguagem simples, se o cenário está promissor, pede cautela ou está ruim **para mim**, e se a
    minha carteira está indo bem ou não (comparando com o CDI, com o plano e com o risco que estou correndo), e com o que
    ter cuidado, **sempre com o porquê** (os números e os fatos que levaram a esse veredito). É a resposta para "estou
