@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.7.0': [
+    ['Detalhes dentro de cada aba', 'No topo do Mês, do Patrimônio e do Plano há a chave Resumo · Detalhes. O Detalhes mostra só o que é daquela aba, nos mesmos quadros, sem janela por cima.', 'melhoria'],
+    ['Plano com mais detalhes', 'A nota da carteira mês a mês e quanto vai dar para aportar em cada um dos próximos meses.', 'nova'],
+    ['Ver tudo no próprio quadro', 'Cada assunto mostra o principal; "Ver tudo" abre a lista inteira ali mesmo.', 'melhoria'],
+  ],
   '12.6.0': [
     ['Nada se perde quando dois lados mudam juntos', 'Se o celular ficou sem internet com um lançamento esperando e, nesse meio-tempo, o Claude gravou uma análise ou o plano pelo conector, o envio atrasado passava por cima e apagava o que o Claude gravou. Agora o app junta as duas versões antes de enviar: fica o que o Claude gravou e fica o que você lançou.', 'correcao'],
     ['Fechamento junta o que você lançou depois', 'Ao tocar em Aplicar no fechamento que o Claude deixou pronto, o que você lançou depois que ele leu entra junto, sem pedir para ele gravar de novo. Só quando o mês virou no fechamento o app lista o que lançar de novo no mês certo.', 'melhoria'],

@@ -20,6 +20,7 @@ import { alocacaoVsAlvo } from './estrategia.js';
 import { gatilhos } from './ficha.js';
 import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar } from './liquidez.js';
+import { ABAS_DETALHES, assuntosDetalhes, chaveDetalhes, htmlDetalhesDaAba } from './detalhes.js';
 
 import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
 
@@ -602,8 +603,13 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
 export function htmlAba(aba, m, dados, opcoes = {}) {
   const ctx = contexto(dados, opcoes.agora || new Date());
   if (aba === 'mais') return maisCv(m, dados, ctx, opcoes); // v12.0
-  if (TELAS_CV[aba]) return TELAS_CV[aba](m, dados, ctx, opcoes);
-  return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
+  if (!TELAS_CV[aba]) return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
+  // v12.7: Mês, Patrimônio e Plano têm a chave "Resumo · Detalhes" no topo; o Detalhes é só daquela aba (detalhes.js)
+  if (!ABAS_DETALHES.includes(aba)) return TELAS_CV[aba](m, dados, ctx, opcoes);
+  const assuntos = assuntosDetalhes(m, dados, opcoes.carteira, { github: !!opcoes.github }).filter(a => a.aba === aba);
+  if (!assuntos.length) return TELAS_CV[aba](m, dados, ctx, opcoes);
+  const det = !!opcoes.abertos?.has(`detalhes-${aba}`);
+  return chaveDetalhes(aba, det) + (det ? htmlDetalhesDaAba(aba, assuntos, opcoes.abertos) : TELAS_CV[aba](m, dados, ctx, opcoes));
 }
 
  // o bloco "steps" do painel, trocado por roteiroCarteira
@@ -700,8 +706,6 @@ function investimentosCv(m, dados, ctx, o) {
       acao('Valores', 'data-investir="valores"', '<path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/>'),
     ].join('')}</div>`);
   }
-  // v12.4: o Detalhes, já aberto nos assuntos do patrimônio
-  partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<path d="M4 6h16M4 12h16M4 18h10"/>'), titulo: 'Detalhes', sub: 'Ganhos e perdas por ativo, renda × contas, dólar e saque', attr: 'data-detalhes="carteira"' })]), 'compacto'));
   partes.push(...modelos); // a data da posição está no topo
   return partes.join('');
 }
@@ -803,8 +807,7 @@ function contasCv(m, dados, ctx, o) {
       }))}${contas.length > 5 && !todas ? linkCv(`Ver todas (${contas.length})`, 'data-abrir="contas-mes"') : ''}`
       : '<p class="cv-nota">Nada a pagar até o fim do mês.</p>'));
   if (gh) partes.push(acoesCv([{ rotulo: '+ Entrada', attr: 'data-nova-conta="receita"' }, { rotulo: '+ A pagar', attr: 'data-nova-conta="despesa"' }, { rotulo: '+ Investir', attr: 'data-investir="aporte"' }]));
-  partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), titulo: 'Extrato do mês', sub: 'Busque em tudo: contas, cartão e investimentos', attr: 'data-extrato-abrir' }),
-    linhaCv({ icone: tile('<path d="M4 6h16M4 12h16M4 18h10"/>'), titulo: 'Detalhes', sub: 'A fatura por dentro e as faturas mês a mês', attr: 'data-detalhes="mes"' })]), 'compacto')); // v12.4
+  partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), titulo: 'Extrato do mês', sub: 'Busque em tudo: contas, cartão e investimentos', attr: 'data-extrato-abrir' })]), 'compacto'));
   return partes;
 }
 

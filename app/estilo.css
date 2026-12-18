@@ -933,7 +933,6 @@ html.lastro .cartao-cv.meta { width: 196px; }
 /* v10.1 — Tudo do painel = modelos F + G: assuntos com o número no topo (3 por linha), blocos já abertos embaixo */
 /* v11.18: o código de "Levar para outro aparelho" */
 html.lastro .codigo-levar { margin: 18px 0 8px; text-align: center; font: 800 40px/1.1 var(--display); letter-spacing: .08em; color: var(--v10-tx); }
-/* v11.16 (T1): índice fixo dos Detalhes — busca e atalhos dos assuntos ficam no topo ao rolar */
 /* rótulo · barra · valor (listas de valores do painel, v10.1) */
 html.lastro .pn-tabela li.com-barra { display: grid; grid-template-columns: minmax(0, 1fr) 28% auto; gap: 10px; align-items: center; }
 html.lastro .pn-tabela .pn-barra { display: block; height: 6px; border-radius: 9px; background: rgba(var(--cv-creme-rgb), .07); }
@@ -2191,7 +2190,7 @@ html.esconder body > .dica{display:none}
   /* v11.31: encaixarColunas (carvao.js) põe cada seção na coluna mais curta, numa grade de linhas de 1 px */
   html.lastro .app-aba.encaixe { display: grid; columns: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; row-gap: 0; grid-auto-rows: 1px; align-items: start; }
   html.lastro .app-aba > :is(.secao-cv, span[id], .gr11, .prog11), html.lastro .app-aba > :has(+ .cv-legenda) { break-after: avoid; }
-  html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje)) { column-span: all; }
+  html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .chave-det), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .chave-det)) { column-span: all; }
   html.lastro .hoje-cv.hj11 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; }
   html.lastro .hj11 > :is(.hj11-frase, .hj11-sub, .rl11, .rl11-org), html.lastro .hj11 > .hj11-sec:has(.hj11-prox) { grid-column: 1 / -1; }
   html.lastro .hj11-prox { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: visible; margin: 12px 0 0; padding: 0; } /* v11.32: os dias que houver ocupam a linha toda */
@@ -2370,15 +2369,14 @@ html.lastro .discar-op em { display: none; }
   html.lastro .abas.v10-nav, html.lastro .v10-nav .v10-aba, html.lastro .v10-gota, html.lastro .v10-gota.pra-esq, html.lastro .v10-dica { transition: none; }
   html.lastro .folha-discar .discar-op, html.lastro .folha-discar.saindo .discar-op, html.lastro .veu[hidden] ~ .aviso.na-barra { animation: none; }
 }
-/* v12.4: o Detalhes (detalhes.js) — os assuntos em quadros de duas colunas, cada assunto aberto embaixo, quadros separados */
-html.lastro .detalhes-cv > .campo { width: 100%; margin: 4px 0 14px; }
-html.lastro .assuntos-det { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 8px; }
-html.lastro .assunto-det { display: flex; flex-direction: column; gap: 2px; min-height: 76px; padding: 12px 14px; text-align: left; font: inherit; color: var(--v10-tx); background: var(--v10-bloco); border: 1px solid var(--v10-linha); border-radius: 16px; cursor: pointer; }
-html.lastro .assunto-det:nth-child(odd):last-child { grid-column: 1 / -1; }
-html.lastro .assunto-det span { font-size: 13px; font-weight: 600; }
-html.lastro .assunto-det b { font: 800 18px var(--display); font-variant-numeric: tabular-nums; }
-html.lastro .assunto-det small { font-size: 12px; color: var(--v10-mut); }
-html.lastro .assunto-aberto { margin-top: 22px; scroll-margin-top: 8px; }
-html.lastro .assunto-aberto > .cv-texto { margin: 0 2px 10px; }
-html.lastro .assunto-aberto > .bloco-cv + .bloco-cv { margin-top: 12px; }
-html.lastro .assunto-aberto .secao-cv { scroll-margin-top: 8px; }
+/* v12.7: o Detalhes dentro da aba (detalhes.js) — a chave "Resumo · Detalhes" no topo; o número de cada assunto ao lado do título */
+html.lastro .seg11.chave-det { padding: 0 4px; margin: 0; background: none; border: 0; border-bottom: 1px solid var(--v10-linha); border-radius: 0; }
+html.lastro .chave-det .seg11-op { flex: 0 0 auto; }
+html.lastro .chave-det .seg11-op span { padding: 10px 14px 9px; margin-bottom: -1px; border-radius: 0; border-bottom: 2px solid transparent; font-size: 14.5px; color: var(--v10-mut); }
+html.lastro .chave-det .seg11-op:has(input:checked) span { background: none; color: var(--v10-tx); border-bottom-color: var(--cv-brasa); }
+@media (max-width: 959px) { html.lastro .app-aba > .chave-det + .secao-cv { margin-top: 6px; } }
+html.lastro .num-det { white-space: nowrap; }
+html.lastro .num-det b { font: 800 15px var(--display); font-variant-numeric: tabular-nums; color: var(--v10-tx); }
+html.lastro .num-det b.cai { color: var(--v10-cai); }
+html.lastro .det-cv > .cv-texto { margin: 0 0 10px; }
+html.lastro .det-cv > .cv-resumo:not(:nth-child(2)) { margin-top: 16px; }

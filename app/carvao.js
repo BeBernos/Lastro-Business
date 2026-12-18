@@ -213,7 +213,7 @@ export function treemap(itens, w, h) {
 // (título + o que vem até o próximo título) é medida e vai para a coluna mais curta, numa grade de linhas de 1 px; o
 // que é largo (avisos, filtros, Detalhes) fica na largura toda. Depois testa abrir seções na largura toda e fica com a
 // arrumação de menos espaço vazio. A ordem no DOM não muda (leitor de tela e Tab seguem iguais). Sem 2 colunas, nada.
-const FIXOS = '.hoje-cv, .aviso11, .sinais11, .seletor-mes, .sm-hoje, .tudo-cv'; // v11.32: os filtros do Mês entram no encaixe
+const FIXOS = '.chave-det, .hoje-cv, .aviso11, .sinais11, .seletor-mes, .sm-hoje, .tudo-cv'; // v11.32: os filtros do Mês entram no encaixe
 const TITULO = '.secao-cv, span[id]';
 const SOLTOS = '.mes11-filtros, .mes11-vista'; // quadros sem título próprio: começam uma seção nova
 
