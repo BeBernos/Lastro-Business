@@ -3,7 +3,7 @@
 // (carteira ligada ao caixa) e a aba Mais. Funções puras JSON → objeto (testáveis em Node) e o desenho da aba Mais.
 // Não importa do app.js nem do telas.js (o telas.js e o hoje.js importam daqui).
 import { brl, brl0, esc, icTom, linhas } from './graficos.js';
-import { blocoCv, encaixarColunas, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
+import { blocoCv, encaixarColunas, ic, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
 import { livreDeVerdade } from './indicadores.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { reserva } from './carteira.js';
@@ -470,6 +470,8 @@ export function htmlESe(m, c) {
 export function maisCv(m, dados, ctx, o = {}) {
   const cart = o.carteira, partes = [];
   const um = f => { try { return f() || ''; } catch (e) { console.warn('Mais:', e); return ''; } };
+  // v12.4: o Detalhes de volta, no topo do Mais (a folha vem de detalhes.js)
+  partes.push(blocoCv(listaCv([linhaCv({ icone: `<span class="ic-tile">${ic('<path d="M4 6h16M4 12h16M4 18h10"/>')}</span>`, titulo: 'Detalhes', sub: 'Fatura por dentro, ativos, renda, dólar e saque', attr: 'data-detalhes' })]), 'compacto'));
   partes.push(um(() => (ctx.mesPassou ? '' : htmlSalario(planoSalario(m, dados), ctx)))); // mês que passou: vale o resumo
   partes.push(um(() => htmlSobra(ondeAplicar(m, dados, cart, ctx))));
   partes.push(um(() => htmlESe(m, m?.c)));

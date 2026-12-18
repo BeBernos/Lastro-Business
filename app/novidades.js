@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.4.0': [
+    ['O Detalhes voltou, melhor', 'No topo do Mais (e no fim do Mês e do Patrimônio) está o Detalhes: a fatura por dentro, item a item; as faturas mês a mês; quanto cada investimento ganhou ou perdeu desde a compra; quanto das contas os dividendos pagam; a parte em dólar mês a mês; e quanto dá para sacar e em quanto tempo. Agora é feito pelo próprio app, com busca, e cada assunto num quadro separado.', 'nova'],
+  ],
   '12.3.4': [
     ['Quadros separados', 'No Mês › Conta, os quadros de Entradas, Saídas e Investimentos ficavam grudados um no outro. Agora têm espaço entre eles, o mesmo das outras telas. E o app passou a conferir sozinho, em todas as telas, no celular e no computador, que nenhum quadro encosta no outro.', 'correcao'],
   ],

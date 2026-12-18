@@ -712,6 +712,8 @@ function investimentosCv(m, dados, ctx, o) {
       acao('Valores', 'data-investir="valores"', '<path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/>'),
     ].join('')}</div><p class="links-cv">Com o Claude: ${linkCv('Atualização parcial', 'data-modelo="parcial"')} · ${linkCv('Fechamento do mês', 'data-modelo="fechamento"')}</p>`);
   }
+  // v12.4: o Detalhes, já aberto nos assuntos do patrimônio
+  partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<path d="M4 6h16M4 12h16M4 18h10"/>'), titulo: 'Detalhes', sub: 'Ganhos e perdas por ativo, renda × contas, dólar e saque', attr: 'data-detalhes="carteira"' })]), 'compacto'));
   partes.push(...modelos); // a data da posição está no topo
   return partes.join('');
 }
@@ -813,7 +815,8 @@ function contasCv(m, dados, ctx, o) {
       }))}${contas.length > 5 && !todas ? linkCv(`Ver todas (${contas.length})`, 'data-abrir="contas-mes"') : ''}`
       : '<p class="cv-nota">Nada a pagar até o fim do mês.</p>'));
   if (gh) partes.push(acoesCv([{ rotulo: '+ Entrada', attr: 'data-nova-conta="receita"' }, { rotulo: '+ A pagar', attr: 'data-nova-conta="despesa"' }, { rotulo: '+ Investir', attr: 'data-investir="aporte"' }]));
-  partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), titulo: 'Extrato do mês', sub: 'Busque em tudo: contas, cartão e investimentos', attr: 'data-extrato-abrir' })]), 'compacto'));
+  partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), titulo: 'Extrato do mês', sub: 'Busque em tudo: contas, cartão e investimentos', attr: 'data-extrato-abrir' }),
+    linhaCv({ icone: tile('<path d="M4 6h16M4 12h16M4 18h10"/>'), titulo: 'Detalhes', sub: 'A fatura por dentro e as faturas mês a mês', attr: 'data-detalhes="mes"' })]), 'compacto')); // v12.4
   return partes;
 }
 
