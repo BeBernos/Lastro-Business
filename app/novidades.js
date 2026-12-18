@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.4.4': [
+    ['13º não volta em janeiro', 'Entradas que não se repetem (13º, férias, PPR, bônus, dividendos, ajuste com o banco) agora só trocam de valor quando você edita: o app não pergunta mais "só neste mês" e não deixa a entrada aparecer de novo no mês seguinte. Salário e contas fixas continuam como antes.', 'correcao'],
+    ['Histórico sem linha repetida', 'A mesma anotação no mesmo dia entra uma vez só no histórico de atualizações.', 'correcao'],
+  ],
   '12.4.3': [
     ['Levar para o Claude: um pedido só', 'Fora do fechamento do mês, o Levar para o Claude não tem mais três botões (Caixa, Carteira e Plano). Agora é um pedido só: numa conversa do Projeto "Vida financeira", o Claude lê tudo pelo conector e faz a análise do dia completa, com o caixa, a carteira (a análise 360) e o plano cruzados. O fechamento do mês continua nas três etapas.', 'melhoria'],
   ],

@@ -81,7 +81,13 @@ export function registrar(d, hoje, texto) {
   const limite = `${d.periodo}-${String(diasDo(d.periodo)).padStart(2, '0')}`;
   const ate = hoje > limite ? limite : hoje;
   if (!d.ultimaAtualizacao || ate > d.ultimaAtualizacao) d.ultimaAtualizacao = ate;
-  (d.atualizacoes ||= []).push({ data: hoje, acao: `[app] ${texto}` });
+  return anotar(d, hoje, `[app] ${texto}`);
+}
+// v12.4.4: a mesma linha no mesmo dia entra uma vez só no histórico (em 30/11 "Internet de dezembro/2026 já conhecido"
+// entrou duas vezes). Usada também pelo conector (worker/mcp.js).
+export function anotar(d, data, acao) {
+  const l = (d.atualizacoes ||= []);
+  if (!l.some(a => a.data === data && a.acao === acao)) l.push({ data, acao });
   return d;
 }
 
@@ -592,7 +598,7 @@ export function editarItem(dados, { lista, id, descricao, valor, dia, pago, cate
   // v9.8.4: a mesma pergunta para valor E data. Pix/débito parcelado (parcelas futuras em parcelamentosExternos com
   // idCaixa): 'mes' = só esta parcela, 'todos' = esta e as próximas, 'proximos' = só as próximas.
   const futuras = (d.parcelamentosExternos || []).filter(p => p.idCaixa === it.id);
-  const repete = LISTAS_CONHECIDAS.includes(lista);
+  const repete = seRepete(lista, it);
   // pagar num dia diferente do vencimento é a data do pagamento, não um vencimento novo (só este mês, sem perguntar)
   const pagando = pago && it.status !== 'confirmado';
   if (futuras.length && alcance !== 'mes') {
@@ -671,7 +677,7 @@ export function excluirItem(dados, { lista, id, alcance = 'todos' }, hoje) {
       d[lista] = d[lista].filter(x => x !== it);
       return registrar(d, hoje, `Só esta parcela tirada: ${it.descricao} (${brl(Math.abs(it.valor))}) — as próximas continuam.`);
     }
-  } else if (alcance !== 'todos' && !LISTAS_CONHECIDAS.includes(lista)) throw new Error('Essa conta não se repete: dá só para excluir.');
+  } else if (alcance !== 'todos' && !seRepete(lista, it)) throw new Error('Essa conta não se repete: dá só para excluir.');
   if (alcance === 'mes') {
     if (it.puladoApp === d.periodo) throw new Error(`${it.descricao} já está fora deste mês.`);
     const base = it.valorBase ?? centavos(Math.abs(it.valor));
@@ -965,11 +971,19 @@ export function editarParcelaCompra(dados, { indice, descricao, valor, novo, alc
 // Ex.: a conta de energia de novembro já chegou. O app só guarda; a projeção de 12 meses do painel usa o valor quando o
 // agente gera o painel lendo este campo (`valoresConhecidosLidos: true`), e ao abrir o mês o agente o aplica e tira daqui.
 export const LISTAS_CONHECIDAS = ['despesasFixas', 'receitas', 'obrigacoesCaixa'];
+// v12.4.4 (o Bruno: o 13º editado "só neste mês" voltou em janeiro): entrada extraordinária (13º, férias, PPR, bônus,
+// dividendo, ajuste com o banco, restituição) não se repete. Nela, mudar o valor só troca o valor: sem "de quando vale",
+// sem valorBase e sem valoresConhecidos. Salário e contas fixas continuam como antes. Variáveis nunca se repetem.
+export const NAO_REPETEM = ['extraordinaria', 'bonus'];
+export const seRepete = (lista, it) => LISTAS_CONHECIDAS.includes(lista) && !(lista === 'receitas' && NAO_REPETEM.includes(it?.categoria));
+// valoresConhecidos que valem: os de item que se repete (o de uma extraordinária, gravado antes da v12.4.4, fica de fora)
+export const conhecidosQueValem = d => (d.valoresConhecidos || []).filter(v => seRepete(v.lista, (d[v.lista] || []).find(x => x.id === v.id)));
 export function valorConhecido(dados, { lista, id, mes, valor }, hoje) {
   const d = structuredClone(dados);
   validar(d, hoje, { proximoMes: true });
   const it = LISTAS_CONHECIDAS.includes(lista) && (d[lista] || []).find(x => x.id === id);
   if (!it) throw new Error('Essa conta não está mais no painel — busque a atualização.');
+  if (valor !== null && !seRepete(lista, it)) throw new Error(`${it.descricao} não se repete: mude o valor no mês dela.`);
   if (!/^\d{4}-\d{2}$/.test(mes || '') || mes <= d.periodo || mes > somaMeses(d.periodo, 60)) throw new Error('Escolha um mês dos próximos 5 anos.');
   const [a, m] = mes.split('-').map(Number);
   const rotulo = `${it.descricao} de ${MESES[m - 1]}/${a}`;
@@ -995,12 +1009,12 @@ export function valorConhecido(dados, { lista, id, mes, valor }, hoje) {
 // mês", editado neste período) viram valorBaseFuturo — antes os meses depois do seguinte usavam o valor deste mês.
 const LISTAS_PROJECAO = ['despesasFixas', 'receitas'];
 export function conhecidosNaProjecao(dados) {
-  const l = (dados.valoresConhecidos || []).filter(v => LISTAS_PROJECAO.includes(v.lista) && v.mes > dados.periodo);
-  const futuro = it => it.valorBaseFuturo === undefined && (it.valorProximos !== undefined
+  const l = conhecidosQueValem(dados).filter(v => LISTAS_PROJECAO.includes(v.lista) && v.mes > dados.periodo);
+  const futuro = (it, k) => it.valorBaseFuturo === undefined && seRepete(k, it) && (it.valorProximos !== undefined
     || (it.valorBase !== undefined && (it.puladoApp === dados.periodo || String(it.editadoApp || '') >= dados.periodo)));
-  if (!l.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(futuro))) return dados;
+  if (!l.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(it => futuro(it, k)))) return dados;
   const d = structuredClone(dados);
-  for (const k of LISTAS_PROJECAO) for (const it of d[k] || []) if (futuro(it)) it.valorBaseFuturo = centavos(Math.abs(it.valorProximos ?? it.valorBase));
+  for (const k of LISTAS_PROJECAO) for (const it of d[k] || []) if (futuro(it, k)) it.valorBaseFuturo = centavos(Math.abs(it.valorProximos ?? it.valorBase));
   for (const v of l) {
     const it = (d[v.lista] || []).find(x => x.id === v.id);
     if (it) (it.valoresPorMes ||= {})[v.mes] = v.valor;
