@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.4.5': [
+    ['Tirar investimento zerado', 'Em + → Atualizar valores, o investimento que zerou (você não tem mais) pode sair da lista: no celular, arraste a linha para o lado; no computador, toque em "Tirar da carteira". Ele sai quando você salva, com Desfazer, e continua no histórico dos meses passados.', 'nova'],
+    ['Sem zoom', 'O app não aumenta mais a tela quando você encosta dois dedos ou toca duas vezes, como um aplicativo normal.', 'melhoria'],
+  ],
   '12.4.4': [
     ['13º não volta em janeiro', 'Entradas que não se repetem (13º, férias, PPR, bônus, dividendos, ajuste com o banco) agora só trocam de valor quando você edita: o app não pergunta mais "só neste mês" e não deixa a entrada aparecer de novo no mês seguinte. Salário e contas fixas continuam como antes.', 'correcao'],
     ['Histórico sem linha repetida', 'A mesma anotação no mesmo dia entra uma vez só no histórico de atualizações.', 'correcao'],
