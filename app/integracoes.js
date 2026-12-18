@@ -4,7 +4,7 @@
 import { banco } from './banco.js';
 import { abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, fecharFolha } from './ui.js';
 import { acertarCategorias, assinatura, categorizar, conciliar, unificarCategorias } from './conciliar.js';
-import { atualizarValores, listaAtivos, nomeAtivo, ordemItau } from './investimentos.js';
+import { atualizarValores, copiarPatrimonio, listaAtivos, nomeAtivo, ordemItau } from './investimentos.js';
 import { b64, cifrar, decifrar } from './cofre.js';
 import { dataDoSaldo, esperandoBanco, lerItau, revisarLigacoes, valoresB3, valoresDoItau } from './pluggy.js';
 import { hojeBrasil, registrar } from './lancamentos.js';
@@ -17,12 +17,20 @@ export function configurarIntegracoes(app) {
   ({ estado, aplicarLancamento, atualizarCotacoes } = app);
 }
 
+// v12.6 (revisão de fora, 18/12): a cópia do patrimônio no caixa segue a carteira sozinha (antes o Conferir só avisava)
+function igualarPatrimonio(cf, cart) {
+  const novo = copiarPatrimonio(structuredClone(cf), cart, hojeBrasil());
+  if (JSON.stringify(novo.patrimonio) === JSON.stringify(cf.patrimonio)) return { cf, mudancas: [] };
+  const total = Object.values(novo.patrimonio).reduce((t, v) => t + (Number(v) || 0), 0);
+  return { cf: novo, mudancas: [{ tipo: 'patrimonio', texto: `patrimônio do caixa igualado à carteira (${brlTexto(total)})` }] };
+}
+
 // ---------- v9.0: conciliação automática caixa × carteira (só no celular que publica) ----------
 // Roda ao abrir e quando chega caixa ou carteira nova. Cada conjunto de mudanças é feito uma vez só (IDB 'conciliado'):
 // se o Bruno desfizer, o app não insiste. Vira um lançamento comum (um envio, com Desfazer).
 export async function conciliarAgora() {
   if (!estado.github || !estado.dados || !estado.cart.dados || estado.conciliando) return;
-  const tudo = (cf, cart) => { const a = conciliar(cf, cart), b = categorizar(a.cf), u = unificarCategorias(b.cf), k = acertarCategorias(u.cf); return { cf: k.cf, mudancas: [...a.mudancas, ...b.mudancas, ...u.mudancas, ...k.mudancas] }; };
+  const tudo = (cf, cart) => { const a = conciliar(cf, cart), b = categorizar(a.cf), u = unificarCategorias(b.cf), k = acertarCategorias(u.cf), p = igualarPatrimonio(k.cf, cart); return { cf: p.cf, mudancas: [...a.mudancas, ...b.mudancas, ...u.mudancas, ...k.mudancas, ...p.mudancas] }; };
   const { mudancas } = tudo(estado.dados, estado.cart.dados);
   if (!mudancas.length) return;
   const ass = assinatura(estado.dados.periodo, mudancas);
@@ -31,9 +39,9 @@ export async function conciliarAgora() {
   estado.conciliando = true;
   try {
     await banco.gravar('conciliado', [...feitas, { ass, em: new Date().toISOString(), textos: mudancas.map(m => m.texto) }].slice(-30));
-    const div = mudancas.filter(m => m.tipo !== 'categoria').length, cats = mudancas.length - div;
+    const pat = mudancas.filter(m => m.tipo === 'patrimonio').length, cats = mudancas.filter(m => m.tipo === 'categoria').length, div = mudancas.length - cats - pat;
     const rotulo = mudancas.length === 1 ? `${cats ? 'Categoria' : 'Conciliação'}: ${mudancas[0].texto}`
-      : [div ? `${div} dividendos da carteira na agenda do caixa` : '', cats ? `${cats} categorias acertadas` : ''].filter(Boolean).join(' · ');
+      : [div ? `${div} dividendos da carteira na agenda do caixa` : '', cats ? `${cats} categorias acertadas` : '', pat ? 'patrimônio igualado à carteira' : ''].filter(Boolean).join(' · ');
     await aplicarLancamento((cf, cart) => tudo(cf, cart || estado.cart.dados).cf, rotulo);
   } catch (e) {
     console.warn('conciliação', e);

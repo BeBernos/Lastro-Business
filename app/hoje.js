@@ -178,7 +178,7 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   // até 3 coisas para hoje; se os aportes do plano passam do caixa do mês que vem, isso entra em segundo
   // v11.6.2: com o mês que vem negativo, "investir o aporte, hoje já dá" contradizia o "rever" — fica só o "rever"
   const fazer = l.planoPassa ? r.fazer.filter(f => !f.aporteMes) : [...r.fazer];
-  if (l.planoPassa) fazer.splice(1, 0, { titulo: 'Antes de investir: rever os aportes do plano', sub: `com todos, ${l.mesProx.toLowerCase()} fica em −${brl0(l.planoPassa)} no pior dia`, tom: 'atencao', attr: 'data-detalhe="det-plano"' });
+  if (l.planoPassa) fazer.splice(1, 0, { titulo: 'Antes de investir: rever os aportes do plano', sub: `faltam ${brl0(l.planoPassa)} para caber mantendo a folga de ${brl0(l.folga || 0)} na conta`, tom: 'atencao', attr: 'data-detalhe="det-plano"' });
   // v12.0: a meta do salário (Mais) — só quando o cartão não já pede o seu "por dia" (dois números de dia confundiriam)
   if (salario && !salario.fecha && !fazer.some(f => /cart[aã]o/i.test(f.titulo))) fazer.push({ titulo: `Meta do salário: até ${brl0(salario.porDia)} por dia em gastos variáveis`, sub: `no ritmo, faltam ${brl0(salario.falta)} para o salário pagar o mês`, tom: 'atencao', attr: 'data-ir-aba="mais/salario"' });
   const peso = f => (f.tom === 'ruim' ? 0 : f.tom === 'atencao' || f.urgente ? 1 : 2); // o mais urgente primeiro (sort estável)
@@ -200,10 +200,10 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
         <line x1="${X(1)}" y1="${Y(0)}" x2="${X(ctx.dias)}" y2="${Y(livreLimite).toFixed(1)}" class="hr-ideal"></line>
         <line x1="${X(1)}" y1="${Y(0)}" x2="${X(dia).toFixed(1)}" y2="${Y(gasto).toFixed(1)}" class="hr-real ${dif > 0 ? 'acima' : ''}"></line>
         <circle cx="${X(dia).toFixed(1)}" cy="${Y(gasto).toFixed(1)}" r="5" class="hr-pt ${dif > 0 ? 'acima' : ''}"></circle>
-        <text x="${Math.min(X(dia) + 10, 230).toFixed(1)}" y="${(Y(gasto) - 8).toFixed(1)}" class="hr-val ${dif > 0 ? 'acima' : ''}">${esc(brl0(gasto))} (${dif > 0 ? '+' : '−'}${esc(brl0(Math.abs(dif)))})</text>
+        <text x="${(X(dia) > 175 ? X(dia) - 10 : X(dia) + 10).toFixed(1)}" y="${(Y(gasto) - 8).toFixed(1)}" text-anchor="${X(dia) > 175 ? 'end' : 'start'}" class="hr-val">${esc(brl0(Math.abs(dif)))} ${dif > 0 ? 'acima' : 'abaixo'} do ritmo</text>
         ${dia > 5 ? `<text x="${X(1)}" y="128" class="hr-eixo">dia 1</text>` : ''}<text x="${X(dia).toFixed(1)}" y="128" text-anchor="${dia > 5 ? (ctx.dias - dia > 5 ? 'middle' : 'end') : 'start'}" class="hr-eixo hj">dia ${dia}</text>${ctx.dias - dia > 5 ? `<text x="${X(ctx.dias)}" y="128" text-anchor="end" class="hr-eixo">dia ${ctx.dias}</text>` : ''}
       </svg>
-      <p class="rumo-leg"><span><i class="hr-i"></i>gasto livre (cartão + Pix)</span><span><i class="tr"></i>ritmo que fecha no limite</span></p></section>`);
+      <p class="rumo-leg"><span><i class="hr-i ${dif > 0 ? 'acima' : ''}"></i>gasto livre (cartão + Pix): ${esc(brl0(gasto))}</span><span><i class="tr"></i>ritmo que fecha no limite</span></p></section>`);
     p.push(tpl('det-ritmo', 'Ritmo do gasto livre', [['Gasto livre até o dia ' + dia, brl(gasto), dif > 0 ? 'cai' : ''], ['O ritmo que fecha no limite', brl(ideal)], ['Livre no mês (limite − já comprometido)', brl(livreLimite)], ['Já comprometido (recorrentes e parcelas)', brl(c.comprometido || 0)]],
       dif > 0 ? `Está ${brl0(dif)} acima do ritmo. Até o fechamento cabem ${brl0(Math.max(0, livreLimite - gasto))}.` : 'Dentro do ritmo: o mês fecha abaixo do limite se continuar assim.'));
   }
@@ -217,8 +217,8 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
     l.cartao && ['Fatura até agora', brl(c.itau || 0)], l.cartao && ['Limite saudável', brl(limite)], l.cartao && ['Por dia até o fechamento', brl(l.cartao.porDia)],
     l.aportes && ['Aportes do plano ainda por fazer', brl(l.aportes)], l.piso != null && [l.mesProx ? `Pior dia de ${l.mesProx.toLowerCase()}` : 'Pior dia até o fim do mês', brl(l.piso), l.piso < 0 ? 'cai' : ''],
   ], 'A sobra do mês já tem destino (os aportes do plano). O que dá para gastar sem mexer nisso é o que ainda cabe no cartão.'));
-  if (l.planoPassa) p.push(tpl('det-plano', 'Os aportes do plano e o caixa', [[`Pior dia de ${l.mesProx.toLowerCase()} sem os aportes`, brl(l.piso)], ['Aportes do plano ainda por fazer', `−${brl(l.aportes)}`, 'cai'], ['Pior dia com todos', `−${brl(l.planoPassa)}`, 'cai']],
-    'Estimativa pela projeção do painel, supondo que os aportes ainda não foram lançados. Dividir o maior aporte em dois meses evita o cheque especial.'));
+  if (l.planoPassa) p.push(tpl('det-plano', 'Os aportes do plano e o caixa', [[`Pior dia de ${l.mesProx.toLowerCase()} sem os aportes`, brl(l.piso)], ['Aportes do plano ainda por fazer', `−${brl(l.aportes)}`, 'cai'], ['Folga que o caixa pede', `−${brl(l.folga || 0)}`], ['Falta para caber', `−${brl(l.planoPassa)}`, 'cai']],
+    'Estimativa pela projeção do painel, supondo que os aportes ainda não foram lançados, olhando o pior dia daqui até o mês que vem. Dividir o maior aporte em dois meses evita o cheque especial.'));
   return `<div class="hoje-cv hj11">${p.join('')}</div>`;
 }
 

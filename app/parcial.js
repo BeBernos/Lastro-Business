@@ -209,3 +209,43 @@ export function aplicarMudancas(base, { dados, mudancas, acrescentar } = {}) {
   }
   return r;
 }
+
+// ---------- v12.5: juntar duas versões que partiram da mesma (revisão de 18/12/2026) ----------
+// base = a versão de onde as duas partiram; local = a deste aparelho; outra = a que chegou depois (o Claude pelo conector,
+// outro aparelho, ou o fechamento do Claude). O que só um lado mudou, vale; o que os dois mudaram junta por dentro (objeto
+// por chave, lista por id); se ainda assim bater no mesmo ponto, vence `quem(caminho)` ('local' ou 'outra') — por padrão
+// a outra nos campos que só o Claude grava (CAMPOS_PARCIAIS) e o aparelho no resto. Devolve { dados, conflitos }.
+const igualJ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// chave de cada item de lista: o id; sem id, o número e o título (os passos do plano de ação: mesmo passo = mesmo n e título)
+const chaveItem = x => (x?.id != null ? `id:${x.id}` : x?.n != null && x?.titulo != null ? `n:${x.n}|${x.titulo}` : null);
+const comId = l => Array.isArray(l) && l.length > 0 && l.every(x => x && typeof x === 'object' && !Array.isArray(x) && chaveItem(x));
+const ehObj = v => v && typeof v === 'object' && !Array.isArray(v);
+export function juntarTres(base, local, outra, arquivo, quem) {
+  const doClaude = CAMPOS_PARCIAIS[arquivo] || {};
+  const vence = quem || (caminho => (caminho[0] in doClaude ? 'outra' : 'local'));
+  const conflitos = [];
+  const junta = (b, l, o, caminho) => {
+    if (igualJ(l, o) || igualJ(o, b)) return l;
+    if (igualJ(l, b)) return o;
+    if (ehObj(b) && ehObj(l) && ehObj(o)) {
+      const r = {};
+      for (const k of new Set([...Object.keys(l), ...Object.keys(o)])) {
+        const v = junta(b[k], l[k], o[k], [...caminho, k]);
+        if (v !== undefined) r[k] = v;
+      }
+      return r;
+    }
+    if ((comId(l) || comId(o)) && [b, l, o].every(x => x == null || comId(x) || (Array.isArray(x) && !x.length))) {
+      const porId = x => new Map((x || []).map(i => [chaveItem(i), i]));
+      const B = porId(b), L = porId(l), O = porId(o);
+      // a ordem: a da outra versão quando ela reordenou ou trocou a lista (plano novo do Claude), senão a deste aparelho
+      const ordem = [...new Set([...(igualJ(l, b) ? o : l) || [], ...(igualJ(l, b) ? l : o) || []].map(chaveItem))];
+      const r = [];
+      for (const id of ordem) { const v = junta(B.get(id), L.get(id), O.get(id), [...caminho, id]); if (v !== undefined) r.push(v); }
+      return r;
+    }
+    conflitos.push(caminho.join('/'));
+    return vence(caminho) === 'outra' ? o : l;
+  };
+  return { dados: junta(base || {}, local || {}, outra || {}, []), conflitos };
+}

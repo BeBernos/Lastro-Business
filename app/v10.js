@@ -45,7 +45,7 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     if (m?.c) {
       const l = livreDeVerdade(m, dados, cart, ctx);
       if (l.cartao) return { ...base, eyebrow: l.cartao.passou ? 'O cartão passou do limite' : 'Livre para gastar até a fatura fechar', valor: l.cartao.passou ? -l.cartao.passou : l.valor, detalhe: 'det-livre',
-        pilulas: [...(l.cartao.passou ? [] : [`${brl(l.cartao.porDia)} por dia`]), l.planoPassa ? { texto: `O plano passa ${brl(l.planoPassa)} do caixa de ${l.mesProx.toLowerCase()}`, tom: 'ruim' } : 'O resto do mês já tem destino'] };
+        pilulas: [...(l.cartao.passou ? [] : [`${brl(l.cartao.porDia)} por dia`]), l.planoPassa ? { texto: `Faltam ${brl(l.planoPassa)} para os aportes do plano caberem`, tom: 'ruim' } : 'O resto do mês já tem destino'] };
       return { ...base, eyebrow: 'Livre para gastar', valor: l.valor, detalhe: 'det-livre', pilulas: l.aportes ? ['Já sem os aportes do plano'] : [] };
     }
     const porDia = c.diasRest > 0 ? c.saldo / c.diasRest : c.saldo;
@@ -85,7 +85,7 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     const valor = Math.round(((ctx.mesPassou ? c.caixa : caixaHoje(dados, hj)) + tr.aporte) * 100) / 100;
     const sai = tr.itens.filter(i => i.tipo === 'aporte').map(i => i.ate).sort()[0];
     return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor,
-      pilulas: [...(tr.aporte ? [`${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}`] : []), `${min.saldo < 0 ? 'Pior momento' : 'Mínimo'} ${brl(min.saldo)} · dia ${min.dia}`, `Fecha com ${brl(fim.saldo)}`] };
+      pilulas: [...(tr.aporte ? [`${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}`] : []), `${min.saldo < 0 ? 'Fica negativa' : 'Menor saldo'} ${brl(min.saldo)} no dia ${min.dia}`, `Fecha com ${brl(fim.saldo)}`] };
   }
   if (aba === 'analises') {
     // v11.3: o Plano responde no topo com os passos feitos do plano; a nota de saúde saiu

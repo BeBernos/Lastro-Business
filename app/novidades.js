@@ -2,6 +2,16 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.6.0': [
+    ['Nada se perde quando dois lados mudam juntos', 'Se o celular ficou sem internet com um lançamento esperando e, nesse meio-tempo, o Claude gravou uma análise ou o plano pelo conector, o envio atrasado passava por cima e apagava o que o Claude gravou. Agora o app junta as duas versões antes de enviar: fica o que o Claude gravou e fica o que você lançou.', 'correcao'],
+    ['Fechamento junta o que você lançou depois', 'Ao tocar em Aplicar no fechamento que o Claude deixou pronto, o que você lançou depois que ele leu entra junto, sem pedir para ele gravar de novo. Só quando o mês virou no fechamento o app lista o que lançar de novo no mês certo.', 'melhoria'],
+    ['"O aporte cabe?" com uma resposta só', 'O Hoje, o Patrimônio, o Plano e o Mais davam respostas diferentes para a mesma pergunta (um dizia que não cabia, outro que cabia). Agora é uma conta só: os aportes do plano do mês, o pior dia daqui até o mês que vem e a folga que o caixa pede. O Para onde vai a sobra mostra só os aportes do mês, não todos os passos do plano.', 'correcao'],
+    ['Um lugar e um nome para cada coisa', 'As metas ficam só no Plano (junto da reserva e do dólar). O que o app calcula no Plano virou "Vale olhar" (antes dizia "O Claude notou", mas era o app). O menu não repete mais Análises, Mercado e Conferir, que já estão no Plano.', 'melhoria'],
+    ['Patrimônio do caixa acerta sozinho', 'Quando a carteira muda, o patrimônio que o caixa guarda segue sozinho (com Desfazer), em vez de o Conferir pedir para você copiar.', 'melhoria'],
+    ['Token e conector sem digitar nada', 'O app pergunta ao servidor a validade do token do GitHub e se o Claude direto está ligado. Não precisa mais digitar a data, e um celular novo já sabe que o conector está ligado.', 'melhoria'],
+    ['Instruções: só o texto curto', 'Com o Claude direto ligado, o Projeto precisa só do texto curto (menu › Instruções do Projeto). Cole uma vez e nunca mais precisa recolar quando as instruções mudarem.', 'melhoria'],
+    ['Textos mais claros', '"Menor saldo R$ X no dia N" no topo do Mês, "O salário fecha o mês?" no Mais e o ritmo do gasto dizendo "R$ X abaixo do ritmo". Importar arquivo e os documentos da carteira foram para Configurações › Suporte.', 'melhoria'],
+  ],
   '12.4.6': [
     ['Nada grudado, no app inteiro', 'Passamos tela por tela, no celular e no computador. Saíram 4 lugares onde as coisas se encostavam: os botões + Entrada, + A pagar e + Investir em cima do Extrato (Mês), os cartões de cima e o aviso "Só com o salário" (Plano), a legenda do mapa e os botões (Patrimônio) e os botões da folha de um parcelamento. E o app agora confere sozinho, em todas as telas, que nada encosta em nada.', 'correcao'],
     ['Nomes inteiros no celular', 'No Mês › Conta, o botão Paguei/Recebi passou para baixo do valor. Assim o nome da conta usa a largura toda e não quebra mais em 3 ou 4 linhas (ex.: "13º salário — 2ª parcela").', 'correcao'],

@@ -13,6 +13,7 @@ import { emTransito } from './liquidez.js';
 import { brl0 } from './graficos.js';
 
 const centavos = v => Math.round(v * 100) / 100;
+const ultimoDia = ym => { const [a, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`; };
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const mesCurto = ym => { const [a, m] = String(ym).split('-').map(Number); return `${MESES[m - 1]}/${String(a).slice(2)}`; };
 const mesesEntre = (de, ate) => { const [a1, m1] = de.split('-').map(Number); const [a2, m2] = ate.split('-').map(Number); return (a2 - a1) * 12 + (m2 - m1); };
@@ -198,9 +199,11 @@ export function pacoteIR(cart, ano) {
 // o aporte sem o saldo ficar abaixo da reserva (regras.bufferCaixaDesejado) em nenhum dia até o horizonte da sobra
 // segura do painel (~dia 10 do mês que vem). As contas do começo do mês seguinte só tiram dinheiro, então o pior ponto
 // delas é o saldo final − ss.reserva. Não é sobre rendimento (dias de CDI são centavos), é sobre não faltar na conta.
-export function diaDoAporte({ tl, ss }, valor, { diaHoje, buffer = 0 }) {
+export function diaDoAporte({ tl, ss, p12 }, valor, { diaHoje, buffer = 0 }) {
   const dias = tl.porDia;
-  const prox = ss && Number.isFinite(ss.reserva) ? { saldo: tl.final - ss.reserva, dia: null } : null; // dia null = mês que vem
+  // v12.5: o mês que vem pelo pior dia da projeção (o mesmo do livreDeVerdade); sem ela, o saldo final − ss.reserva
+  const pisosProx = (p12?.meses?.[0]?.porDia || []).map(p => p.saldo).filter(Number.isFinite);
+  const prox = pisosProx.length ? { saldo: Math.min(...pisosProx), dia: null } : ss && Number.isFinite(ss.reserva) ? { saldo: tl.final - ss.reserva, dia: null } : null; // dia null = mês que vem
   const minDe = []; // pior saldo de cada dia até o horizonte, e quando
   let pior = prox || { saldo: Infinity, dia: null };
   for (let i = dias.length - 1; i >= 0; i--) {
@@ -215,14 +218,35 @@ export function diaDoAporte({ tl, ss }, valor, { diaHoje, buffer = 0 }) {
   return { dia: null, cabe: centavos(Math.max(0, melhor.pior.saldo - buffer)), cabeDia: melhor.dia, apertoDia: melhor.pior.dia, apertoSaldo: centavos(melhor.pior.saldo), buffer };
 }
 
-// O que falta do plano do mês (carteira.plano_aportes) e o dia seguro para fazer. null = sem plano pendente.
+// v12.5: a folga que o caixa pede, uma só para o app inteiro (Hoje, Patrimônio, Plano e Mais)
+export const folgaDoCaixa = dados => Number(dados?.regras?.bufferCaixaDesejado) || 500;
+
+// v12.5: os aportes que ainda faltam no mês, de uma fonte só. O plano de aportes da carteira (plano_aportes, menos o que
+// já foi aportado) manda; sem ele, os passos pendentes do plano de ação com valor até o fim do mês (sem resgates e vendas).
+// Antes o Plano e o Mais somavam todos os passos (até os de fevereiro e o que vai no cartão) e o Hoje só o plano_aportes.
+export function aportesDoMes(dados, cart) {
+  if (!cart || !dados?.periodo) return { itens: [], valor: 0 };
+  const pl = planoDoMes(cart, dados.periodo);
+  let itens;
+  if (pl) itens = pl.itens.map(i => ({ ...i, titulo: i.nome, falta: centavos(Math.max(0, i.planejado - i.feito)) }));
+  else {
+    const fim = ultimoDia(dados.periodo);
+    // shortcut: o sentido do passo vem do título (resgate e venda entram no caixa); trocar por um campo de tipo se o plano ganhar um
+    itens = (cart.plano_acao?.passos || []).filter(p => !/conclu|decidid|cancel|substitu/i.test(p.status || '') && Number(p.valor) > 0 && !/resgat|vend/i.test(p.titulo || '') && String(p.quando || fim).slice(0, 10) <= fim)
+      .map(p => ({ n: p.n, titulo: p.titulo, nome: p.titulo, ativo: String(p.valor_ref || '').split(',')[0].trim() || null, quando: String(p.quando || '').slice(0, 10), falta: centavos(Number(p.valor)) }));
+  }
+  itens = itens.filter(i => i.falta >= 0.5);
+  return { itens, valor: centavos(itens.reduce((s, i) => s + i.falta, 0)) };
+}
+
+// O que falta do plano do mês e o dia seguro para fazer (com a folga do caixa). null = sem plano pendente.
+// É a resposta única de "o aporte cabe?": dia (cabe a partir dele) ou cabe (quanto cabe) — v12.5.
 export function aportePlanejado(m, dados, cart, { diaHoje, mesPassou }) {
-  const pl = cart && !mesPassou && m?.tl ? planoDoMes(cart, dados.periodo) : null;
-  if (!pl) return null;
-  const itens = pl.itens.map(i => ({ ...i, falta: centavos(Math.max(0, i.planejado - i.feito)) })).filter(i => i.falta >= 0.5);
+  if (!cart || mesPassou || !m?.tl) return null;
+  const { itens, valor } = aportesDoMes(dados, cart);
   if (!itens.length) return null;
-  const valor = centavos(itens.reduce((s, i) => s + i.falta, 0));
-  return { itens, valor, ...diaDoAporte(m, valor, { diaHoje, buffer: dados.regras?.bufferCaixaDesejado || 0 }) };
+  const folga = folgaDoCaixa(dados);
+  return { itens, valor, folga, ...diaDoAporte(m, valor, { diaHoje, buffer: folga }) };
 }
 
 // ---------- v9.9.7: Caixa › 12 meses que dá para entender ----------
@@ -251,7 +275,6 @@ export function resumoMeses(meses = []) {
 // Regra simples e honesta: os três rodam 1× por mês, juntos, no fechamento (último dia). Fora disso só o PLANO, e só
 // quando o cenário mudou desde a última revisão: um passo do plano descartado, ou um aporte/resgate de R$ 1.000 ou mais
 // que não estava no plano de aportes. Rodar mais do que isso não melhora a decisão — só dá trabalho.
-const ultimoDia = ym => { const [a, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`; };
 const maisNova = (...ds) => ds.filter(Boolean).map(String).sort().at(-1) || null;
 export function agendaClaude(cf, cart, hoje) {
   const fim = ultimoDia(cf.periodo), fechar = hoje >= fim;
@@ -281,9 +304,9 @@ export function agendaClaude(cf, cart, hoje) {
 // daqui até o fim do mês que vem menos os aportes do plano que ainda não saíram. m: motor (c, tl, p12); ctx: contexto().
 export function livreDeVerdade(m, dados, cart, ctx) {
   const c = m?.c || {}, limite = dados?.regras?.limiteSaudavelItau || 0;
-  const passos = (cart?.plano_acao?.passos || []).filter(p => !/conclu|decidid|cancel/i.test(p.status || '') && Number(p.valor) > 0);
-  // shortcut: o sentido do passo vem do título (resgate e venda entram no caixa); trocar por um campo de tipo se o plano ganhar um
-  const aportes = centavos(passos.filter(p => !/resgat|vend/i.test(p.titulo || '')).reduce((s, p) => s + Number(p.valor), 0));
+  // v12.5: os aportes e o "cabe?" vêm do aportePlanejado (a mesma resposta do Hoje, do Patrimônio, do Plano e do Mais)
+  const ap = aportePlanejado(m, dados, cart, ctx || {});
+  const aportes = ap?.valor || 0, folga = folgaDoCaixa(dados);
   const porDia = m?.tl?.porDia || [];
   const daqui = porDia.filter(p => p.dia >= (ctx?.diaHoje || 1));
   const prox = m?.p12?.meses?.[0];
@@ -294,7 +317,8 @@ export function livreDeVerdade(m, dados, cart, ctx) {
   const cartao = limite ? { cabe: centavos(Math.max(0, limite - (c.itau || 0))), passou: centavos(Math.max(0, (c.itau || 0) - limite)), porDia: centavos(c.tetoPorDia || 0) } : null;
   // o número: o que cabe no cartão (o gasto do dia a dia passa por ele); sem limite cadastrado, o que sobra no caixa
   const valor = cartao ? cartao.cabe : Math.max(0, caixa ?? 0);
-  return { valor, cartao, aportes, piso, caixa, mesProx: prox?.label || '', planoPassa: caixa != null && caixa < 0 ? centavos(-caixa) : 0 };
+  // planoPassa = quanto dos aportes não cabe mantendo a folga (0 = cabe; ap.dia = a partir de quando)
+  return { valor, cartao, aportes, piso, caixa, folga, itens: ap?.itens || [], dia: ap?.dia ?? null, mesProx: prox?.label || '', planoPassa: ap && ap.dia == null ? centavos(Math.max(0, ap.valor - (ap.cabe || 0))) : 0 };
 }
 
 // ---------- v11.1: o cheque especial pelo calendário (o "bancário" da Repaginação 360) ----------
@@ -352,15 +376,15 @@ export function revisaoDoMes(m, dados, cart, ctx, hoje = ctx?.ano ? `${ctx.ano}-
 // parte do aporte que pode esperar (o de data mais tarde; empate, o maior) em milhares, deixando ~R$ 1 mil de folga.
 export function sobraComDestino(m, dados, cart, ctx) {
   const l = livreDeVerdade(m, dados, cart, ctx);
-  const destinos = (cart?.plano_acao?.passos || []).filter(p => !/conclu|decidid|cancel/i.test(p.status || '') && Number(p.valor) > 0 && !/resgat|vend/i.test(p.titulo || ''))
-    .map(p => ({ n: p.n, titulo: p.titulo, valor: Number(p.valor), quando: String(p.quando || '').slice(0, 10) }));
+  // v12.5: os mesmos aportes do Hoje (aportesDoMes), não todos os passos do plano
+  const destinos = l.itens.map(i => ({ n: i.n ?? null, titulo: i.titulo, valor: i.falta, quando: i.quando || '' }));
   let divisao = null;
   if (l.planoPassa) {
     const tira = Math.ceil((l.planoPassa + 1000) / 1000) * 1000;
     const passo = destinos.filter(d => d.valor > tira).sort((a, b) => b.quando.localeCompare(a.quando) || b.valor - a.valor)[0];
     if (passo) divisao = { passo, agora: centavos(passo.valor - tira), depois: tira, piso: centavos(l.piso - (l.aportes - tira)) };
   }
-  return { destinos, total: l.aportes, piso: l.piso, mesProx: l.mesProx, planoPassa: l.planoPassa, divisao };
+  return { destinos, total: l.aportes, piso: l.piso, mesProx: l.mesProx, planoPassa: l.planoPassa, folga: l.folga, dia: l.dia, divisao };
 }
 
 // ---------- v11.10: carteira × CDI pela rentabilidade do Itaú (cart.rentabilidade_banco) ----------

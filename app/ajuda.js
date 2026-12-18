@@ -19,7 +19,7 @@ export function abrirBusca() {
   const telas = [];
   for (const a of ABAS) for (const [id, nome] of SUBABAS[a.id] || [[null, a.nome]]) telas.push({ aba: a.id, sub: id, nome: id ? `${a.nome} › ${nome}` : a.nome });
   // v12.0: as ferramentas da aba Mais
-  for (const [id, nome] of [['salario', 'Salário fechar o mês'], ['sobra', 'Onde pôr a sobra'], ['ese', 'E se…'], ['resumo', 'Resumo do mês'], ['cartao', 'Limite do cartão']]) telas.push({ aba: 'mais', sub: id, nome: `Mais › ${nome}` });
+  for (const [id, nome] of [['salario', 'O salário fecha o mês?'], ['sobra', 'Onde pôr a sobra'], ['ese', 'E se…'], ['resumo', 'Resumo do mês'], ['cartao', 'Limite do cartão']]) telas.push({ aba: 'mais', sub: id, nome: `Mais › ${nome}` });
   const ativos = estado.cart.dados ? listaAtivos(estado.cart.dados) : [];
   const todos = estado.dados ? extratoDoMes(estado.dados) : [];
   const resultados = texto => {
@@ -80,7 +80,7 @@ export function abrirTour(i = 0) {
 
 // ---------- v8.7: aviso antes de o token do GitHub vencer ----------
 // O GitHub manda a validade no cabeçalho github-authentication-token-expiration, mas não deixa o navegador lê-lo (fica
-// fora do Access-Control-Expose-Headers). Por isso o Bruno informa a data na configuração da publicação.
+// fora do Access-Control-Expose-Headers). v12.6: o servidor lê para o app (conferirServidor, app.js); a data digitada fica de reserva.
 let tokenConferido = false;
 export async function avisarToken() {
   if (tokenConferido || !estado.github) return;
