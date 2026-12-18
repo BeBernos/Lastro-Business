@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.4.6': [
+    ['Nada grudado, no app inteiro', 'Passamos tela por tela, no celular e no computador. Saíram 4 lugares onde as coisas se encostavam: os botões + Entrada, + A pagar e + Investir em cima do Extrato (Mês), os cartões de cima e o aviso "Só com o salário" (Plano), a legenda do mapa e os botões (Patrimônio) e os botões da folha de um parcelamento. E o app agora confere sozinho, em todas as telas, que nada encosta em nada.', 'correcao'],
+    ['Nomes inteiros no celular', 'No Mês › Conta, o botão Paguei/Recebi passou para baixo do valor. Assim o nome da conta usa a largura toda e não quebra mais em 3 ou 4 linhas (ex.: "13º salário — 2ª parcela").', 'correcao'],
+  ],
   '12.4.5': [
     ['Tirar investimento zerado', 'Em + → Atualizar valores, o investimento que zerou (você não tem mais) pode sair da lista: no celular, arraste a linha para o lado; no computador, toque em "Tirar da carteira". Ele sai quando você salva, com Desfazer, e continua no histórico dos meses passados.', 'nova'],
     ['Sem zoom', 'O app não aumenta mais a tela quando você encosta dois dedos ou toca duas vezes, como um aplicativo normal.', 'melhoria'],
