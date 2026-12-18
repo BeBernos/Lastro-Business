@@ -123,6 +123,8 @@ function textoCaixa(d, nome, hoje, fecharModo) {
   ].join('\n');
 }
 
+const PEDIDO_360 = 'A análise é 360 (regra das instruções do Projeto; sem uma parte, não está pronta): o cenário de hoje pesquisado na internet (Copom e Selic, Fed, fiscal, inflação, dólar, juros futuros e Tesouro, Ibovespa, FIIs, bolsas lá fora, ouro e cripto, cada um com número, fonte e o efeito na minha carteira), como a carteira foi, cada ativo linha por linha (foi bem ou mal e por quê), o efeito no plano, o que fazer e o veredito final (o cenário está promissor, pede cautela ou está ruim para mim, e se a carteira está indo bem ou não). Tudo vai em analise_mercado.';
+
 function textoCarteira(c, nome, hoje, fecharModo) {
   const p = posicao(c);
   const h = p.h;
@@ -148,26 +150,22 @@ function textoCarteira(c, nome, hoje, fecharModo) {
     fechar
       ? `1. Feche ${mes}: confira os valores de fim de mês (se precisar, eu mando os prints do Itaú), calcule o resultado de mercado, o score e o plano, e gere o painel novo.`
       : '1. Atualize o painel e as análises com esses dados (sem fechar o mês).',
-    '2. A análise é 360 (regra das instruções do Projeto; sem uma parte, não está pronta): o cenário de hoje pesquisado na internet (Copom e Selic, Fed, fiscal, inflação, dólar, juros futuros e Tesouro, Ibovespa, FIIs, bolsas lá fora, ouro e cripto, cada um com número, fonte e o efeito na minha carteira), como a carteira foi, cada ativo linha por linha (foi bem ou mal e por quê), o efeito no plano, o que fazer e o veredito final (o cenário está promissor, pede cautela ou está ruim para mim, e se a carteira está indo bem ou não). Tudo vai em analise_mercado.',
+    `2. ${PEDIDO_360}`,
     '3. Mantenha o que o app grava: atualizacoesApp, os fluxos com idCaixa (aporte/resgate que também estão no cashflow), metas, meta_dolarizacao, plano_aportes e fichas_ativos.',
     `4. ${fechar ? SO_JSON('carteira_dados') : SO_PARCIAL('carteira', 'carteira_dados')}`,
   ].join('\n');
 }
 
 // v8.1: modo PLANO — os dois arquivos juntos, para a análise da vida financeira toda (sem gerar painéis)
-function textoPlano(cf, cart, nomes, hoje) {
+// o que só o app calcula (conta de hoje, rendimento real da renda fixa com o CDI oficial, alertas do plano): o conector não traz
+function quadroDoApp(cf, cart) {
   const p = posicao(cart);
   const dz = dolarizacao(cart);
   const pl = planoDoMes(cart, cf.periodo);
   const c = estado.motor?.c;
   const pct = v => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
   const rf = textoRendaFixaReal(rendimentoRendaFixa(cart, estado.cdiHist?.cdi));
-  const semFicha = listaAtivos(cart).filter(a => a.valor > 0 && !cart.fichas_ativos?.[a.chave]).map(a => a.chave);
   return [
-    `MODO PLANO — análise da vida financeira toda, ${dataCurta(hoje)}, pelo Lastro.`,
-    '',
-    `Anexei os dois arquivos mais novos do app: ${nomes[0]} (caixa) e ${nomes[1]} (carteira). Leia os dois juntos, como dizem as instruções do projeto (modo PLANO). Não gere painéis.`,
-    '',
     'Hoje no app:',
     ...(c ? [`- Conta hoje ${brlTexto(c.caixa)} · cartão em aberto ${brlTexto(c.itau)}`] : []),
     `- Investimentos ${brlTexto(p.total)} (posição de ${dataCurta(p.data)})`,
@@ -176,6 +174,19 @@ function textoPlano(cf, cart, nomes, hoje) {
     ...(rf.length ? ['', 'Rendimento real da renda fixa (calculado pelo Lastro: posições líquidas com o IR de 15% devolvido, × CDI oficial — mesmo critério das lâminas):', ...rf] : []),
     ...textoAlertas(alertasDoPlano()),
     ...((cart.plano_acao?.passos || []).some(x => /cancel/i.test(x.status || '')) ? ['', 'Passos do plano de ação que eu descartei no app (não vou fazer — tire do plano e refaça as contas sem eles):', ...cart.plano_acao.passos.filter(x => /cancel/i.test(x.status || '')).map(x => `- ${x.n}. ${x.titulo}`)] : []),
+  ];
+}
+const semFichaDe = cart => listaAtivos(cart).filter(a => a.valor > 0 && !cart.fichas_ativos?.[a.chave]).map(a => a.chave);
+
+function textoPlano(cf, cart, nomes, hoje) {
+  const p = posicao(cart);
+  const semFicha = semFichaDe(cart);
+  return [
+    `MODO PLANO — análise da vida financeira toda, ${dataCurta(hoje)}, pelo Lastro.`,
+    '',
+    `Anexei os dois arquivos mais novos do app: ${nomes[0]} (caixa) e ${nomes[1]} (carteira). Leia os dois juntos, como dizem as instruções do projeto (modo PLANO). Não gere painéis.`,
+    '',
+    ...quadroDoApp(cf, cart),
     '',
     ...REGRAS_ESTRATEGIA,
     '',
@@ -189,6 +200,39 @@ function textoPlano(cf, cart, nomes, hoje) {
   ].join('\n');
 }
 
+// v12.4.3: a análise do dia é uma só (antes, três botões: Caixa, Carteira e Plano, cada um numa conversa). Pelo conector o
+// Claude lê tudo; o pedido cruza as três partes numa conversa só e leva o que só o app calcula (quadroDoApp).
+const GRAVAR_DIA = 'Não gere painel nem arquivo: grave pelo conector Lastro com gravar (formato_escrita diz os campos). Na carteira: analise_mercado (a 360 inteira), as análises e o que mudar no plano (plano_aportes, meta_dolarizacao, estrategia, plano_acao, fichas_ativos). No caixa: as análises do caixa (e orcamentos, capacidadeAporte ou valoresConhecidos, se mudarem). Ajuste de número (conta, valor, data, posição de um ativo) vai pela ferramenta fechamento, como rascunho. Primeiro com so_validar=true, me mostre o que vai mudar e só grave depois do meu "pode gravar".';
+const RESPOSTA_DIA = 'Devolva só um JSON PEQUENO (analise_AAAA-MM-DD.json), sem painel: {"lastro_parcial": "carteira", "data": "AAAA-MM-DD", "analise_mercado": {...}, "analises": [{"data", "tipo", "titulo", "texto", "acao"}]} e, só se mudarem, plano_aportes, meta_dolarizacao, estrategia, plano_acao e fichas_ativos. As análises do caixa também vão em "analises". Se precisar corrigir um número do caixa, devolva também o cashflow_dados_AAAA-MM-DD.json inteiro (eu importo um de cada vez).';
+export function textoDia(cf, cart, nomes, hoje, conector = false) {
+  const hist = historicoApp(cf);
+  const p = posicao(cart);
+  const mov = (p.h.atualizacoesApp || []).length + (p.h.fluxos || []).filter(x => x.idCaixa).length;
+  const semFicha = semFichaDe(cart);
+  return [
+    `ANÁLISE DO DIA COMPLETA — caixa, carteira e plano juntos, ${dataCurta(hoje)}, pelo Lastro.`,
+    '',
+    conector ? CONECTOR_LER : `Anexei os dois arquivos mais novos do app: ${nomes[0]} (caixa) e ${nomes[1]} (carteira). Parta deles, nunca do arquivo do Drive.`,
+    'Faça tudo nesta conversa, cruzando as três partes: não precisa de outra conversa para o caixa, a carteira ou o plano. Não gere painel.',
+    '',
+    ...quadroDoApp(cf, cart),
+    `- Pelo app neste mês: ${hist.length} ${hist.length === 1 ? 'lançamento ou mudança' : 'lançamentos ou mudanças'} no caixa, ${mov} ${mov === 1 ? 'movimento' : 'movimentos'} na carteira (estão nos dados).`,
+    '',
+    ...REGRAS_ESTRATEGIA,
+    '',
+    'Por favor, nesta ordem:',
+    ...[
+      'Caixa: como está o mês (entradas, contas, cartão), o que sobra de verdade (no pior dia do mês que vem, não no fim do mês) e os meses apertados à frente. Se um item com origem "app" ou "sms" parecer errado, aponte (eu mando a fatura ou os prints, se precisar).',
+      `Carteira: ${PEDIDO_360}`,
+      'Plano: com a sobra do caixa e a carteira de hoje, quanto e onde aportar neste mês e nos próximos 3 (ou quanto resgatar e de onde), a meta de dolarização (mantém ou muda, e por quê) e os riscos (reserva de emergência, meses apertados, concentração). Resgate, troca ou venda só com a conta "Mexer × não mexer" feita e mostrada.',
+      ...(!cart.estrategia?.alvos?.length ? ['A carteira ainda não tem a estratégia nova: monte-a agora (campo "estrategia", formato das instruções do Projeto), com a pesquisa na internet, seguindo as regras acima.'] : []),
+      ...(semFicha.length ? [`Pesquise com fonte a ficha destes ativos e devolva em "fichas_ativos" (MODO PESQUISA fichas das instruções): ${semFicha.join(', ')}.`] : []),
+      'Termine com um resumo curto que junte as três partes: estou indo bem?',
+      conector ? GRAVAR_DIA : RESPOSTA_DIA,
+    ].map((t, i) => `${i + 1}. ${t}`),
+  ].join('\n');
+}
+
 // v8.9.1: a ordem do fechamento (carteira primeiro: o caixa recebe o patrimônio certo; plano por último: usa os dois fechados)
 const ORDEM_FECH = [
   ['carteira', 'Fechar a carteira', 'O Claude fecha o mês dos investimentos.'],
@@ -199,6 +243,7 @@ const DE_VOLTA = {
   carteira: 'o arquivo da carteira (carteira_dados_….json). O app copia o patrimônio para o caixa sozinho.',
   caixa: 'o arquivo do caixa do mês novo (cashflow_dados_….json). Até importar, o app só deixa lançar compras no cartão.',
   plano: 'o JSON pequeno do plano (plano_….json). O app junta o plano, a meta de dólar e as análises à carteira que já tem. Se vier a carteira inteira, também funciona.',
+  dia: 'o JSON pequeno da análise (analise_….json). O app junta a análise e o plano à carteira que já tem. Se vier também o arquivo do caixa, importe um de cada vez.',
 };
 
 // ---------- v8.10/v9.5: fechamento em etapas, cada etapa em 3 passos travados ----------
@@ -238,8 +283,9 @@ export async function abrirLevarClaude(qual, opcoes = {}) {
   const fechar = modo === 'fechamento';
   const f = estado.fechamento?.mes === mesF ? estado.fechamento : { iniciado: {}, feito: {}, passo: {} };
   const proxima = ETAPAS.find(e => !f.feito?.[e]);
-  qual ||= fechar ? proxima || 'plano' : 'caixa';
+  qual ||= fechar ? proxima || 'plano' : 'dia';
   if (qual !== 'caixa' && !cart) qual = 'caixa';
+  const dois = qual === 'plano' || qual === 'dia'; // vão os dois arquivos
   const travada = e => fechar && proxima && ETAPAS.indexOf(e) > ETAPAS.indexOf(proxima);
   if (travada(qual)) qual = proxima;
   const feita = fechar && !!f.feito?.[qual];
@@ -254,15 +300,15 @@ export async function abrirLevarClaude(qual, opcoes = {}) {
     abrirLevarClaude(qual, { modo });
   };
   const nomes = [`cashflow_dados_${hoje}.json`, `carteira_dados_${hoje}.json`];
-  const nome = qual === 'carteira' ? nomes[1] : qual === 'plano' ? `${nomes[0]} e ${nomes[1]}` : nomes[0];
+  const nome = qual === 'carteira' ? nomes[1] : dois ? `${nomes[0]} e ${nomes[1]}` : nomes[0];
   const dados = qual === 'carteira' ? cart : estado.dados;
   // v9.17: o fechamento também (vira rascunho; o Bruno aplica no Hoje). v11.20: o caixa igual à carteira, sempre pelo
   // conector (o pedido do painel HTML corrigido por causa do foraDoMes deixava o caixa no caminho manual, mês após mês)
   const conector = conectorLigado() && !opcoes.arquivo;
   if (conector && fechar) buscarRascunhos({ forcar: true });
-  const texto0 = qual === 'caixa' ? textoCaixa(dados, nome, hoje, fechar) : qual === 'carteira' ? textoCarteira(dados, nome, hoje, fechar) : textoPlano(estado.dados, cart, nomes, hoje);
-  const texto = conector ? pedidoPeloConector(texto0, qual === 'caixa' ? 'caixa' : 'carteira') : texto0;
-  const enviar = baixar => (qual !== 'plano' ? enviarArquivo(nome, dados, baixar) : enviarArquivos([[nomes[0], estado.dados], [nomes[1], cart]], baixar));
+  const texto0 = qual === 'dia' ? textoDia(estado.dados, cart, nomes, hoje, conector) : qual === 'caixa' ? textoCaixa(dados, nome, hoje, fechar) : qual === 'carteira' ? textoCarteira(dados, nome, hoje, fechar) : textoPlano(estado.dados, cart, nomes, hoje);
+  const texto = conector && qual !== 'dia' ? pedidoPeloConector(texto0, qual === 'caixa' ? 'caixa' : 'carteira') : texto0;
+  const enviar = baixar => (!dois ? enviarArquivo(nome, dados, baixar) : enviarArquivos([[nomes[0], estado.dados], [nomes[1], cart]], baixar));
   const mesNome = mesF ? MESES_LONGOS[Number(mesF.slice(5)) - 1] : '';
   const titulo = e => ORDEM_FECH.find(([k]) => k === e)[1];
   const nEtapa = ETAPAS.indexOf(qual) + 1;
@@ -271,7 +317,7 @@ export async function abrirLevarClaude(qual, opcoes = {}) {
     const txt = ok ? `feito em ${dataCurta(ok.slice(0, 10))}` : trava ? `abre depois de: ${titulo(ETAPAS[ETAPAS.indexOf(k) - 1])}` : 'agora';
     return `<li class="${ok ? 'feita' : trava ? 'trava' : 'agora'}${k === qual ? ' aqui' : ''}"><button type="button" data-levar="${k}"${trava ? ' disabled' : ''}>
       <span class="etapa-ic">${ok ? '✓' : trava ? svgCadeado : ETAPAS.indexOf(k) + 1}</span><span><b>${t}</b><small>${txt}</small></span></button></li>`;
-  }).join('')}</ol>` : cart ? `<div class="escolha" role="tablist">${['caixa', 'carteira', 'plano'].map(k => `<button type="button" data-levar="${k}" class="${qual === k ? 'on' : ''}">${{ caixa: 'Caixa', carteira: 'Carteira', plano: 'Plano' }[k]}</button>`).join('')}</div>` : '';
+  }).join('')}</ol>` : '';
   // um passo: feito (✓, dá para refazer), o de agora (destacado) ou travado (cadeado, botões desligados)
   const p = (n, tituloP, corpo) => {
     const st = n <= passo ? 'feito' : n === passo + 1 ? 'agora' : 'trava';
@@ -287,7 +333,7 @@ export async function abrirLevarClaude(qual, opcoes = {}) {
       <button type="button" data-lv-modo="fechamento" class="${fechar ? 'on' : ''}">Fechamento de ${esc(mesNome)}</button>
       <button type="button" data-lv-modo="dia" class="${fechar ? '' : 'on'}">Análise do dia</button>
     </div>` : ''}
-    <p class="meta">${fechar ? `Três etapas, nesta ordem, cada uma numa <b>conversa nova</b> do Projeto "Vida financeira". Cada etapa tem 3 passos; o próximo só abre quando o anterior estiver feito.` : qual === 'plano' ? 'Os dois arquivos juntos, para olhar a vida financeira toda. Numa conversa nova do Projeto.' : `Uma análise de hoje, sem fechar o mês, numa conversa nova do Projeto (modo ${qual === 'caixa' ? 'CAIXA' : 'CARTEIRA'}).`}</p>
+    <p class="meta">${fechar ? `Três etapas, nesta ordem, cada uma numa <b>conversa nova</b> do Projeto "Vida financeira". Cada etapa tem 3 passos; o próximo só abre quando o anterior estiver feito.` : qual === 'dia' ? 'Uma análise só, de hoje, sem fechar o mês: o Claude olha o caixa, a carteira e o plano juntos, numa conversa nova do Projeto "Vida financeira".' : 'Uma análise de hoje do caixa, sem fechar o mês, numa conversa nova do Projeto.'}</p>
     <div class="${fechar ? 'levar-fech' : 'levar-dia'}">${etapas}</div>
     ${concluido ? `<p class="nota">${icTom('bom')} Fechamento de ${esc(mesNome)} concluído. Se quiser refazer uma etapa, toque nela.</p>` : ''}
     ${!fechar && !mesF && estado.fechamento?.mes && ETAPAS.every(e => estado.fechamento.feito?.[e]) && mesSeguinte(estado.fechamento.mes) === estado.dados.periodo ? `<p class="nota">${icTom('bom')} Fechamento de ${esc(MESES_LONGOS[Number(estado.fechamento.mes.slice(5)) - 1])} concluído.</p>` : ''}
@@ -300,7 +346,7 @@ export async function abrirLevarClaude(qual, opcoes = {}) {
       <button type="button" class="btn prim" id="lvCopiar">Copiar o pedido</button>
       <button type="button" class="link" id="lvArquivo">Prefiro mandar o arquivo</button>
     </div>` : `<ol class="passos-lv">
-      ${p(1, `Mande ${qual === 'plano' ? 'os dois arquivos' : 'o arquivo'} para o Claude`, `<p class="passo-txt">Toque em Compartilhar e escolha o app do Claude: ele abre uma conversa nova com ${qual === 'plano' ? 'os arquivos' : 'o arquivo'} anexado${qual === 'plano' ? 's' : ''}. <small>${esc(nome)}</small></p>
+      ${p(1, `Mande ${dois ? 'os dois arquivos' : 'o arquivo'} para o Claude`, `<p class="passo-txt">Toque em Compartilhar e escolha o app do Claude: ele abre uma conversa nova com ${dois ? 'os arquivos' : 'o arquivo'} anexado${dois ? 's' : ''}. <small>${esc(nome)}</small></p>
         <button type="button" class="btn${passo === 0 ? ' prim' : ''}" id="lvEnviar">Compartilhar com o Claude</button>
         <button type="button" class="link" id="lvBaixar">Baixar em vez de compartilhar</button>`)}
       ${p(2, 'Cole o pedido na mesma conversa', `<details class="ver-texto"><summary>Ver o pedido</summary><textarea class="pn-exp modelo" id="lvTexto" spellcheck="false">${esc(texto)}</textarea></details>
