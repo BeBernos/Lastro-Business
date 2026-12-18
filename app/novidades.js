@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.4.3': [
+    ['Levar para o Claude: um pedido só', 'Fora do fechamento do mês, o Levar para o Claude não tem mais três botões (Caixa, Carteira e Plano). Agora é um pedido só: numa conversa do Projeto "Vida financeira", o Claude lê tudo pelo conector e faz a análise do dia completa, com o caixa, a carteira (a análise 360) e o plano cruzados. O fechamento do mês continua nas três etapas.', 'melhoria'],
+  ],
   '12.4.1': [
     ['Mexer ou não mexer na carteira', 'O Claude agora só sugere tirar dinheiro de um investimento para pôr em outro com a conta mostrada antes: quanto ganha por ano depois de imposto e taxas, o que se perde (dinheiro preso, imposto agora) e para qual objetivo serve. Se o ganho for menor que 1% ao ano e não houver motivo de risco ou de objetivo, a resposta é não mexer.', 'melhoria'],
   ],
