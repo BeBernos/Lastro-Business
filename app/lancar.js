@@ -4,7 +4,7 @@
 import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
 import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, escolherAlcance, fecharFolha } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
-import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau } from './investimentos.js';
+import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau, podeTirar, tirarZerados } from './investimentos.js';
 import { ALCA, ligarOrdenar } from './ordenar.js';
 // v11.9: a ordem que o Bruno arrastou em Atualizar valores (só neste aparelho)
 // v11.25: a ordem publicada (ordemApp, igual em todos os aparelhos) vale antes da guardada neste aparelho
@@ -495,6 +495,32 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
   });
 }
 
+// v12.4.5: arrastar a linha para a esquerda (dedo, não mouse) até um terço dela marca para sair. Só depois de o dedo
+// andar mais na horizontal que na vertical; senão é rolagem e a linha nem se mexe (touch-action: pan-y no CSS).
+function ligarDeslizar(raiz, aoTirar) {
+  raiz.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.valor-linha[data-tirar]:not(.sai)');
+    if (!el || e.pointerType === 'mouse' || e.target.closest('button,.alca-ordem')) return;
+    const x0 = e.clientX, y0 = e.clientY;
+    let dx = 0, ativo = false;
+    const fim = () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); removeEventListener('pointercancel', fim);
+      el.style.transform = ''; el.classList.remove('deslizando');
+    };
+    const mover = ev => {
+      dx = Math.min(0, ev.clientX - x0);
+      if (!ativo) {
+        if (Math.abs(ev.clientY - y0) > 12) return fim();
+        if (dx > -12) return;
+        ativo = true; el.classList.add('deslizando');
+      }
+      el.style.transform = `translateX(${dx}px)`;
+    };
+    const soltar = () => { const longe = ativo && -dx > el.offsetWidth / 3; fim(); if (longe) aoTirar(el); };
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltar); addEventListener('pointercancel', fim);
+  });
+}
+
 // "Atualizar valores": todos os investimentos numa tela, com o ganho/perda de cada um enquanto digita.
 // Variação acima dos limites da carteira (limites_entrada) pede para conferir, sem bloquear.
 export function abrirValores() {
@@ -519,16 +545,27 @@ export function abrirValores() {
     ${ativos.some(a => a.chave === 'cripto') ? `<div class="binance-linha">${estado.binance ? '<button type="button" class="btn" id="vBinance">Puxar a cripto da Binance</button>' : '<button type="button" class="link" id="vBinanceLigar">Ligar a Binance: a cripto se atualiza sozinha, 1× por dia</button>'}</div>` : ''}
     <form id="formLanc" class="valores">
       ${grupos.map(g => `<div class="grupo-ordem"><h3 class="sub-titulo">${esc(g.nome)}<small>${brlTexto(g.total)}</small></h3>${g.itens.map(a => `
-        <div class="valor-linha" data-ordem="${esc(a.chave)}">${ALCA}
-          <label for="v-${esc(a.chave)}">${esc(a.nome)}<small>${brlTexto(a.valor)}<span class="auto-tag" data-auto="${esc(a.chave)}"></span></small></label>
+        <div class="valor-linha" data-ordem="${esc(a.chave)}"${podeTirar(cart, a.chave) ? ' data-tirar' : ''}>${ALCA}
+          <label for="v-${esc(a.chave)}">${esc(a.nome)}<small>${brlTexto(a.valor)}<span class="auto-tag" data-auto="${esc(a.chave)}"></span>${podeTirar(cart, a.chave) ? '<span class="dica-tirar"> · arraste para o lado para tirar</span><span class="sai-tirar"> · sai da carteira ao salvar</span>' : ''}</small></label>
           <input class="campo" id="v-${esc(a.chave)}" data-ativo="${esc(a.chave)}" inputmode="decimal" autocomplete="off" value="${esc(virgula(a.valor.toFixed(2)))}">
           <span class="valor-dif" id="d-${esc(a.chave)}"></span>
+          ${podeTirar(cart, a.chave) ? '<button type="button" class="link tirar-zerado">Tirar da carteira</button>' : ''}
         </div>`).join('')}</div>`).join('')}
       <div class="valores-total" id="vTotal"></div>
       <p class="erro" id="lErro"></p>
       <button class="btn prim" id="lOk">Salvar e publicar</button>
     </form>`);
-  const ler = () => Object.fromEntries([...folha.querySelectorAll('[data-ativo]')].map(i => [i.dataset.ativo, lerValor(i.value)]));
+  // v12.4.5: zerado que sai (arrastado para o lado ou "Tirar da carteira") fica marcado e sai junto no Salvar, com Desfazer
+  const saem = () => [...folha.querySelectorAll('.valor-linha.sai')].map(el => el.dataset.ordem);
+  const ler = () => Object.fromEntries([...folha.querySelectorAll('.valor-linha:not(.sai) [data-ativo]')].map(i => [i.dataset.ativo, lerValor(i.value)]));
+  const marcarSai = (el, sai) => {
+    el.classList.toggle('sai', sai);
+    el.querySelector('.campo').disabled = sai;
+    el.querySelector('.tirar-zerado').textContent = sai ? 'Manter' : 'Tirar da carteira';
+    conta();
+  };
+  folha.addEventListener('click', e => { const el = e.target.closest('.tirar-zerado')?.closest('.valor-linha'); if (el) marcarSai(el, !el.classList.contains('sai')); });
+  ligarDeslizar(folha, el => marcarSai(el, true));
   ligarOrdenar(folha, { grupo: '.grupo-ordem', item: '.valor-linha', aoMudar: gravarOrdemItau });
   folha.querySelector('#vBinanceLigar')?.addEventListener('click', () => abrirConfigBinance());
   folha.querySelector('#vItau')?.addEventListener('click', () => (estado.pluggy ? mostrarItau() : abrirConfigItau()));
@@ -551,6 +588,7 @@ export function abrirValores() {
     let total = 0, n = 0;
     for (const a of ativos) {
       const el = folha.querySelector(`#d-${CSS.escape(a.chave)}`);
+      if (!(a.chave in vals)) { el.textContent = ''; continue; }
       const v = vals[a.chave];
       const dif = Number.isFinite(v) ? Math.round((v - a.valor) * 100) / 100 : NaN;
       el.className = 'valor-dif';
@@ -562,25 +600,39 @@ export function abrirValores() {
       el.textContent = `${dif > 0 ? '+' : '−'}${brlTexto(Math.abs(dif))}${Math.abs(pct) > limite(a) ? ` · ${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(0)}%, confira` : ''}`;
       el.classList.add(Math.abs(pct) > limite(a) ? 'atencao' : dif > 0 ? 'bom' : 'ruim');
     }
+    const k = saem().length;
+    const fora = k ? ` · ${k} ${k === 1 ? 'sai' : 'saem'} da carteira` : '';
     folha.querySelector('#vTotal').innerHTML = n
-      ? `<span>${n} ${n === 1 ? 'investimento mudou' : 'investimentos mudaram'}</span><b class="${total >= 0 ? 'bom' : 'ruim'}">${total >= 0 ? 'Ganho' : 'Perda'} ${brlTexto(Math.abs(Math.round(total * 100) / 100))}</b>`
-      : '<span>Nenhum valor mudou ainda</span>';
+      ? `<span>${n} ${n === 1 ? 'investimento mudou' : 'investimentos mudaram'}${fora}</span><b class="${total >= 0 ? 'bom' : 'ruim'}">${total >= 0 ? 'Ganho' : 'Perda'} ${brlTexto(Math.abs(Math.round(total * 100) / 100))}</b>`
+      : `<span>${k ? `${k} ${k === 1 ? 'investimento sai' : 'investimentos saem'} da carteira` : 'Nenhum valor mudou ainda'}</span>`;
     return { vals, total: Math.round(total * 100) / 100 };
   };
   folha.querySelector('#formLanc').addEventListener('input', conta);
   conta();
   ligarFormLanc(folha, () => {
     const { vals, total } = conta();
-    const ruim = ativos.find(a => !Number.isFinite(vals[a.chave]));
+    const ruim = ativos.find(a => a.chave in vals && !Number.isFinite(vals[a.chave]));
     if (ruim) throw new Error(`Confira o valor de ${ruim.nome}.`);
     const ptax = estado.cot?.dados?.ptax?.agora || null;
+    const tirar = saem();
+    const mudou = ativos.some(a => a.chave in vals && Math.abs(vals[a.chave] - a.valor) >= 0.005);
     const alterar = (x, c) => {
       if (!c) throw new Error('Importe a carteira antes.');
-      const r = atualizarValores(c, { valores: vals, ptax }, hojeBrasil());
       const cf = structuredClone(x);
-      registrar(cf, hojeBrasil(), `Investimentos atualizados na carteira (não mexe no caixa): ${r.itens.map(i => `${i.nome} ${brlTexto(i.antes)} → ${brlTexto(i.depois)}`).join('; ')}. ${r.total >= 0 ? 'Ganho' : 'Perda'} de ${brlTexto(Math.abs(r.total))}.`);
-      return { cf, cart: r.cart };
+      let cart = c;
+      if (mudou || !tirar.length) {
+        const r = atualizarValores(cart, { valores: vals, ptax }, hojeBrasil());
+        registrar(cf, hojeBrasil(), `Investimentos atualizados na carteira (não mexe no caixa): ${r.itens.map(i => `${i.nome} ${brlTexto(i.antes)} → ${brlTexto(i.depois)}`).join('; ')}. ${r.total >= 0 ? 'Ganho' : 'Perda'} de ${brlTexto(Math.abs(r.total))}.`);
+        cart = r.cart;
+      }
+      if (tirar.length) {
+        const t = tirarZerados(cart, tirar, hojeBrasil());
+        registrar(cf, hojeBrasil(), `Investimentos zerados tirados da carteira (não mexe no caixa): ${t.nomes.join(', ')}.`);
+        cart = t.cart;
+      }
+      return { cf, cart };
     };
-    return [alterar, `Valores atualizados: ${total >= 0 ? '+' : '−'}${brlTexto(Math.abs(total))}`];
+    const rotTirar = tirar.length === 1 ? `${nomeAtivo(tirar[0])} saiu da carteira` : `${tirar.length} investimentos saíram da carteira`;
+    return [alterar, mudou ? `Valores atualizados: ${total >= 0 ? '+' : '−'}${brlTexto(Math.abs(total))}${tirar.length ? ` · ${rotTirar}` : ''}` : tirar.length ? rotTirar : 'Valores atualizados'];
   });
 }

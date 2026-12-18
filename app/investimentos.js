@@ -303,6 +303,33 @@ export function atualizarValores(cart, { valores, ptax = null }, hoje, agora = n
   return { cart: c, itens, total };
 }
 
+// v12.4.5 (o Bruno, 18/12/2026): tirar da carteira o investimento que zerou (arrastar para o lado em Atualizar valores).
+// Sai do mês aberto (e dos seguintes, que nascem dele); os meses passados continuam com ele. Só sai o que está zerado
+// e dentro de uma classe (um fundo, um FII, um ETF, um ouro); Dólar e Cripto são a própria classe e ficam.
+export const podeTirar = (cart, chave) => {
+  const { h } = posicao(cart);
+  if (h.ativos_ouro_detalhe && chave in h.ativos_ouro_detalhe) return !h.ativos_ouro_detalhe[chave];
+  return Object.values(h.ativos || {}).some(g => g && typeof g === 'object' && chave in g && !g[chave]);
+};
+export function tirarZerados(cart, chaves, hoje) {
+  const c = structuredClone(cart);
+  const h = c.historico_mensal[mesAberto(c, hoje)];
+  for (const chave of chaves) {
+    const v = valorDe(h, chave);
+    if (v === undefined) throw new Error(`${nomeAtivo(chave)} não está na carteira deste mês.`);
+    if (Math.abs(v) >= 0.005) throw new Error(`${nomeAtivo(chave)} ainda tem ${brl(v)}: zere o valor (ou lance o resgate) antes de tirar.`);
+    const grupo = h.ativos_ouro_detalhe && chave in h.ativos_ouro_detalhe ? h.ativos_ouro_detalhe
+      : Object.values(h.ativos || {}).find(g => g && typeof g === 'object' && chave in g);
+    if (!grupo) throw new Error(`${nomeAtivo(chave)} é uma classe inteira e não sai da carteira.`);
+    delete grupo[chave];
+    if (h.ativos_atualizado_em) delete h.ativos_atualizado_em[chave];
+  }
+  h.atualizado_em = hoje;
+  recalcular(h);
+  (c.meta_arquivo ||= {}).alterado_app = hoje;
+  return { cart: c, nomes: chaves.map(nomeAtivo) };
+}
+
 // Cópia do patrimônio por classe que o cashflow guarda (o app confere uma contra a outra)
 export function copiarPatrimonio(cf, cart, hoje) {
   if (!cf.patrimonio || typeof cf.patrimonio !== 'object') return cf;

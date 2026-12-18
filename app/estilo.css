@@ -2109,6 +2109,18 @@ html.esconder body > .dica{display:none}
 .valor-dif{grid-column:1 / -1;font-size:12.5px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .valor-dif:empty{display:none}
 .valor-dif.bom{color:var(--bom-txt)} .valor-dif.ruim{color:var(--ruim-txt)} .valor-dif.atencao{color:var(--atencao-txt)}
+/* v12.4.5: zerado sai arrastando para o lado (celular) ou pelo "Tirar da carteira" (computador) */
+.grupo-ordem{overflow-x:clip}
+.valor-linha[data-tirar]{position:relative;touch-action:pan-y}
+.valor-linha.deslizando::after{content:'Tirar';position:absolute;left:100%;top:0;bottom:0;display:flex;align-items:center;padding-left:18px;font-weight:700;color:var(--ruim-txt)}
+.folha form .valor-linha .tirar-zerado{grid-column:2 / -1;justify-self:start;width:auto;margin:0;padding:2px 0 4px;font-size:12.5px;text-align:left}
+.valor-linha .sai-tirar{display:none}
+.valor-linha.sai label{color:var(--muted)}
+.valor-linha.sai .sai-tirar{display:inline;color:var(--ruim-txt)}
+.folha form .valor-linha.sai .tirar-zerado{grid-column:-2 / -1;grid-row:1;justify-self:end;min-height:44px;padding:0 4px;font-size:14px}
+.valor-linha.sai :is(.dica-tirar,.auto-tag,.campo){display:none}
+@media (hover:hover) and (pointer:fine){.valor-linha .dica-tirar{display:none}}
+@media (hover:none),(pointer:coarse){.valor-linha:not(.sai) .tirar-zerado{display:none}}
 .valores-total{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 2px;margin:8px 0 6px;border-top:1px solid var(--line);background:var(--card);font-size:14.5px}
 .valores-total b{font-variant-numeric:tabular-nums}
 .valores-total b.bom{color:var(--bom-txt)} .valores-total b.ruim{color:var(--ruim-txt)}
