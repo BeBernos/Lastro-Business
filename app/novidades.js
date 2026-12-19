@@ -2,6 +2,10 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.7.1': [
+    ['Dado quebrado não entra mais', 'Tudo o que entra nos seus dados passa agora por uma conferência só, venha de um lançamento no app, de um arquivo importado ou do Claude pelo conector: valor que não é número, conta sem identificação ou repetida, dia fora do mês, valor negativo na carteira. Se algo assim chegar, nada é gravado e o aviso diz o que estava errado. O que já estava lá não trava nada.', 'melhoria'],
+    ['Cada mudança testada sozinha', 'A bateria inteira de testes (mais de 300 conferências, inclusive a de nada grudado no celular e no computador) agora roda sozinha no GitHub a cada mudança, com uma família de demonstração. Nenhum dado de vocês sai do celular para isso.', 'melhoria'],
+  ],
   '12.7.0': [
     ['Detalhes dentro de cada aba', 'No topo do Mês, do Patrimônio e do Plano há a chave Resumo · Detalhes. O Detalhes mostra só o que é daquela aba, nos mesmos quadros, sem janela por cima.', 'melhoria'],
     ['Plano com mais detalhes', 'A nota da carteira mês a mês e quanto vai dar para aportar em cada um dos próximos meses.', 'nova'],

@@ -142,6 +142,59 @@ export function juntarRentabilidade(base, novo) {
   };
 }
 
+// ---------- v12.7.1: a conferência única (pedido do Bruno, 18/12) ----------
+// Todo dado que entra passa por aqui: lançamento no app (executarLancamento), importar arquivo, gravar e fechamento pelo
+// conector. Confere a forma (o que o app e o painel precisam para não quebrar): listas do caixa com id único, valor em
+// número, dia de 1 a 31 e status conhecido; meses da carteira em AAAA-MM com valores em número e sem negativo.
+const LISTAS_CONFERIDAS = ['receitas', 'despesasFixas', 'despesasVariaveis', 'obrigacoesCaixa', 'resgates', 'ajustesCaixa'];
+const STATUS_CONHECIDOS = ['confirmado', 'pendente', 'parcial'];
+const numero = v => typeof v === 'number' && Number.isFinite(v);
+export function errosDosDados(dados, arquivo) {
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return ['os dados têm de ser um objeto JSON'];
+  const erros = [];
+  if (arquivo === 'caixa') {
+    if (!/^\d{4}-\d{2}$/.test(dados.periodo || '')) erros.push('periodo tem de ser AAAA-MM');
+    if (dados.caixaInicial != null && !numero(dados.caixaInicial)) erros.push('caixaInicial tem de ser um número');
+    for (const lista of LISTAS_CONFERIDAS) {
+      if (dados[lista] == null) continue;
+      if (!Array.isArray(dados[lista])) { erros.push(`${lista} tem de ser uma lista`); continue; }
+      const ids = new Set();
+      for (const it of dados[lista]) {
+        if (!it || typeof it !== 'object') { erros.push(`${lista}: item que não é objeto`); continue; }
+        const nome = `${lista} "${it.descricao || it.id || '?'}"`;
+        if (!it.id) erros.push(`${nome} sem id`);
+        else if (ids.has(it.id)) erros.push(`${lista}: id repetido ${it.id}`);
+        else ids.add(it.id);
+        if (!numero(it.valor)) erros.push(`${nome}: valor tem de ser um número (veio ${JSON.stringify(it.valor)})`);
+        if (it.dia != null && !(Number.isInteger(it.dia) && it.dia >= 1 && it.dia <= 31)) erros.push(`${nome}: dia tem de ser de 1 a 31 (veio ${JSON.stringify(it.dia)})`);
+        if (it.status != null && !STATUS_CONHECIDOS.includes(it.status)) erros.push(`${nome}: status "${it.status}" não existe (use ${STATUS_CONHECIDOS.join(', ')})`);
+      }
+    }
+  } else {
+    const h = dados.historico_mensal;
+    if (!h || typeof h !== 'object' || Array.isArray(h)) return ['historico_mensal tem de ser um objeto mês → dados do mês'];
+    for (const [mes, m] of Object.entries(h)) {
+      if (!/^\d{4}-\d{2}$/.test(mes)) erros.push(`historico_mensal: o mês "${mes}" tem de ser AAAA-MM`);
+      if (!m || typeof m !== 'object') { erros.push(`historico_mensal ${mes} não é um objeto`); continue; }
+      for (const k of ['patrimonio_total', 'patrimonio_parcial', 'dividendos', 'aportes', 'resgates']) if (m[k] != null && !numero(m[k])) erros.push(`${mes}: ${k} tem de ser um número (veio ${JSON.stringify(m[k])})`);
+      const ver = (o, onde) => { for (const [k, v] of Object.entries(o || {})) {
+        if (v && typeof v === 'object') ver(v, `${onde}${k}.`);
+        else if (!numero(v) || v < 0) erros.push(`${mes}: ${onde}${k} tem de ser um número de 0 para cima (veio ${JSON.stringify(v)})`);
+      } };
+      ver(m.ativos, 'ativos.');
+      for (const [t, v] of Object.entries(m.dividendos_detalhe || {})) if (!numero(v)) erros.push(`${mes}: dividendo de ${t} tem de ser um número (veio ${JSON.stringify(v)})`);
+    }
+    for (const [t, c] of Object.entries(dados.custo_medio?.ativos || {})) if (c?.qtd != null && !(numero(c.qtd) && c.qtd >= 0)) erros.push(`custo_medio de ${t}: qtd tem de ser um número de 0 para cima (veio ${JSON.stringify(c.qtd)})`);
+  }
+  return erros;
+}
+// Só recusa o que ESTA gravação estragou: um defeito que já estava no publicado não trava o Bruno (regra 2: avisar, não travar).
+export function errosNovos(antes, depois, arquivo) {
+  const velhos = new Set(antes ? errosDosDados(antes, arquivo) : []);
+  return errosDosDados(depois, arquivo).filter(e => !velhos.has(e));
+}
+export const textoRecusa = erros => `Nada foi gravado: os dados ficariam quebrados (${erros.slice(0, 3).join('; ')}${erros.length > 3 ? `; e mais ${erros.length - 3}` : ''}).`;
+
 // ---------- v9.17: fechamento pelo conector ----------
 // O Claude grava o fechamento como rascunho (worker/mcp.js) e o Bruno aplica no app. Antes de guardar, o conector confere
 // que o JSON novo não perde nada do publicado: meses fechados, histórico da carteira, aportes ligados ao caixa e os campos
@@ -160,6 +213,7 @@ export function conferirFechamento(atual, novo, arquivo, hoje = null) {
   }
   if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return { erros: ['os dados têm de ser um objeto JSON'], resumo: null, dados: null };
   for (const k of CAMPOS_PROTEGIDOS[arquivo] || []) if (k in atual && !(k in dados)) erros.push(`sumiu o campo ${k}`);
+  erros.push(...errosNovos(atual, dados, arquivo).filter(e => !e.startsWith('periodo '))); // o período tem a conta própria abaixo
   let resumo;
   if (arquivo === 'caixa') {
     if (!/^\d{4}-\d{2}$/.test(dados.periodo || '')) erros.push('periodo tem de ser AAAA-MM');

@@ -147,7 +147,9 @@ function gerarCarteira(hoje, p) {
       fluxos: [{ tipo: 'aporte', ativo: 'tesouro_ipca_2035', valor: 1500, data: `${m}-21`, origem: 'caixa' }], composicao: composicao(a), ativos: a,
       dividendos_detalhe: { xpml11: 43.2, visc11: 38.4 }, patrimonio_total: c2(soma(a)) };
   }
-  historico_mensal[periodo] = { status: 'em_andamento', atualizado_em: hoje, patrimonio_parcial: c2(soma(ativos)), dividendos: 0, aportes: 0, resgates: 0, resultado_mercado: null,
+  // o dividendo que já caiu no caixa (dia ≤ hoje) também está na carteira: os dois lados batem, como nos dados de verdade
+  const dia = Number(hoje.slice(8, 10)), pagos = Object.fromEntries([['xpml11', 46.8, 14], ['visc11', 38.4, 16]].filter(([, , d]) => d <= dia).map(([t, v]) => [t, v]));
+  historico_mensal[periodo] = { status: 'em_andamento', atualizado_em: hoje, patrimonio_parcial: c2(soma(ativos)), dividendos: c2(Object.values(pagos).reduce((x, v) => x + v, 0)), dividendos_detalhe: pagos, aportes: 0, resgates: 0, resultado_mercado: null,
     fluxos: [], composicao: composicao(ativos), ativos, ativos_atualizado_em: {}, nota: 'Mês aberto pelo app.',
     fontes_app: { itau: ['tesouro_selic', 'tesouro_ipca_2035', 'xpml11', 'visc11', 'ivvb11', 'bova11'], binance: ['cripto'] } }; // v9.30: onde cada ativo está
   return {
@@ -159,7 +161,7 @@ function gerarCarteira(hoje, p) {
     fundos_renda_fixa: { tesouro_selic: { taxa_produto: 0, liquidez: 'D+0', pct_cdi_12m: 100 }, cdb_banco_inter: { taxa_produto: 0, liquidez: 'D+0', pct_cdi_12m: 102 }, tesouro_ipca_2035: { taxa_produto: 0, liquidez: 'D+1', pct_cdi_12m: 110, vencimento: '2035-05-15' } },
     historico_mensal,
     custo_medio: { atualizado_em: hoje, ativos: { xpml11: { qtd: 150, pm: 102.4, pm_prov: 102.4 }, visc11: { qtd: 160, pm: 93.1, pm_prov: 93.1 }, ivvb11: { qtd: 82, pm: 312.5, pm_prov: 312.5 }, bova11: { qtd: 150, pm: 118.2, pm_prov: 118.2 } } },
-    projecao_dividendos: { [periodo]: { atualizado_em: hoje, ativos: { xpml11: { cotas: 150, valor_cota: 0.312, total: 46.8, confirmado: true, pagamento: `14/${periodo.slice(5)}/${periodo.slice(0, 4)}`, pago: false }, visc11: { cotas: 160, valor_cota: 0.24, total: 38.4, confirmado: true, pagamento: `16/${periodo.slice(5)}/${periodo.slice(0, 4)}`, pago: false } } } },
+    projecao_dividendos: { [periodo]: { atualizado_em: hoje, ativos: { xpml11: { cotas: 150, valor_cota: 0.312, total: 46.8, confirmado: true, pagamento: `14/${periodo.slice(5)}/${periodo.slice(0, 4)}`, pago: 'xpml11' in pagos }, visc11: { cotas: 160, valor_cota: 0.24, total: 38.4, confirmado: true, pagamento: `16/${periodo.slice(5)}/${periodo.slice(0, 4)}`, pago: 'visc11' in pagos } } } },
     meta_dolarizacao: { alvo_pct: 20, prazo: `${Number(periodo.slice(0, 4)) + 3}-12`, ritmo_mensal: 600, conta_como_dolar: ['dolar', 'cripto', 'ivvb11'], regra: 'Só dinheiro novo, sem vender nada.', revisado_em: hoje },
     plano_aportes: [{ mes: periodo, ativo: 'tesouro_ipca_2035', valor: 1200, motivo: 'meta da viagem ao Japão' }, { mes: periodo, ativo: 'ivvb11', valor: 600, motivo: 'dolarização com dinheiro novo' }],
     metas: [{ id: 'japao', nome: 'Viagem ao Japão', alvo: 38000, prazo: `${Number(periodo.slice(0, 4)) + 2}-04`, ativos: ['tesouro_ipca_2035'], guardado: null }, { id: 'reserva', nome: 'Reserva de 6 meses', alvo: 42000, prazo: null, ativos: ['tesouro_selic'], guardado: null }],

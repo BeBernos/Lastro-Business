@@ -23,7 +23,7 @@ import { digitalDisponivel } from './trava.js';
 import { abrirComDigital, abrirComSenha, criarProtecao, protegido, regravarProtecao } from './protecao.js';
 import { ligarEscolhas } from './escolha.js';
 import { DEMO } from './modo.js';
-import { NOME_CAMPO, juntarTres } from './parcial.js';
+import { NOME_CAMPO, errosNovos, juntarTres, textoRecusa } from './parcial.js';
 import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem } from './ficha.js';
 import { dicaDoMais, htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo, posicionarGota } from './v10.js';
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
@@ -39,7 +39,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '12.7.0';
+const VERSAO_APP = '12.7.1';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -967,6 +967,9 @@ async function importar(arquivo) {
   } catch (e) {
     return aviso(e.message, { erro: true, fixo: true });
   }
+  // v12.7.1: a conferência única: arquivo que quebraria os dados não entra (o que já estava errado no atual não trava)
+  { let quebrou; try { quebrou = errosNovos(estado.dados, extrairDados(html), 'caixa'); } catch { quebrou = ['o arquivo não tem os dados do caixa (cashflow-data)']; }
+    if (quebrou.length) return aviso({ titulo: 'Arquivo não importado', detalhe: `${textoRecusa(quebrou)} Peça ao Claude o arquivo de novo.` }, { erro: true, fixo: true }); }
   // v11.6.5: chegou o mês seguinte — o pago de cada conta que varia entra no histórico e os próximos meses usam a média de 3
   if (estado.dados) { try { const novo = extrairDados(html), d2 = mediaDasContas(estado.dados, novo); if (d2 !== novo) html = aplicarDados(html, d2); } catch { /* fica o arquivo como veio */ } }
   const conteudo = { html: estado.cofre ? patrimonioDaCarteira(html) : html, arquivo: arquivo.name || null, importadoEm: new Date().toISOString() };
@@ -1352,6 +1355,8 @@ async function importarCarteira(texto, nome) {
   } catch (e) {
     return aviso(e.message, { erro: true, fixo: true });
   }
+  { let quebrou; try { quebrou = errosNovos(estado.cart.dados, extrairCarteira(html), 'carteira'); } catch { quebrou = ['o arquivo não tem os dados da carteira (carteira-data)']; }
+    if (quebrou.length) return aviso({ titulo: 'Carteira não importada', detalhe: `${textoRecusa(quebrou)} Peça ao Claude o arquivo de novo.` }, { erro: true, fixo: true }); }
   const novo = resumoCarteira(html);
   if (estado.cart.conteudo) {
     const atual = resumoCarteira(estado.cart.conteudo.html);
@@ -2146,6 +2151,9 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
     const cartNovo = sinc.cart;
     const cartMudou = !!cartNovo && cartNovo !== cart0;
     if (cartMudou) copiarPatrimonio(r.cf, cartNovo, hoje);
+    // v12.7.1: a conferência única: o que este lançamento quebraria não é gravado (o que já estava errado não trava)
+    const quebrou = [...errosNovos(extrairDados(base.html), r.cf, 'caixa'), ...(cartMudou ? errosNovos(baseCart && extrairCarteira(baseCart.html), cartNovo, 'carteira') : [])];
+    if (quebrou.length) throw new Error(textoRecusa(quebrou));
     const antes = estado.envelope;
     const cartAntes = cartMudou ? estado.cart.envelope : null;
     if (cartMudou) await guardarCarteira({ ...baseCart, html: aplicarCarteira(baseCart.html, cartNovo), arquivo: 'lançamento no app', importadoEm: new Date().toISOString() });

@@ -11,7 +11,7 @@
 // do mesmo jeito que o celular publica: os aparelhos recebem pelo caminho de sempre (push → buscar → decifrar).
 
 import { b64, cifrar, decifrar, importarChave, salDo } from '../app/cofre.js';
-import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial, conferirGravacaoCarteira } from '../app/parcial.js';
+import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial, conferirGravacaoCarteira, errosNovos, textoRecusa } from '../app/parcial.js';
 import { anotar } from '../app/lancamentos.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
@@ -311,6 +311,8 @@ async function gravar(cfg, { arquivo, campos, resumo, so_validar }) {
   const recusa = arquivo === 'carteira' && conferirGravacaoCarteira(atual.dados, campos, hojeBR());
   if (recusa) throw new Error(recusa);
   const { dados, mudou, ignorados, estrategia } = juntarParcial(atual.dados, { ...campos, lastro_parcial: arquivo });
+  const quebrou = errosNovos(atual.dados, dados, arquivo); // v12.7.1: a conferência única
+  if (quebrou.length) throw new Error(textoRecusa(quebrou));
   const rotulo = `Do Claude: ${mudou.map(k => NOME_CAMPO[k] || k).join(', ')}${arquivo === 'carteira' ? ' na carteira' : ' no caixa'}${resumo ? ` (${String(resumo).slice(0, 120)})` : ''}`;
   const antesDepois = Object.fromEntries(mudou.map(k => [k, { antes: tamanho(atual.dados[k]), depois: tamanho(dados[k]), ...(Array.isArray(dados[k]) ? { itens: `${(atual.dados[k] || []).length} → ${dados[k].length}` } : {}) }]));
   if (so_validar) return { valido: true, vai_mudar: antesDepois, ...(estrategia.length ? { estrategia_muda: estrategia } : {}), ignorados, historico: rotulo, proximo_passo: 'Mostre ao Bruno e chame gravar de novo com so_validar=false depois do "pode gravar".' };
