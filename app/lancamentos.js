@@ -1039,9 +1039,9 @@ export function valorConhecido(dados, { lista, id, mes, valor }, hoje) {
   return registrar(d, hoje, `${rotulo} já conhecido: ${brl(valor)} (previsto ${brl(Math.abs(it.valor))}).`);
 }
 
-// v11.6.5 (o Bruno: "editei IOF e internet de dezembro e a projeção não mudou"): o painel do agente não lê
-// valoresConhecidos, mas já lê `valoresPorMes[AAAA-MM]` nas contas fixas (valorFixaNoMes). Só para o cálculo (o iframe):
-// os dados guardados não mudam. v11.22: também as entradas (salário; o motor lê o mesmo campo com remendarMotor, painel.js)
+// v11.6.5 (o Bruno: "editei IOF e internet de dezembro e a projeção não mudou"): o motor (motor.js)
+// lê `valoresPorMes[AAAA-MM]`, não valoresConhecidos; aqui um vira o outro. Só para o cálculo: os dados guardados não
+// mudam. v11.22: também as entradas (salário)
 // e o que vale "depois deste mês": valorProximos (mudou ou saiu "só dos próximos") e valorBase (mudou ou saiu "só deste
 // mês", editado neste período) viram valorBaseFuturo — antes os meses depois do seguinte usavam o valor deste mês.
 const LISTAS_PROJECAO = ['despesasFixas', 'receitas'];
@@ -1051,7 +1051,7 @@ export function conhecidosNaProjecao(dados) {
   // das férias, virava o de todos os meses. Só não vale o que tem data de edição de um mês que já passou.
   const futuro = (it, k) => it.valorBaseFuturo === undefined && seRepete(k, it) && (it.valorProximos !== undefined
     || (it.valorBase !== undefined && (it.puladoApp === dados.periodo || !it.editadoApp || String(it.editadoApp) >= dados.periodo)));
-  const fecha = dados.cartaoFechaDia === undefined ? diaQueFecha(dados) : null; // o motor lê cartaoFechaDia (remendarMotor)
+  const fecha = dados.cartaoFechaDia === undefined ? diaQueFecha(dados) : null; // o motor lê cartaoFechaDia
   const grandes = gastosNaProjecao(dados);
   if (!l.length && !fecha && !grandes.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(it => futuro(it, k)))) return dados;
   const d = structuredClone(dados);

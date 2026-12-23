@@ -3,7 +3,7 @@
 // pronto para commit. Alternativa ao botão "Publicar" do app, para usar no computador.
 //
 //   node scripts/publicar.mjs painel_cashflow_2026-10-07.html
-//   node scripts/publicar.mjs cashflow_dados_2026-10-07.json      (usa o painel publicado como molde)
+//   node scripts/publicar.mjs cashflow_dados_2026-10-07.json
 //   node scripts/publicar.mjs painel.html --nova-senha            (troca a senha da família)
 //
 // Senha: variável de ambiente SENHA_FAMILIA ou digitada na hora.
@@ -43,14 +43,14 @@ if (senha.length < 12) {
   process.exit(1);
 }
 
-let sal, iteracoes, chave, molde;
+let sal, iteracoes, chave;
 if (publicado && !novaSenha) {
   // mesma senha e mesmo sal: os celulares que já entraram continuam abrindo sem digitar nada
   sal = salDo(publicado);
   iteracoes = publicado.kdf.iteracoes;
   chave = await derivarChave(senha, sal, iteracoes);
   try {
-    molde = (await decifrar(publicado, chave)).html;
+    await decifrar(publicado, chave); // confere a senha
   } catch {
     console.error('Senha diferente da usada no painel publicado. Para trocar a senha, rode de novo com --nova-senha.');
     process.exit(1);
@@ -61,7 +61,7 @@ if (publicado && !novaSenha) {
   chave = await derivarChave(senha, sal, iteracoes);
 }
 
-const html = lerArquivo(await readFile(arquivo, 'utf8'), molde);
+const html = lerArquivo(await readFile(arquivo, 'utf8'));
 const envelope = await cifrar({ html, arquivo: basename(arquivo), importadoEm: new Date().toISOString() }, chave, sal, iteracoes);
 await mkdir(dirname(destino), { recursive: true });
 await writeFile(destino, JSON.stringify(envelope));

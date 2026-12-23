@@ -81,12 +81,12 @@ export async function enviarArquivos(lista, baixar = false) {
 const rotuloMesLongo = ym => { const [a, m] = ym.split('-').map(Number); return `${MESES_LONGOS[m - 1].toUpperCase()}/${a}`; };
 const brlSemSimbolo = v => brlTexto(v).replace('R$ ', '');
 
-// v8.10: o Claude devolve só o JSON (o HTML é a parte mais cara de gerar; o app usa o painel que já tem como molde)
-const SO_JSON = base => `Devolva só o arquivo JSON (${base}_AAAA-MM-DD.json), sem o HTML: o Lastro usa o painel que já tem. Ponha as análises desta conversa no campo "analises" do JSON ([{"data": "AAAA-MM-DD", "tipo": "alerta|atencao|dica|conquista|info", "titulo", "texto", "acao"}]) — elas aparecem no app. Gere o HTML só se eu pedir uma mudança no desenho do painel.`;
+// v8.10: o Claude devolve só o JSON (v13.0: as contas e as telas são do app; HTML nenhum entra mais)
+const SO_JSON = base => `Devolva só o arquivo JSON (${base}_AAAA-MM-DD.json), sem HTML: as contas e as telas são do Lastro. Ponha as análises desta conversa no campo "analises" do JSON ([{"data": "AAAA-MM-DD", "tipo": "alerta|atencao|dica|conquista|info", "titulo", "texto", "acao"}]) — elas aparecem no app.`;
 // v9.6: fora do fechamento, se nenhum número mudou, a resposta é só um JSON pequeno com as análises (segundos, não minutos)
 const SO_PARCIAL = (qual, base) => `Se você NÃO mudou nenhum número, devolva só um JSON pequeno (analise_AAAA-MM-DD.json): {"lastro_parcial": "${qual}", "data": "AAAA-MM-DD", "analises": [{"data": "AAAA-MM-DD", "tipo": "alerta|atencao|dica|conquista|info", "titulo", "texto", "acao"}]} — o Lastro junta às análises que já tem. Só se corrigir algum número: ${SO_JSON(base)}`;
 // v9.12.3: com o conector ligado (v9.10), Plano, Pesquisa e Análise do dia vão sem arquivo: o Claude lê e grava sozinho.
-// O fechamento CAIXA/CARTEIRA continua com arquivo (gera o painel inteiro).
+// Sem o conector, o fechamento CAIXA/CARTEIRA continua com arquivo (o JSON inteiro).
 export const conectorLigado = () => { try { return localStorage.getItem('lastro-conector') === '1'; } catch { return false; } };
 const CONECTOR_LER = 'Não anexei arquivo: use o conector Lastro (ler_resumo para o quadro geral, ler_dados para os campos inteiros) — é a versão mais nova, com tudo o que lancei no app.';
 const CONECTOR_FECHAR = arq => `Não gere arquivo: grave o mês novo de "${arq}" pelo conector Lastro com a ferramenta fechamento (mudancas e acrescentar; o JSON do caixa é grande, mande só o que muda, em partes se precisar). Primeiro com so_validar=true, me mostre o resumo e só grave depois do meu "pode gravar" — fica como rascunho até eu tocar em Aplicar no app. As análises vão no campo "analises".`;
@@ -108,16 +108,16 @@ function textoCaixa(d, nome, hoje, fecharModo) {
   return [
     `MODO CAIXA — ${fechar ? 'fechamento' : 'atualização'} de ${mes} pelo Lastro.`,
     '',
-    `Anexei o ${nome}, exportado do app Lastro: é a versão mais nova do painel e substitui a última que você gerou (já inclui o que eu lancei pelo app).`,
+    `Anexei o ${nome}, exportado do app Lastro: é a versão mais nova dos dados e substitui a última que você gerou (já inclui o que eu lancei pelo app).`,
     '',
     hist.length ? `Lançado ou mudado pelo app neste mês (${hist.length}):` : 'Nada foi lançado pelo app neste mês.',
-    ...(hist.length > 60 ? [`(mostrando os últimos 60; o resto está em "atualizacoes" no arquivo)`] : []),
+    ...(hist.length > 60 ? [`(mostrando os últimos 60; o resto do mês está em "atualizacoes" no arquivo)`] : []),
     ...linhas,
     ...(conhecidosQueValem(d).length ? ['', 'Valores já conhecidos dos próximos meses (campo valoresConhecidos — use na projeção e ao abrir cada mês):', ...conhecidosQueValem(d).map(v => `- ${v.descricao}, ${mesCurto(v.mes)}: ${brlTexto(v.valor)}`)] : []),
     '',
     'Por favor:',
     '1. Confira os itens com origem "app" ou "sms" (e var-itau.lancamentosApp) contra a fatura e o extrato reais — se precisar, eu mando a fatura ou os prints.',
-    fechar ? `2. Feche ${mes} e gere o painel do mês seguinte. Se eu mandar a fatura do Itaú (PDF), grave em var-itau.compras ([{"data": "AAAA-MM-DD", "loja", "valor", "cat"}]) as compras à vista e os estornos (valor negativo) que NÃO estão em var-itau.lancamentosApp — as parcelas continuam em parcelamentos. O app mostra a fatura item a item com isso.` : '2. Gere o painel atualizado (sem fechar o mês).',
+    fechar ? `2. Feche ${mes} e gere os dados do mês seguinte. Se eu mandar a fatura do Itaú (PDF), grave em var-itau.compras ([{"data": "AAAA-MM-DD", "loja", "valor", "cat"}]) as compras à vista e os estornos (valor negativo) que NÃO estão em var-itau.lancamentosApp — as parcelas continuam em parcelamentos. O app mostra a fatura item a item com isso.` : '2. Gere os dados atualizados (sem fechar o mês).',
     '3. Mantenha os campos do app: categoriasApp, lancamentosApp, faturaProximoCiclo, valoresConhecidos, cartaoFechaDia, valoresPagos nas contas fixas, orcamentos, capacidadeAporte, cat/nota nas assinaturas e nos parcelamentos, origem, editadoApp e o "ativo" nos aportes (ajustesCaixa) e resgates. Pix/débito do app: despesasFixas com recorrenteApp se repetem todo mês; parcelamentosExternos com origem "app" entram como despesa no "dia" de cada mês de primeiraParcela a ultimaParcela.',
     `4. ${fechar ? SO_JSON('cashflow_dados') : SO_PARCIAL('caixa', 'cashflow_dados')}`,
   ].join('\n');

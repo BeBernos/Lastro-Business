@@ -4,6 +4,8 @@
 // Só os campos da lista entram (nunca posições, valores ou o mês); análises novas somam às de antes (mesmo título troca).
 import { conferirAlvos, derivarTarget, mudancasEstrategia } from './ficha.js';
 import { posicao, valoresAtivos } from './carteira.js';
+import { conhecidosNaProjecao } from './lancamentos.js';
+import { rodarMotor } from './motor.js';
 export const CAMPOS_PARCIAIS = {
   // v9.10: meta de alocação e análise de mercado também (o PLANO não conseguia corrigi-las fora do fechamento)
   carteira: { plano_aportes: 'lista', meta_dolarizacao: 'objeto', estrategia: 'objeto', analises: 'lista', metas: 'lista', fichas_ativos: 'objeto', plano_acao: 'objeto', projecao_ativos: 'objeto', target_allocation: 'objeto', analise_mercado: 'objeto', rentabilidade_banco: 'objeto' },
@@ -170,6 +172,8 @@ export function errosDosDados(dados, arquivo) {
         if (it.status != null && !STATUS_CONHECIDOS.includes(it.status)) erros.push(`${nome}: status "${it.status}" não existe (use ${STATUS_CONHECIDOS.join(', ')})`);
       }
     }
+    // v13.0: as contas são do app: dado que o motor não consegue calcular deixaria a família sem tela
+    if (!erros.length) try { rodarMotor(conhecidosNaProjecao(dados)); } catch (e) { erros.push(`o motor não consegue calcular com estes dados (${e.message})`); }
   } else {
     const h = dados.historico_mensal;
     if (!h || typeof h !== 'object' || Array.isArray(h)) return ['historico_mensal tem de ser um objeto mês → dados do mês'];

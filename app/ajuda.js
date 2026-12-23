@@ -132,12 +132,12 @@ export function mostrarNovidades() {
     // v8.7: aparelho recém-configurado vê a abertura guiada (uma vez)
     let viu = true;
     try { viu = !!localStorage.getItem('lastro-tour'); localStorage.setItem('lastro-tour', '1'); } catch { /* sem armazenamento */ }
-    if (!viu) setTimeout(() => { if ($('veu').hidden && !estado.travado && estado.vista === 'resumo') abrirTour(); }, 900);
+    if (!viu) setTimeout(() => { if ($('veu').hidden && !estado.travado && estado.resumoOk) abrirTour(); }, 900);
     return;
   }
   if (visto === VERSAO_APP || !NOVIDADES[VERSAO_APP]) return;
   setTimeout(() => {
-    if (!$('veu').hidden || estado.travado || estado.vista !== 'resumo') return; // fica para a próxima abertura
+    if (!$('veu').hidden || estado.travado || !estado.resumoOk) return; // fica para a próxima abertura
     try { localStorage.setItem('lastro-versao', VERSAO_APP); } catch { /* sem armazenamento */ }
     abrirNovidades(visto);
   }, 900);
