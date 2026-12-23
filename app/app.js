@@ -20,7 +20,7 @@ import { traduzirFragmento } from './traduzir.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
 import { concluirPassosPagos, contaDoPasso, espelharGastos, dataQueFecha, diaQueFecha, feriasNoSalario, conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, sugerirDescricoes, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
-import { chaveLoja, lerSms, marcaSms, separarSms } from './sms.js';
+import { chaveLoja, marcaSms, separarSms } from './sms.js';
 import { adivinharCategoria, definirCategorias, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, nomeLoja } from './categorias.js';
 import { digitalDisponivel } from './trava.js';
 import { abrirComDigital, abrirComSenha, criarProtecao, protegido, regravarProtecao } from './protecao.js';
@@ -31,7 +31,7 @@ import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem }
 import { dicaDoMais, htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo, posicionarGota } from './v10.js';
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
 import { anteciparParcelas, custoNoPlano, descontoGuardado, impactoNoLimite, ligarV12, limparESe, textoCusto, textoImpacto } from './v12.js';
-import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
+import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, erroNaFolha, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, mesSeguinte, etapaAberta, marcarEtapa, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
@@ -42,7 +42,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '13.0.0';
+const VERSAO_APP = '13.0.1';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -881,10 +881,11 @@ async function pegarCompartilhado() {
 
 // ---------- sincronização com a versão publicada ----------
 // undefined = sem conexão, null = nada publicado, objeto = envelope publicado
+const ESPERA_REDE = 8000; // v13.0.1: rede ruim não segura um lançamento: passou disso, segue com o que está no aparelho
 async function consultarRemoto() {
   if (DEMO) return (estado.remoto = null); // a demo não tem versão publicada
   try {
-    const r = await fetch(`${REMOTO}?t=${Date.now()}`, { cache: 'no-store' });
+    const r = await fetch(`${REMOTO}?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(ESPERA_REDE) });
     if (r.status === 404) return (estado.remoto = null);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const envelope = await r.json();
@@ -1853,6 +1854,7 @@ function travar() {
   estado.travado = true;
   mostrarTrava();
   destrancado = new Promise(r => { aoDestrancar = r; });
+  entrarVersaoNova();
   return destrancado;
 }
 
@@ -1962,32 +1964,40 @@ function podeLancar({ cartao = false } = {}) {
   }
 }
 
-// Base para editar: se o agente publicou algo mais novo, aplica antes (e pede para lançar de novo)
-async function baseParaEditar() {
+// v13.0.1: a versão que outro aparelho (ou o Claude) publicou entra por baixo, sem fechar a folha nem refazer a tela.
+// Aparelho com mudança por enviar fica com a dele: o envio junta as duas (juntarComPublicada).
+async function trazerMaisNova() {
   const remoto = await consultarRemoto();
-  if (remoto && estado.envelope && remoto.publicadoEm > estado.envelope.publicadoEm) {
-    if (remoto.kdf?.sal !== estado.cofre.sal) throw new Error('A senha da família mudou em outro aparelho — busque a atualização antes de lançar.');
-    if (estado.origem === 'local') throw new Error('Há uma versão publicada mais nova e este aparelho tem mudanças não publicadas. Publique ou busque a atualização antes de lançar.');
-    await aplicarRemoto(remoto);
-    throw new Error('Chegou uma versão nova do painel. Confira e lance de novo.');
+  if (!remoto || !estado.envelope || estado.origem === 'local' || remoto.kdf?.sal !== estado.cofre?.sal || remoto.publicadoEm <= estado.envelope.publicadoEm) return remoto;
+  const conteudo = await decifrar(remoto, estado.cofre.chave);
+  await salvarEnvelope(remoto, 'remoto');
+  mostrarPainel(conteudo, { suave: true, manterFolha: true });
+  return remoto;
+}
+
+// Base para editar: a versão mais nova. Antes ela fechava o formulário e pedia para lançar de novo: a compra se perdia.
+async function baseParaEditar() {
+  const mes = estado.dados?.periodo;
+  const remoto = await trazerMaisNova();
+  if (remoto && remoto.kdf?.sal !== estado.cofre.sal && remoto.publicadoEm > estado.envelope?.publicadoEm) throw new Error('A senha da família mudou em outro aparelho — busque a atualização antes de lançar.');
+  // o formulário aberto foi montado para o mês anterior (fatura, datas): esse tem de ser refeito
+  if (mes && extrairDados(estado.conteudo.html).periodo !== mes) {
+    fecharFolha();
+    throw new Error('O mês foi fechado em outro aparelho e o app já trouxe o mês novo. Este lançamento não entrou: abra e lance de novo.');
   }
   return estado.conteudo;
 }
 
-// Carteira para editar junto (v7): se há uma publicada mais nova, aplica antes (e pede para lançar de novo)
+// Carteira para editar junto (v7): se há uma publicada mais nova, ela entra antes, também sem pedir nada (v13.0.1)
 async function baseCarteiraParaEditar() {
   if (!estado.cart.conteudo) return null;
   let remoto = null;
   try {
-    const r = DEMO ? null : await fetch(`${REMOTO_CARTEIRA}?t=${Date.now()}`, { cache: 'no-store' });
+    const r = DEMO ? null : await fetch(`${REMOTO_CARTEIRA}?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(ESPERA_REDE) });
     if (r?.ok) remoto = await r.json();
   } catch { /* sem conexão: segue com a do aparelho */ }
   if (remoto?.formato === 'painel-cifrado' && remoto.kdf?.sal === estado.cofre.sal && estado.cart.envelope
-    && remoto.publicadoEm > estado.cart.envelope.publicadoEm) {
-    if (estado.cart.origem === 'local') throw new Error('Há uma carteira publicada mais nova e este aparelho tem mudanças não publicadas na carteira. Publique ou busque a atualização antes.');
-    await buscarCarteira();
-    throw new Error('Chegou uma versão nova da carteira. Confira e lance de novo.');
-  }
+    && remoto.publicadoEm > estado.cart.envelope.publicadoEm && estado.cart.origem !== 'local') await buscarCarteira();
   return estado.cart.conteudo;
 }
 
@@ -2201,8 +2211,7 @@ function ligarFormLanc(folha, montar, { outra = null } = {}) {
       await lembrarDescricao(desc, cat);
       await depois?.();
     } catch (err) {
-      if (erro.isConnected) erro.textContent = err.message;
-      else aviso(err.message, { erro: true, fixo: true });
+      erroNaFolha(erro, err.message);
     } finally {
       botao.disabled = false;
       botao.textContent = texto;
@@ -2923,8 +2932,7 @@ function abrirCompra(indice) {
     try {
       await aplicarLancamento(x => excluirCompra(x, alvo, hojeBrasil()), `Compra excluída: ${r.descricao}`);
     } catch (err) {
-      if (folha.querySelector('#cErro')?.isConnected) folha.querySelector('#cErro').textContent = err.message;
-      else aviso(err.message, { erro: true, fixo: true });
+      erroNaFolha(folha.querySelector('#cErro'), err.message);
     }
   };
 }
@@ -3576,22 +3584,17 @@ const IC_ATENCAO = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path
 // SMS do Itaú (compartilhado, colado ou por ?lancar=) -> formulário do cartão já preenchido
 async function abrirSms(texto) {
   if (!estado.github) return aviso('Lançar pelo SMS só funciona no celular de quem publica.', { erro: true });
-  if (separarSms(texto, hojeBrasil()).lidos.length > 1) return abrirLote(texto); // v8.7: várias mensagens de uma vez
-  // o formulário abre em cima da versão publicada mais nova
-  const remoto = await consultarRemoto();
-  if (remoto && estado.envelope && remoto.publicadoEm > estado.envelope.publicadoEm && remoto.kdf?.sal === estado.cofre?.sal && estado.origem !== 'local') {
-    await salvarEnvelope(remoto, 'remoto');
-    mostrarPainel(await decifrar(remoto, estado.cofre.chave));
-  }
+  const { lidos } = separarSms(texto, hojeBrasil());
+  if (lidos.length > 1) return abrirLote(texto); // v8.7: várias mensagens de uma vez
+  await trazerMaisNova(); // o formulário abre em cima da versão publicada mais nova
   await esperarPainel();
   if (!podeLancar()) return;
-  const hoje = hojeBrasil();
-  const lido = lerSms(texto, hoje);
+  const lido = lidos[0];
   if (!lido) {
     abrirLancar('cartao');
     return aviso('Não reconheci esse texto como SMS do Itaú — preencha à mão.', { erro: true });
   }
-  const marca = await marcaSms(texto);
+  const marca = await marcaSms(lido.texto);
   const ja = ((await banco.ler('smsLancados')) || []).find(x => x.h === marca)?.em;
   const parece = pareceLancado(estado.dados, lido);
   const lojas = (await banco.ler('lojas')) || {};
@@ -3609,19 +3612,26 @@ async function abrirSms(texto) {
 async function colarSms() {
   try {
     const texto = await navigator.clipboard.readText();
-    if (separarSms(texto, hojeBrasil()).lidos.length) return abrirSms(texto);
+    if (separarSms(texto, hojeBrasil()).lidos.length) return await abrirSms(texto);
   } catch { /* sem permissão: campo para colar */ }
   const folha = abrirFolha(`
     <h2>Colar SMS do Itaú</h2>
-    <p class="meta">No app de Mensagens, segure o SMS, toque em <b>Copiar</b> e cole aqui. Pode colar <b>vários de uma vez</b>: o app separa e você confere antes de lançar.</p>
+    <p class="meta">No app de Mensagens, segure o SMS, toque em <b>Copiar</b> e cole aqui. Para lançar <b>vários de uma vez</b>, cole um embaixo do outro: o app separa e você confere antes.</p>
     <textarea class="campo area-sms" id="smsTexto" rows="5" placeholder="Compra aprovada de R$ …"></textarea>
     <p class="erro" id="smsErro"></p>
     <button type="button" class="btn prim" id="smsLer">Ler SMS</button>`);
   folha.querySelector('#smsTexto').focus();
-  folha.querySelector('#smsLer').onclick = () => {
+  folha.querySelector('#smsLer').onclick = async e => {
+    const botao = e.currentTarget, erro = folha.querySelector('#smsErro');
     const texto = folha.querySelector('#smsTexto').value;
-    if (!separarSms(texto, hojeBrasil()).lidos.length) return (folha.querySelector('#smsErro').textContent = 'Não reconheci como SMS do Itaú. Confira o texto.');
-    abrirSms(texto);
+    if (!separarSms(texto, hojeBrasil()).lidos.length) return (erro.textContent = 'Não reconheci como SMS do Itaú. Confira o texto.');
+    // v13.0.1: diz que está lendo e não deixa tocar duas vezes (com a rede lenta, o botão parecia morto)
+    erro.textContent = '';
+    botao.disabled = true;
+    botao.textContent = 'Lendo…';
+    try { await abrirSms(texto); } catch (err) { erroNaFolha(erro, `Não consegui abrir o lançamento: ${err.message}`); }
+    botao.disabled = false;
+    botao.textContent = 'Ler SMS';
   };
 }
 
@@ -3666,6 +3676,14 @@ async function instalarApp() {
   estado.instalar = null;
 }
 
+// v11.28: a versão nova entra sem botão Atualizar. v13.0.1: só com o app trancado (ou antes de entrar), quando nada está em
+// uso. Antes era 1 s depois de fechar qualquer folha: o app "saía e voltava" trancado no meio dos lançamentos.
+let versaoNova = false;
+function entrarVersaoNova() {
+  const digitando = [...document.querySelectorAll('input[type=password]')].some(i => i.value);
+  if (versaoNova && !estado.cofre && !verificando && !digitando) location.reload();
+}
+
 function prepararAmbiente() {
   if ('serviceWorker' in navigator) {
     const tinhaVersao = !!navigator.serviceWorker.controller;
@@ -3674,13 +3692,10 @@ function prepararAmbiente() {
       // v11.3.1: a janela do app instalado no computador fica aberta por dias — procura versão nova sempre que ela volta
       addEventListener('visibilitychange', () => { if (!document.hidden) reg.update?.().catch(() => {}); });
     }).catch(() => {});
-    let recarregou = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!tinhaVersao || recarregou) return;
-      recarregou = true;
-      // v11.28: sem o botão Atualizar — recarrega sozinho, esperando fechar a folha que estiver aberta
-      const vai = () => ($('veu').hidden ? location.reload() : setTimeout(vai, 1000));
-      vai();
+      if (!tinhaVersao) return;
+      versaoNova = true;
+      entrarVersaoNova();
     });
   }
   addEventListener('online', () => { if (estado.conteudo) retomarEnvio(1500); });
@@ -3846,7 +3861,7 @@ configurarAvisos({ estado }); // app/avisos.js: o que ele usa do app.js
 configurarTelaCategorias({ estado, aplicarLancamento }); // app/telaCategorias.js: o que ele usa do app.js
 configurarAparelho({ erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGithub, renderizarApp, VERSAO_APP }); // app/aparelho.js: o que ele usa do app.js
 configurarAjuda({ estado, irDaFolha, abrirExtrato, abrirItemExtrato, abrirConfigGithub, VERSAO_APP }); // app/ajuda.js: o que ele usa do app.js
-configurarFerramentas({ podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, consultarRemoto, salvarEnvelope, mostrarPainel, esperarPainel, ultimoDiaDe, mesAnterior }); // app/ferramentas.js: o que ele usa do app.js
+configurarFerramentas({ podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, trazerMaisNova, esperarPainel, ultimoDiaDe, mesAnterior }); // app/ferramentas.js: o que ele usa do app.js
 configurarLancar({ ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms, mesSeguinte }); // app/lancar.js: o que ele usa do app.js
 configurarClaude({ estado, escolherArquivo, ultimoDiaDe, MESES_LONGOS, abrirLancar, buscarRascunhos, alertasDoPlano, desfazerUltimo }); // app/claude.js: o que ele usa do app.js
 ligarEscolhas();

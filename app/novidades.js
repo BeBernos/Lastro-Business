@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '13.0.1': [
+    ['A compra não se perde mais', 'Se outro aparelho tinha acabado de enviar alguma coisa, ao tocar em Lançar a tela se refazia, o formulário sumia e a compra não entrava. Agora o app junta o que chegou e lança na primeira vez.', 'correcao'],
+    ['O app não sai mais no meio do uso', 'Quando saía uma versão nova, ele se recarregava sozinho e voltava trancado, até entre um SMS e outro. Agora a versão nova só entra quando o app já está trancado.', 'correcao'],
+    ['Colar SMS mais firme', 'O app ignora os caracteres invisíveis que às vezes vêm ao copiar, mostra "Lendo…" e, se algo falhar, diz o motivo. Para vários de uma vez, cole um embaixo do outro.', 'correcao'],
+  ],
   '13.0.0': [
     ['As contas agora são do app', 'Saldo de cada dia, fatura, próximos 12 meses e 5 anos eram calculados por um código que vinha dentro do arquivo do Claude. Agora vivem no próprio app, conferidos número a número com o jeito antigo. Uma mudança do Claude no arquivo não consegue mais estragar a projeção.', 'melhoria'],
     ['Abre e salva mais leve', 'O arquivo do caixa que vai e volta entre os celulares ficou oito vezes menor: saiu dele o código antigo e a lista de mudanças dos meses já fechados.', 'melhoria'],

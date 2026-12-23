@@ -153,6 +153,13 @@ export function escolherAlcance({ titulo, texto = '', opcoes = ['mes', 'todos', 
   });
 }
 
+// Erro de quem está numa folha: na própria folha, ou num aviso se ela já fechou (v13.0.1: folha escondida continua na
+// página, e o erro escrito nela não aparecia para ninguém).
+export function erroNaFolha(el, texto) {
+  if (el?.isConnected && !$('veu').hidden) el.textContent = texto;
+  else aviso(texto, { erro: true, fixo: true });
+}
+
 // ---------- folha inferior ----------
 const ganchos = { historico: () => ({}), menu: { html: () => '', ligar: () => {} } };
 export function configurarFolha({ historico, menu }) {

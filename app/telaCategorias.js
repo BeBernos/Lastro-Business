@@ -1,7 +1,7 @@
 // Telas das categorias (saíram do app.js na v12.3.2): o seletor no lançamento, a gestão e o editor de categoria (v6.3).
 // Não importa nada do app.js: o que precisa de lá chega por configurarTelaCategorias, chamado uma vez pelo app.js.
 import { CORES, GRUPOS, ICONES as ICONES_CAT, acharCategoria, categoriasAtivas, iconeCategoria, iconeDe, nomeCategoria, norm } from './categorias.js';
-import { abrirFolha, aviso, brlTexto, esc } from './ui.js';
+import { abrirFolha, brlTexto, erroNaFolha, esc } from './ui.js';
 import { categoriasCartao, categoriasConta, excluirCategoria, hojeBrasil, salvarCategoria } from './lancamentos.js';
 import { banco } from './banco.js';
 
@@ -178,8 +178,7 @@ function abrirEditorCategoria({ original = null, rascunho = null, aoSalvar = nul
     try {
       await fn();
     } catch (e) {
-      if (erro.isConnected) erro.textContent = e.message;
-      else aviso(e.message, { erro: true, fixo: true });
+      erroNaFolha(erro, e.message);
     } finally {
       botao.disabled = false;
     }

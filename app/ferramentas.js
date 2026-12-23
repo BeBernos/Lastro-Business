@@ -1,20 +1,19 @@
 // Ferramentas do menu (saíram do app.js na v12.3.2): orçamento por categoria, metas, revisão das assinaturas,
 // pacote do Imposto de Renda e vários SMS de uma vez (v8.7–v8.8).
 // Não importa nada do app.js: o que precisa de lá chega por configurarFerramentas, chamado uma vez pelo app.js.
-import { $, abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, fecharFolha } from './ui.js';
+import { $, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, fecharFolha } from './ui.js';
 import { definirOrcamentos, excluirMeta, gastoNaCategoria, pacoteIR, registrarAssinaturas, revisarAssinaturas, salvarMeta, sugestaoOrcamento } from './indicadores.js';
 import { adivinharCategoria, iconeCategoria, nomeCategoria } from './categorias.js';
 import { categoriasCartao, dataQueFecha, definirFechamento, diaQueFecha, hojeBrasil, lancarCartao, lerValor, pareceLancado } from './lancamentos.js';
 import { banco } from './banco.js';
 import { listaAtivos } from './investimentos.js';
 import { TIPO_XLSX, gerarXlsx } from './xlsx.js';
-import { decifrar } from './cofre.js';
 import { chaveLoja, marcaSms, separarSms } from './sms.js';
 import { abrirCategorias } from './telaCategorias.js';
 
-let podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, consultarRemoto, salvarEnvelope, mostrarPainel, esperarPainel, ultimoDiaDe, mesAnterior;
+let podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, trazerMaisNova, esperarPainel, ultimoDiaDe, mesAnterior;
 export function configurarFerramentas(app) {
-  ({ podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, consultarRemoto, salvarEnvelope, mostrarPainel, esperarPainel, ultimoDiaDe, mesAnterior } = app);
+  ({ podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, trazerMaisNova, esperarPainel, ultimoDiaDe, mesAnterior } = app);
 }
 
 // ---------- v8.8: orçamento por categoria ----------
@@ -190,11 +189,7 @@ async function compartilharArquivo(nome, texto, tipo) {
 // aplicarLancamento só (uma publicação, um Desfazer para o lote inteiro).
 export async function abrirLote(texto) {
   if (!estado.github) return aviso('Lançar pelo SMS só funciona no celular de quem publica.', { erro: true });
-  const remoto = await consultarRemoto();
-  if (remoto && estado.envelope && remoto.publicadoEm > estado.envelope.publicadoEm && remoto.kdf?.sal === estado.cofre?.sal && estado.origem !== 'local') {
-    await salvarEnvelope(remoto, 'remoto');
-    mostrarPainel(await decifrar(remoto, estado.cofre.chave));
-  }
+  await trazerMaisNova();
   await esperarPainel();
   if (!podeLancar({ cartao: true })) return;
   const hoje = hojeBrasil();
@@ -278,9 +273,7 @@ export async function abrirLote(texto) {
         fecharFolha();
       } catch (err) {
         botao.disabled = false;
-        const p = $('folha').querySelector('#loteErro');
-        if (p) p.textContent = err.message;
-        else aviso(err.message, { erro: true, fixo: true });
+        erroNaFolha($('folha').querySelector('#loteErro'), err.message);
       }
     };
   };
