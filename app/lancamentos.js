@@ -10,7 +10,7 @@
 //   `confirmadoApp` nos itens pagos e `var-itau.lancamentosApp` nas compras (para o agente conferir
 //   com a fatura real no fechamento do mês).
 
-import { acharCategoria, categoriaDeConta, categoriasAtivas, GRUPOS, ICONES, listaDoPainel, mesmaCategoria, norm } from './categorias.js';
+import { acharCategoria, categoriaDeConta, categoriasAtivas, GRUPOS, ICONES, listaDoPainel, mesmaCategoria, nomeLoja, norm } from './categorias.js';
 
 export const LISTAS_PAGAVEIS = ['receitas', 'despesasFixas', 'despesasVariaveis', 'obrigacoesCaixa'];
 
@@ -805,6 +805,43 @@ export function alternarPago(dados, { lista, id }, hoje) {
   return editarItem(dados, { lista, id, descricao: it.descricao, valor: Math.abs(it.valor), dia, pago }, hoje);
 }
 
+// ---------- v12.9: o passo do plano e a conta do caixa são a mesma coisa ----------
+// O passo diz qual é a conta (conta: "lista|id") ou, nos planos de antes, é o do caixa (valor_ref "caixa") com o mesmo valor
+// (até R$ 1 de diferença) e o mesmo dia de uma conta deste mês; duas iguais = nenhuma. → { lista, id, item } ou null
+export function contaDoPasso(p, dados) {
+  if (!p || !dados) return null;
+  const [lista, id] = String(p.conta || '').split('|');
+  if (id) { const item = acharItem(dados, lista, id); return item ? { lista, id, item } : null; }
+  if (p.valor_ref !== 'caixa' || !(Number(p.valor) > 0) || !String(p.quando || '').startsWith(dados.periodo)) return null;
+  const dia = Number(String(p.quando).slice(8, 10));
+  const iguais = LISTAS_PAGAVEIS.flatMap(k => (dados[k] || []).filter(x => x.id && x.id !== 'var-itau' && (x.diaBase ?? x.dia) === dia && Math.abs(x.valor - p.valor) <= 1).map(item => ({ lista: k, id: item.id, item })));
+  return iguais.length === 1 ? iguais[0] : null;
+}
+// Conta que acabou de ser paga por qualquer caminho (Paguei, agenda, editor) conclui o passo dela. Devolve a carteira.
+export function concluirPassosPagos(antes, depois, cart, hoje) {
+  const quais = (cart?.plano_acao?.passos || []).filter(p => !/conclu|cancel/i.test(p.status || '') && (k => k && k.item.status !== 'confirmado' && acharItem(depois, k.lista, k.id)?.status === 'confirmado')(contaDoPasso(p, antes))).map(p => p.n);
+  if (!quais.length) return cart;
+  const c = structuredClone(cart), passos = c.plano_acao.passos;
+  for (const p of passos) if (quais.includes(p.n)) Object.assign(p, { status: 'CONCLUIDO', concluido_em: hoje });
+  c.plano_acao.concluidos = passos.filter(x => /conclu/i.test(x.status || '')).length;
+  return c;
+}
+
+// v12.9: o que uma meta vai tirar da conta (o apê: ITBI e mudança no prazo, parcela dali em diante). A meta mora na carteira;
+// a cópia no caixa (gastosGrandes) é o que a projeção lê. Devolve o mesmo caixa se nada mudou.
+export function espelharGastos(dados, cart) {
+  if (!cart) return dados;
+  const g = (cart.metas || []).filter(m => m.prazo && (m.saiDaConta > 0 || m.mensal > 0)).map(m => ({ id: m.id, nome: m.nome, mes: m.prazo, ...(m.saiDaConta > 0 ? { valor: centavos(m.saiDaConta) } : {}), ...(m.mensal > 0 ? { mensal: centavos(m.mensal) } : {}) }));
+  if (JSON.stringify(g) === JSON.stringify(dados.gastosGrandes || [])) return dados;
+  const { gastosGrandes: _, ...resto } = dados;
+  return g.length ? { ...resto, gastosGrandes: g } : resto;
+}
+// como parcelas de fora do cartão, que a projeção do painel já sabe somar (dia 1: o lado seguro)
+const gastosNaProjecao = dados => (dados.gastosGrandes || []).flatMap(g => [
+  g.valor > 0 && g.mes > dados.periodo && { descricao: g.nome, valor: g.valor, dia: 1, primeiraParcela: g.mes, ultimaParcela: g.mes },
+  g.mensal > 0 && { descricao: `${g.nome} (por mês)`, valor: g.mensal, dia: 1, primeiraParcela: g.mes > dados.periodo ? g.mes : somaMeses(dados.periodo, 1), ultimaParcela: '2099-12' },
+].filter(Boolean));
+
 // Caixa de hoje como o painel calcula (calc().caixa): confirmados com dia até hoje
 export function caixaHoje(d, hoje) {
   const H = hoje.slice(0, 7) === d.periodo ? diaDe(hoje) : diasDo(d.periodo);
@@ -850,13 +887,13 @@ export function lembrarDescricoes(dados, { texto, cat, locais = null }, hoje) {
 export function descricoesConhecidas(d, locais = null) {
   const m = {};
   const por = (texto, cat, n = 0, em = '') => {
-    texto = String(texto || '').trim();
+    texto = nomeLoja(String(texto || '').trim()); // v12.9: "Uber PENDING" e "Uber Uber * Pending" são a mesma sugestão
     if (texto.length < 2) return;
     const k = chaveDesc(texto), a = m[k];
     m[k] = { texto: a?.texto || texto, cat: a?.cat || cat || '', n: (a?.n || 0) + n, em: a?.em > em ? a.em : em };
   };
   for (const x of Object.values(d?.descricoesApp || {})) por(x.texto, x.cat, x.n || 1, x.em);
-  for (const x of Object.values(locais || {})) if (!m[chaveDesc(x.texto || '')]) por(x.texto, x.cat, x.n || 1, x.em);
+  for (const x of Object.values(locais || {})) if (!m[chaveDesc(nomeLoja(x.texto || ''))]) por(x.texto, x.cat, x.n || 1, x.em);
   const it = cartaoDo(d || {});
   for (const c of it?.lancamentosApp || []) por(c.descricao, c.cat, 0, c.data);
   for (const c of it?.compras || []) por(c.loja || c.descricao, c.cat, 0, c.data);
@@ -1010,16 +1047,72 @@ export function valorConhecido(dados, { lista, id, mes, valor }, hoje) {
 const LISTAS_PROJECAO = ['despesasFixas', 'receitas'];
 export function conhecidosNaProjecao(dados) {
   const l = conhecidosQueValem(dados).filter(v => LISTAS_PROJECAO.includes(v.lista) && v.mes > dados.periodo);
+  // v12.8: o valorBase gravado pelo Claude (conector) vem sem editadoApp e valia nada: o salário de dezembro, menor por causa
+  // das férias, virava o de todos os meses. Só não vale o que tem data de edição de um mês que já passou.
   const futuro = (it, k) => it.valorBaseFuturo === undefined && seRepete(k, it) && (it.valorProximos !== undefined
-    || (it.valorBase !== undefined && (it.puladoApp === dados.periodo || String(it.editadoApp || '') >= dados.periodo)));
-  if (!l.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(it => futuro(it, k)))) return dados;
+    || (it.valorBase !== undefined && (it.puladoApp === dados.periodo || !it.editadoApp || String(it.editadoApp) >= dados.periodo)));
+  const fecha = dados.cartaoFechaDia === undefined ? diaQueFecha(dados) : null; // o motor lê cartaoFechaDia (remendarMotor)
+  const grandes = gastosNaProjecao(dados);
+  if (!l.length && !fecha && !grandes.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(it => futuro(it, k)))) return dados;
   const d = structuredClone(dados);
+  if (fecha) d.cartaoFechaDia = fecha;
+  if (grandes.length) d.parcelamentosExternos = [...(d.parcelamentosExternos || []), ...grandes];
   for (const k of LISTAS_PROJECAO) for (const it of d[k] || []) if (futuro(it, k)) it.valorBaseFuturo = centavos(Math.abs(it.valorProximos ?? it.valorBase));
   for (const v of l) {
     const it = (d[v.lista] || []).find(x => x.id === v.id);
     if (it) (it.valoresPorMes ||= {})[v.mes] = v.valor;
   }
   return d;
+}
+
+// v12.8: quanto uma lista soma num mês, pelo mesmo caminho da projeção (valoresPorMes → valorBaseFuturo → valor); sem mês
+// = o normal, o que vale depois dos meses já conhecidos. filtro: quais itens contam (ex.: só o salário).
+export function somaPrevista(dados, lista, { mes = '', filtro = () => true } = {}) {
+  return centavos((conhecidosNaProjecao(dados)[lista] || []).filter(it => seRepete(lista, it) && filtro(it))
+    .reduce((s, it) => s + Math.abs(it.valoresPorMes?.[mes] ?? it.valorBaseFuturo ?? it.valor ?? 0), 0));
+}
+const EH_SALARIO = it => it.categoria === 'salario';
+export const salarioNormal = dados => somaPrevista(dados, 'receitas', { filtro: EH_SALARIO });
+export const salarioDoMes = (dados, mes) => somaPrevista(dados, 'receitas', { mes, filtro: EH_SALARIO });
+
+// v12.8: o dia em que o cartão fecha = o 1º dia cujas compras já vão para a fatura seguinte. O Bruno grava em Orçamento
+// (cartaoFechaDia); sem isso o app aprende da fatura aberta: a compra mais antiga dela feita no fim do mês passado.
+// null = fecha no último dia do mês, como era.
+export function diaQueFecha(dados) {
+  const n = Number(dados?.cartaoFechaDia);
+  if (Number.isInteger(n) && n >= 1 && n <= 31) return n;
+  // só vale a compra a no máximo 10 dias do vencimento: uma de antes disso é compra velha lançada com atraso
+  const vence = Number(dados?.calendario?.faturaCartao), antes = somaMeses(dados?.periodo || '2000-01', -1);
+  if (!(vence >= 1 && vence <= 10)) return null;
+  const [a, m] = dados.periodo.split('-').map(Number), desde = new Date(Date.UTC(a, m - 1, vence - 10)).toISOString().slice(0, 10);
+  const dias = ((dados.despesasVariaveis || []).find(x => x.id === 'var-itau')?.lancamentosApp || [])
+    .map(x => String(x.data || '')).filter(x => x.startsWith(antes) && x >= desde).map(x => Number(x.slice(8, 10)));
+  return dias.length ? Math.min(...dias) : null;
+}
+// a data (AAAA-MM-DD) em que a fatura do mês fecha; sem dia conhecido, o último dia do mês
+export function dataQueFecha(dados, mes = dados.periodo) {
+  const [a, m] = mes.split('-').map(Number), ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return `${mes}-${String(Math.min(diaQueFecha(dados) ?? ultimo, ultimo)).padStart(2, '0')}`;
+}
+export function definirFechamento(dados, dia) {
+  const d = structuredClone(dados);
+  if (!dia) { delete d.cartaoFechaDia; return d; }
+  if (!Number.isInteger(dia) || dia < 1 || dia > 31) throw new Error('O dia em que o cartão fecha vai de 1 a 31.');
+  d.cartaoFechaDia = dia;
+  return d;
+}
+
+// v12.8: férias pagam adiantado o salário do mês. O recibo entra como extraordinária, então o app dizia que faltava salário
+// com o dinheiro já na conta. Aqui a parte das férias que completa o salário normal conta como salário (nunca mais que ele).
+export function feriasNoSalario(m, dados) {
+  const c = m?.c;
+  if (!c || !Number.isFinite(c.salario) || !Number.isFinite(c.saldoSalProj)) return m;
+  const ferias = (dados?.receitas || []).filter(r => r.categoria === 'extraordinaria' && /f[ée]rias/i.test(r.descricao || '')).reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const parte = centavos(Math.min(ferias, Math.max(0, salarioNormal(dados) - c.salario)));
+  if (!(parte > 0)) return m;
+  // o alerta do painel ("Salário não cobre o mês projetado") não sabe das férias: a conta certa está em Mais e no Plano
+  const alertas = Array.isArray(m.alertas) ? m.alertas.filter(a => !/^Sal[áa]rio não cobre/i.test(a.titulo || '')) : m.alertas;
+  return { ...m, alertas, c: { ...c, salario: centavos(c.salario + parte), saldoSalProj: centavos(c.saldoSalProj + parte), salarioFerias: parte } };
 }
 
 // v11.6.5 (pedido do Bruno): nas contas fixas que variam (consumo: luz, gás, internet, água; e o IOF), os meses que vêm

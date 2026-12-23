@@ -2,6 +2,25 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '12.9.0': [
+    ['Conta vencida não some mais', 'O que passou do dia e ninguém marcou como pago aparece primeiro no Hoje e em Mês › Próximos, em vermelho, com o dia em que venceu. O mesmo vale para dinheiro que era para ter entrado.', 'correcao'],
+    ['Plano e contas ligados', 'Marcar um passo do plano como feito paga a conta dele, e pagar a conta conclui o passo. Tocar no passo abre a conta ou as Decisões do Plano.', 'melhoria'],
+    ['Cartão com uma meta que dá para cumprir', 'Depois que o limite já passou, o app diz quanto dá para gastar por dia e em quanto a fatura fecha. Em Mais › Limite do cartão há também o alvo da próxima fatura.', 'nova'],
+    ['Quanto a compra tira do plano', 'Ao lançar uma compra maior no cartão, o app mostra quanto ela tira do que sobra para investir, já com as parcelas.', 'nova'],
+    ['O apê dentro da projeção', 'Em Plano › Metas, uma meta agora pode ter o que sai da conta no mês do prazo e o que muda por mês dali em diante. Entra na projeção dos próximos 12 meses.', 'nova'],
+    ['Plano e Mais mais curtos', 'Do Claude mostra só a análise mais nova; Mercado hoje mostra o veredito e o que fazer, com o resto num toque; antecipar parcelas fica dobrado quando não compensa.', 'melhoria'],
+    ['Reserva em meses de verdade', 'A conta usa o que a família gasta por mês (contas, cartão e o resto), não só as contas fixas.', 'correcao'],
+    ['Nome de loja legível', '"IFOODCOM R" vira iFood, "Uber PENDING" vira Uber. A busca acha pelos dois nomes e a planilha da fatura continua com o nome do banco.', 'melhoria'],
+  ],
+  '12.8.0': [
+    ['Projeção sem o salário das férias', 'O salário menor de um mês de férias não se repete mais nos meses seguintes. Os próximos 12 meses, o "E se" e o patrimônio lá na frente voltaram a usar o salário normal.', 'correcao'],
+    ['Sobra para aplicar com mais cuidado', 'O app agora olha o pior dia dos próximos 12 meses, não só do mês que vem, antes de dizer quanto dá para investir além do plano.', 'correcao'],
+    ['Reserva contada uma vez só', 'Na comparação da carteira com o plano, a reserva entrava duas vezes (nela mesma e na renda fixa). Os percentuais e o "falta" de cada classe estão certos.', 'correcao'],
+    ['Orçamento só do dia a dia', 'O limite de cada categoria não soma mais as contas fixas (o aluguel estourava "Casa" todo mês). Quando há Pix no meio, ele aparece ao lado.', 'correcao'],
+    ['O dia em que o cartão fecha', 'O app aprende o dia pela fatura e usa em tudo: dias que faltam, ritmo e em qual fatura a compra entra. Para mudar: Mês › Cartão › orçamento, no fim da lista.', 'melhoria'],
+    ['Patrimônio líquido de verdade', 'Em Plano, o patrimônio líquido agora desconta as faturas do cartão que ainda não foram pagas.', 'correcao'],
+    ['O app confere as próprias contas', 'Fatura, salário da projeção, classes da carteira e sobra são refeitos por outro caminho. Se algo não bater, o app avisa; o resultado fica em Plano, no Conferir.', 'nova'],
+  ],
   '12.7.1': [
     ['Dado quebrado não entra mais', 'Tudo o que entra nos seus dados passa agora por uma conferência só, venha de um lançamento no app, de um arquivo importado ou do Claude pelo conector: valor que não é número, conta sem identificação ou repetida, dia fora do mês, valor negativo na carteira. Se algo assim chegar, nada é gravado e o aviso diz o que estava errado. O que já estava lá não trava nada.', 'melhoria'],
     ['Cada mudança testada sozinha', 'A bateria inteira de testes (mais de 300 conferências, inclusive a de nada grudado no celular e no computador) agora roda sozinha no GitHub a cada mudança, com uma família de demonstração. Nenhum dado de vocês sai do celular para isso.', 'melhoria'],

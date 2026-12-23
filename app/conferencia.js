@@ -1,0 +1,50 @@
+// v12.8: o app confere as próprias contas. Os números errados de dezembro/2026 (salário das férias em todos os meses,
+// reserva contada duas vezes, sobra que faltaria em fevereiro) tinham uma coisa em comum: ninguém somava de volta. Aqui o
+// app refaz a conta por outro caminho e diz o que não bate. Funções puras; aparece em Plano › Conferir e no Diagnóstico.
+import { brl, brl0, esc } from './graficos.js';
+import { posicao } from './carteira.js';
+import { alocacaoVsAlvo } from './estrategia.js';
+import { livreDeVerdade, piorAFrente } from './indicadores.js';
+import { ondeAplicar } from './v12.js';
+
+const soma = l => l.reduce((t, v) => t + (Number(v) || 0), 0);
+
+// → [{ id, titulo, texto }] só do que não bate; vazio = tudo certo. Conta que quebra também é resposta ("não deu para conferir").
+export function conferirNumeros(m, dados, cart, ctx) {
+  const out = [];
+  const tenta = (id, titulo, fn) => { try { const texto = fn(); if (texto) out.push({ id, titulo, texto }); } catch (e) { out.push({ id, titulo, texto: `Não deu para conferir (${esc(e.message)}).` }); } };
+
+  tenta('fatura', 'Fatura não bate com as categorias', () => {
+    const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
+    const cats = soma((it?.categorias || []).map(c => c.valor));
+    return it && Math.abs(cats - it.valor) > 0.05 ? `A fatura está em ${brl(it.valor)} e as categorias somam ${brl(cats)}. Peça ao Claude para conferir no fechamento.` : '';
+  });
+
+  // o salário que a projeção pôs em cada mês × o que os dados dizem dele, lido direto dos campos (sem as funções da projeção)
+  tenta('salario', 'Salário errado na projeção', () => {
+    const itens = (dados.receitas || []).filter(r => r.categoria === 'salario'), nomes = new Set(itens.map(r => r.descricao));
+    const conhecido = (id, mes) => (dados.valoresConhecidos || []).find(v => v.lista === 'receitas' && v.id === id && v.mes === mes)?.valor;
+    const base = r => (r.editadoApp && r.editadoApp < dados.periodo ? undefined : r.valorProximos ?? r.valorBase) ?? r.valor;
+    const errados = (m?.p12?.meses || []).map(x => {
+      const naConta = soma((x.porDia || []).flatMap(p => p.eventos || []).filter(e => e.valor > 0 && nomes.has(e.desc)).map(e => e.valor));
+      return { label: x.label, naConta, certo: soma(itens.map(r => conhecido(r.id, `${x.ano}-${String(x.mes).padStart(2, '0')}`) ?? r.valorBaseFuturo ?? base(r))) };
+    }).filter(x => x.naConta > 0 && Math.abs(x.naConta - x.certo) > 1);
+    return errados.length ? `${esc(errados[0].label)} está com ${brl0(errados[0].naConta)} e o certo é ${brl0(errados[0].certo)}${errados.length > 1 ? ` (e mais ${errados.length - 1} ${errados.length === 2 ? 'mês' : 'meses'})` : ''}.` : '';
+  });
+
+  if (!cart) return out;
+
+  tenta('classes', 'Classes somam mais que a carteira', () => {
+    const al = alocacaoVsAlvo(cart), total = posicao(cart).total;
+    return al && al.base > total + 1 ? `As classes somam ${brl0(al.base)} e a carteira tem ${brl0(total)}: algum valor entrou duas vezes.` : '';
+  });
+
+  // o que o app manda aplicar não pode derrubar o caixa abaixo da folga em nenhum dia da projeção
+  tenta('sobra', 'Sobra para aplicar maior do que o caixa aguenta', () => {
+    const pior = piorAFrente(m), o = ondeAplicar(m, dados, cart, ctx);
+    if (!pior || o?.modo !== 'aplicar') return '';
+    const l = livreDeVerdade(m, dados, cart, ctx), fica = pior.saldo - l.aportes - o.valor;
+    return fica < l.folga - 1 ? `Aplicando ${brl0(l.aportes + o.valor)}, a conta cairia para ${brl0(fica)} em ${pior.dia} de ${esc(pior.mes)}, abaixo da folga de ${brl0(l.folga)}.` : '';
+  });
+  return out;
+}

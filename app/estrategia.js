@@ -26,9 +26,11 @@ export function alocacaoVsAlvo(cart) {
   const porClasse = {};
   for (const x of ativos) porClasse[x.classe] = (porClasse[x.classe] || 0) + (x.valor || 0);
   const res = reserva(cart);
-  const semReserva = a.alvos.some(x => x.classe === 'reserva') ? 0 : res?.atual || 0;
-  if (semReserva) porClasse.renda_fixa = Math.max(0, (porClasse.renda_fixa || 0) - semReserva);
-  if (a.alvos.some(x => x.classe === 'reserva')) porClasse.reserva = res?.atual || 0;
+  // v12.8: a reserva mora dentro da renda fixa, então sai dela sempre. Com alvo próprio ela vira uma classe; antes ficava nas
+  // duas e a carteira inteira era medida sobre uma base maior que o patrimônio.
+  const guardado = res?.atual || 0, comAlvo = a.alvos.some(x => x.classe === 'reserva'), semReserva = comAlvo ? 0 : guardado;
+  if (guardado) porClasse.renda_fixa = Math.max(0, (porClasse.renda_fixa || 0) - guardado);
+  if (comAlvo) porClasse.reserva = guardado;
   // v9.14: o alvo de dólar mede como a meta de dólar (meta_dolarizacao.conta_como_dolar): o IVVB11/VWRA11 é dólar, não
   // "ações no Brasil" — antes "Dólar e exterior" só contava o fundo cambial (1,8% × alvo 17%, com o IVVB11 em ações BR)
   const temDolar = a.fonte === 'estrategia' && a.alvos.some(x => x.classe === 'dolar');

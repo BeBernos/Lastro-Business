@@ -589,6 +589,7 @@ html.lastro #folha .escolha button { min-height: 38px; border-radius: 99px; font
 html.lastro #folha .escolha button.on { background: #2c241f; color: #fff; }
 html.lastro #formLanc { display: flex; flex-direction: column; }
 html.lastro #formLanc label { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--v10-mut); margin: 14px 2px 6px; }
+html.lastro #formLanc .valor-linha label { font-size: 14.5px; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; } /* o nome e o texto de apoio da linha, não o título de um campo */
 html.lastro #formLanc label[for="lValor"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 html.lastro #formLanc #lValor { order: -1; margin: 6px 0 2px; padding: 4px 0; border: 0; background: none; text-align: center;
   font: 800 52px/1.05 var(--display, 'Bricolage Grotesque'), sans-serif; letter-spacing: -.04em; color: #ff8a4c; }
@@ -1410,7 +1411,7 @@ html.lastro .sinal11.tom-ruim b { color: var(--cv-cai); } /* v11.32: o número r
 html.lastro .sinal11 b { display: block; margin-top: 5px; font: 800 19px var(--display); color: var(--cv-tx); letter-spacing: -.02em; }
 html.lastro .sinal11 small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--cv-mut); }
 html.lastro .sobra11 { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--v10-linha); font-size: 14px; color: var(--cv-tx2); }
-html.lastro .sobra11 b { color: var(--cv-sobe); } html.lastro .sobra11.cai b { color: var(--cv-cai); }
+html.lastro .sobra11 b { color: var(--cv-sobe); white-space: nowrap; } html.lastro .sobra11.cai b { color: var(--cv-cai); }
 html.lastro .sugestao11 { margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: rgba(124, 156, 255, .1); border: 1px solid rgba(124, 156, 255, .28); font-size: 13.5px; line-height: 1.5; color: var(--cv-tx2); }
 html.lastro .sugestao11 b { color: var(--cv-brasa-tx); }
 html.lastro .potes11 { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scrollbar-width: none; }
@@ -2289,6 +2290,10 @@ html.lastro .v12-campos > label:not(.marcar) { display: grid; gap: 6px; font-siz
 html.lastro .v12-campos .campo { margin: 0; width: 100%; min-width: 0; }
 html.lastro .v12-campos .marcar { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; color: var(--cv-tx); }
 html.lastro .v12-campos .marcar input { accent-color: var(--cv-brasa); width: 20px; height: 20px; flex: none; }
+/* v12.9: a caixa de marcar no desenho do app (a do navegador saía cinza no escuro) */
+html.lastro :is(.marcar, .lote-marca, .lote-pontual) input[type=checkbox] { appearance: none; box-sizing: border-box; border: 1.5px solid var(--v10-mut); border-radius: 6px; background: transparent center/14px no-repeat; cursor: pointer; }
+html.lastro :is(.marcar, .lote-marca, .lote-pontual) input[type=checkbox]:checked { border-color: var(--cv-brasa); background-color: var(--cv-brasa); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23070b16' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+html.lastro :is(.marcar, .lote-marca, .lote-pontual) input[type=checkbox]:focus-visible { outline: 2px solid var(--cv-brasa); outline-offset: 2px; }
 html.lastro .v12-ese-num { margin-top: 4px; }
 html.lastro .v12-ese-num small + b + small, html.lastro .v12-ese-num b + small { margin-top: 2px; }
 @media (max-width: 520px) { html.lastro .v12-campos { grid-template-columns: 1fr 1fr; } html.lastro .v12-campos > label:first-child { grid-column: 1 / -1; } }

@@ -1,12 +1,12 @@
 // A casca do app (nasceu no Carvão, v9.18; Meia-noite desde a v11.4 e a única interface desde a v11.5). Funções puras:
 // os destinos da barra, os números do topo de cada tela, o HTML do topo, da barra e da abertura.
-import { brl, esc } from './graficos.js';
+import { brl, brl0, esc } from './graficos.js';
 import { posicao, reserva } from './carteira.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { resultadoDoMes, valorPorFonte } from './investimentos.js';
 import { emTransito } from './liquidez.js';
 import { contexto } from './resumo.js';
-import { livreDeVerdade } from './indicadores.js';
+import { livreDeVerdade, metaDoCartao } from './indicadores.js';
 import { caixaHoje, hojeBrasil } from './lancamentos.js';
 import { planoSalario } from './v12.js';
 
@@ -37,19 +37,19 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
   // e os passos atrasados são os de hoje — o mesmo dia das telas e do Conferir com o banco
   const hoje = hojeBrasil(agora);
   const c = m?.c || {};
-  const sub =`${MESES[ctx.mes - 1].slice(0, 3)} · ${c.diasRest ?? ctx.dias - ctx.diaHoje} dias`;
+  const sub =`${MESES[ctx.mes - 1].slice(0, 3)} · ${ctx.dias - ctx.diaHoje} dias`;
   const base = { titulo: saudacao(agora), sub, eyebrow: '', valor: null, pilulas: [] };
   if (aba === 'inicio') {
     if (ctx.mesPassou) return { ...base, eyebrow: `Falta fechar ${MESES[ctx.mes - 1]}` };
     // v11.0: o "Livre de verdade" — a sobra do mês já tem dono (os aportes do plano); livre é o que cabe no cartão
     if (m?.c) {
-      const l = livreDeVerdade(m, dados, cart, ctx);
+      const l = livreDeVerdade(m, dados, cart, ctx), mt = metaDoCartao(c, dados);
       if (l.cartao) return { ...base, eyebrow: l.cartao.passou ? 'O cartão passou do limite' : 'Livre para gastar até a fatura fechar', valor: l.cartao.passou ? -l.cartao.passou : l.valor, detalhe: 'det-livre',
-        pilulas: [...(l.cartao.passou ? [] : [`${brl(l.cartao.porDia)} por dia`]), l.planoPassa ? { texto: `Faltam ${brl(l.planoPassa)} para os aportes do plano caberem`, tom: 'ruim' } : 'O resto do mês já tem destino'] };
+        pilulas: [...(l.cartao.passou ? (mt ? [`Até ${brl0(mt.porDia)} por dia fecha em ${brl0(mt.alvo)}`] : []) : [`${brl(l.cartao.porDia)} por dia`]), l.planoPassa ? { texto: `Faltam ${brl(l.planoPassa)} para os aportes do plano caberem`, tom: 'ruim' } : 'O resto do mês já tem destino'] };
       return { ...base, eyebrow: 'Livre para gastar', valor: l.valor, detalhe: 'det-livre', pilulas: l.aportes ? ['Já sem os aportes do plano'] : [] };
     }
-    const porDia = c.diasRest > 0 ? c.saldo / c.diasRest : c.saldo;
-    return { ...base, eyebrow: 'Dá para gastar até o fim do mês', valor: c.saldo, pilulas: [`Hoje ${brl(porDia)}`, `Semana ${brl(porDia * Math.min(7, Math.max(1, c.diasRest)))}`] };
+    const falta = ctx.dias - ctx.diaHoje, porDia = falta > 0 ? c.saldo / falta : c.saldo;
+    return { ...base, eyebrow: 'Dá para gastar até o fim do mês', valor: c.saldo, pilulas: [`Hoje ${brl(porDia)}`, `Semana ${brl(porDia * Math.min(7, Math.max(1, falta)))}`] };
   }
   if (aba === 'carteira') {
     if (!cart) return { ...base, eyebrow: 'Carteira ainda não carregada' };
