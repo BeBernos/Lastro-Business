@@ -202,9 +202,9 @@ function contasDoMes(dados, ctx, opcoes = {}, m = null) {
     .filter(({ e, it }) => Math.abs(e.valor) >= 0.5 && !mostrados.has(it) && it?.id !== 'var-itau');
   const outros = soAgenda.length ? `<section class="cartao">
       <div class="cartao-topo"><h2>Outros itens da agenda</h2></div>
-      <p class="cartao-sub">Aparecem na agenda do painel${soAgenda.some(x => !x.it || !LISTAS_CAIXA.includes(x.e.key)) ? '. Os sem botão o painel do agente calcula sozinho: para mudar, peça ao Claude no fechamento do mês' : ''}.</p>
+      <p class="cartao-sub">Aparecem na agenda do mês${soAgenda.some(x => !x.it || !LISTAS_CAIXA.includes(x.e.key)) ? '. Os sem botão o app calcula sozinho: para mudar, peça ao Claude no fechamento do mês' : ''}.</p>
       <ul class="recorrentes contas-mes">${soAgenda.map(({ e, dia, it }) => {
-        const dentro = `<span class="conta-dia"><b>${pad(dia)}</b></span><span class="rec-nome">${esc(nomeCurto(e.desc))}<small>${it && LISTAS_CAIXA.includes(e.key) ? (e.status === 'confirmado' ? 'feito' : 'previsto') : 'calculado pelo painel'}</small></span><b class="${e.valor > 0 ? 'bom' : ''}">${e.valor > 0 ? '+' : ''}${brl(e.valor)}</b>`;
+        const dentro = `<span class="conta-dia"><b>${pad(dia)}</b></span><span class="rec-nome">${esc(nomeCurto(e.desc))}<small>${it && LISTAS_CAIXA.includes(e.key) ? (e.status === 'confirmado' ? 'feito' : 'previsto') : 'calculado pelo app'}</small></span><b class="${e.valor > 0 ? 'bom' : ''}">${e.valor > 0 ? '+' : ''}${brl(e.valor)}</b>`;
         return gh && it && LISTAS_CAIXA.includes(e.key) ? `<li><button type="button" class="rec-linha" data-conta="${esc(e.key)}|${esc(it.id)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
       }).join('')}</ul>
     </section>` : '';
@@ -593,7 +593,7 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
     const media = custo ? fechados.reduce((s, x) => s + x.dividendos, 0) / custo : 0;
     return media >= 0.005 ? { tom: 'info', texto: `Renda passiva paga ~${pctBr(media)} das despesas (média de 3 meses)`, ir: 'carteira/renda' } : null; });
   tenta(() => { const l = cart ? progressoMetas(cart, opcoes.hoje) : []; return l.length ? { tom: 'info', texto: `Metas: ${l.map(x => `${x.nome} ${Math.round(x.pct * 100)}%`).slice(0, 2).join(' · ')}`, ir: 'analises' } : null; });
-  tenta(() => { const al = (m.alertas || []).filter(a => a.tom !== 'bom'); return al.length ? { tom: al.some(a => a.tom === 'ruim') ? 'ruim' : 'atencao', texto: al.length === 1 ? al[0].titulo : `${al.length} alertas: ${al[0].titulo}`, ir: 'analises/saude' } : null; });
+  tenta(() => { const al = m.alertas || []; return al.length ? { tom: al.some(a => a.tom === 'ruim') ? 'ruim' : 'atencao', texto: al.length === 1 ? al[0].titulo : `${al.length} alertas: ${al[0].titulo}`, ir: 'analises/saude' } : null; });
   // v9.9.12: hora de rodar o Plano com o Claude antes do fechamento (o cenário mudou) — só no celular que publica
   tenta(() => { const p = opcoes.github && opcoes.hoje && agendaClaude(dados, cart, opcoes.hoje).find(x => x.qual === 'plano'); return p?.agora && opcoes.hoje < p.proxima ? { tom: 'atencao', texto: `Rodar o Plano com o Claude: ${p.motivo}`, attr: 'data-levar-claude' } : null; });
   // v9.13: gatilho da estratégia que disparou (dólar, CDI, salário) → hora de rever com o Claude
@@ -603,7 +603,7 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
   return linhas.sort((a, b) => peso(a) - peso(b));
 }
 
-// opcoes: { doc (painel do caixa), docCarteira, carteira (JSON), estimativa (cotacoes.js), abertos (Set), github, agora, tudo }
+// opcoes: { carteira (JSON), estimativa (cotacoes.js), abertos (Set), github, agora, tudo }
 export function htmlAba(aba, m, dados, opcoes = {}) {
   const ctx = contexto(dados, opcoes.agora || new Date());
   if (aba === 'mais') return maisCv(m, dados, ctx, opcoes); // v12.0
@@ -1135,9 +1135,6 @@ function planoCv(m, dados, ctx, o) {
 function analisesCv(m, dados, ctx, o) {
   const cart = o.carteira;
   const partes = ['<span id="v10-analises-saude"></span>'], modelos = [];
-  // os critérios da nota do painel (a nota em si saiu na v11.3; servem para não repetir os alertas)
-  const sc = m.sc;
-  const crit = sc && typeof sc.total === 'number' ? sc.crit || [] : [];
   // análises do Claude: um cartão por análise, a mais nova primeiro
   const tons = { alerta: 'ruim', atencao: 'atencao', dica: 'ideia', conquista: 'bom', info: 'info' };
   const validas = (l, de) => (Array.isArray(l) ? l.filter(a => a && (a.titulo || a.texto)).map(a => ({ ...a, de })) : []);
@@ -1158,9 +1155,7 @@ function analisesCv(m, dados, ctx, o) {
         <b>${esc(a.titulo || '')}</b>${a.texto ? `<p>${esc(a.texto)}</p>` : ''}${a.acao ? `<p class="an-acao"><b>O que fazer:</b> ${esc(a.acao)}</p>` : ''}
       </article>`), 'Análises do Claude'));
   }
-  // alertas do painel que ainda não estão nos critérios da nota (sem repetir; os "tudo certo" ficam de fora)
-  const nomesCrit = crit.map(k => String(k.n || '').toLowerCase()).filter(Boolean);
-  const alertas = (m.alertas || []).filter(a => a.tom !== 'bom' && !nomesCrit.some(n => String(a.titulo || '').toLowerCase().startsWith(n)));
+  const alertas = m.alertas || []; // os mesmos que o Hoje conta
   if (alertas.length) partes.push(secaoCv('Alertas'), blocoCv(listaCv(alertas.map(a => linhaCv({ icone: tomTile(a.tom), titulo: a.titulo, sub: a.texto || '' })))));
   // v11.29: a análise 360 — o cenário do dia (um cartão por tema; tocar abre tudo e a fonte), a carteira, o plano e o que fazer
   const am = cart?.analise_mercado || {};
@@ -1298,7 +1293,7 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
     }
     return null;
   };
-  // v11.22: as entradas agendadas no app entram na projeção (remendarMotor); tocar tira, como na lista de agendados
+  // v11.22: as entradas agendadas no app entram na projeção (motor.js); tocar tira, como na lista de agendados
   const entradasApp = (dados.entradasFuturasApp || []).filter(e => e.mes === mes);
   const daApp = e => e.valor > 0 && entradasApp.find(a => a.descricao === e.desc && Math.abs(a.valor - e.valor) < 0.005);
   const evs = x.evs.filter(e => Math.abs(e.valor) >= 0.005).map(e => { // conta que não se repete fica com 0 no motor

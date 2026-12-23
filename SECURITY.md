@@ -16,6 +16,8 @@ data in the clear** — with a single, opt-in, revocable exception described at 
 | Someone reads the phone's storage | On the owner's phone the key is sealed by the fingerprint (WebAuthn PRF), so nothing readable is stored on the device. |
 | Push notifications leak data | Pushes are empty. The phone downloads the encrypted file and writes the notification text locally. |
 | Quote lookups leak the portfolio | The app asks only for tickers and a date — never quantities or values — and does the math on the device. |
+| Metadata tells what the ciphertext hides | Every commit has the same neutral title, from the app and from the AI connector: no store, amount or name. |
+| Bad data gets in (a corrupted file, an AI mistake) | One validator for every entrance; it refuses what would break the numbers and says why. |
 | Accidental publication of real data | `.gitignore` blocks plaintext exports; this public repository is a fresh export scanned against a list of forbidden terms and contains only fictitious data. |
 
 ## Encryption at rest and in transit
@@ -53,7 +55,8 @@ decrypt, apply the AI's change and re-encrypt. Safeguards:
 
 - turning it on requires a GitHub token with push permission and proof that the key opens the published file;
 - the MCP endpoint lives at an unguessable secret URL;
-- the AI can only write a whitelisted set of fields (analyses, plan, targets) — never balances, positions or the month;
+- the AI can only write a whitelisted set of fields directly (analyses, plan, targets); balances, positions and the month
+  itself go in as a draft that only takes effect when the owner taps Apply in the app;
 - every write can be dry-run first (`so_validar`), and the server instructs the AI to show the change and wait for the user's OK;
 - **Turn off** deletes the key, token and secret immediately.
 
@@ -70,7 +73,7 @@ Regra de projeto: **nenhum servidor vê dado financeiro em claro**. Os dados sã
 chave por PBKDF2-SHA256 com 600 mil iterações) antes de sair dele; GitHub e Cloudflare só guardam e servem texto cifrado.
 O app sempre abre trancado e tranca de novo depois de 1 minuto fora, apagando tudo da memória. No celular de quem
 publica, a chave fica selada pela digital (extensão PRF do WebAuthn + HKDF): sem o dedo, o aparelho só tem dado cifrado.
-As notificações vão vazias; a consulta de cotações leva só os códigos e a data. As integrações com banco e corretora
+As notificações vão vazias; o título de cada gravação no GitHub é sempre a mesma frase neutra; a consulta de cotações leva só os códigos e a data. As integrações com banco e corretora
 de cripto são só de leitura, assinadas no celular, e o Worker apenas repassa uma lista fechada de endereços.
 
 **Única exceção, opcional e revogável:** o conector do Claude (MCP). Enquanto estiver ligado, o servidor guarda a chave

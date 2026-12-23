@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <img alt="versão" src="https://img.shields.io/badge/vers%C3%A3o-11.6-7C9CFF?style=flat-square">
-  <img alt="testes" src="https://img.shields.io/badge/testes-257%20regress%C3%A3o%20%2B%2062%20ponta%20a%20ponta-7C9CFF?style=flat-square">
+  <img alt="versão" src="https://img.shields.io/badge/vers%C3%A3o-13.0-7C9CFF?style=flat-square">
+  <img alt="testes" src="https://img.shields.io/badge/testes-256%20regress%C3%A3o%20%2B%2063%20ponta%20a%20ponta-7C9CFF?style=flat-square">
   <img alt="dependências" src="https://img.shields.io/badge/depend%C3%AAncias-0-7C9CFF?style=flat-square">
   <img alt="criptografia" src="https://img.shields.io/badge/criptografia-AES--256--GCM-FF8A6B?style=flat-square">
   <img alt="PWA" src="https://img.shields.io/badge/PWA-funciona%20offline-7C9CFF?style=flat-square">
@@ -19,17 +19,17 @@
 # Lastro
 
 **O Lastro é um app de finanças pessoais (PWA, feito para o celular) que junta num lugar só a conta, o cartão de crédito
-e a carteira de investimentos de uma família. Um analista de IA (o Claude) faz a parte pesada uma vez por mês; a
-criptografia de ponta a ponta garante que nenhum servidor veja um número.**
+e a carteira de investimentos de uma família. Um analista de IA (o Claude) fecha o mês e escreve as análises; as contas
+quem faz é o próprio app; a criptografia de ponta a ponta garante que nenhum servidor veja um número.**
 
 Foi feito para uma família de verdade e é usado todo dia desde outubro de 2026. Quem cuida das contas lança as compras do
 cartão em dois toques (ou colando o SMS do banco), o resto da família acompanha tudo no próprio celular e, no fim do mês, a
 IA fecha as contas, confere o plano de investimentos e escreve as análises.
 
 **Em números**
-- **83 versões** com notas de lançamento, uso diário desde out/2026
-- **~18 mil linhas, zero dependências** — JavaScript puro, sem framework e sem etapa de build
-- **257 verificações de regressão + 62 de ponta a ponta** (Playwright) e 59 arquivos de teste de unidade, antes de cada versão
+- **142 versões** com notas de lançamento, uso diário desde out/2026
+- **~20 mil linhas, zero dependências** — JavaScript puro, sem framework e sem etapa de build
+- **256 verificações de regressão + 63 de ponta a ponta** (Playwright) e mais de 100 arquivos de teste de unidade, em cada pull request
 - **AES-256-GCM no celular**, chave selada pela digital (WebAuthn PRF) — o GitHub e o Cloudflare só veem texto cifrado
 
 > A demonstração roda com uma **família fictícia** (Marina, Rafael, Theo e a gata Mia), gerada na hora, com datas que
@@ -39,22 +39,22 @@ IA fecha as contas, confere o plano de investimentos e escreve as análises.
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/img/tour.gif" width="300" alt="Passeio pelas quatro abas: Hoje, Mês, Patrimônio e Plano, tocando nos números para abrir o porquê"></td>
+    <td align="center" width="50%"><img src="docs/img/tour.gif" width="300" alt="Passeio pelas cinco abas: Hoje, Mês, Patrimônio, Plano e Mais, abrindo um número para ver o porquê"></td>
     <td align="center" width="50%"><img src="docs/img/lancar.gif" width="300" alt="Lançando uma compra no cartão: o livre para gastar cai na hora"></td>
   </tr>
   <tr>
-    <td align="center"><b>As quatro abas</b><br><sub>Hoje → o porquê do número → Mês (calendário, linha, 12 meses) → Patrimônio (mapa por classe) → Plano (decisões)</sub></td>
-    <td align="center"><b>Lançar uma compra</b><br><sub>＋ → Cartão → valor e categoria → salvo. O "livre para gastar" cai de R$ 1.603 para R$ 1.548 na hora e depois vai, cifrado, para a família.</sub></td>
+    <td align="center"><b>As cinco abas</b><br><sub>Hoje → o porquê do número → Mês (calendário, linha, 12 meses) → Patrimônio (mapa por classe) → Plano (decisões) → Mais (ferramentas)</sub></td>
+    <td align="center"><b>Lançar uma compra</b><br><sub>＋ → Cartão → valor e categoria → salvo. O "livre para gastar" cai de R$ 2.926 para R$ 2.871 na hora e depois vai, cifrado, para a família.</sub></td>
   </tr>
 </table>
 
 ## O que ele faz
 
-<p align="center"><img src="docs/img/abas-pt.png" alt="As quatro abas: Hoje, Mês, Patrimônio e Plano" width="100%"></p>
+<p align="center"><img src="docs/img/abas-pt.png" alt="As cinco abas: Hoje, Mês, Patrimônio, Plano e Mais" width="100%"></p>
 
 - **Hoje** — um resumo do dia. O número grande é o que está *de verdade* livre para gastar até a fatura fechar (já
   separadas as contas e os aportes do plano), uma frase sobre o mês, até três coisas para fazer hoje, o ritmo do gasto livre
-  contra a linha que fecha no limite e os próximos dias.
+  contra a linha que fecha no limite e os próximos dias, com as contas vencidas primeiro.
 - **Mês** — conta e cartão juntos. Um calendário do saldo que avisa os dias de cheque especial antes de acontecerem (e
   sugere mudar o vencimento da fatura quando é ele a causa), a linha do mês e os próximos 12 meses, o mês em três baldes
   (fixo, livre, sobra) e filtros para as próximas contas (*paguei* num toque), a fatura, as categorias com orçamento que
@@ -63,9 +63,11 @@ IA fecha as contas, confere o plano de investimentos e escreve as análises.
   mercado), quanto a carteira vale *hoje* pelas cotações públicas, a projeção com marcos que você liga e desliga,
   dividendos, metas e o aviso do come-cotas.
 - **Plano** — a revisão do mês (poupança, patrimônio líquido, reserva em meses, uso do cartão, ritmo do gasto), para onde
-  vai a sobra e se ela cabe no caixa do mês seguinte, metas como "potes", os passos do plano numa linha do tempo (Agora ·
-  Esta semana · Depois) e o que a IA notou.
-- **Mais** (v12) — as ferramentas para agir: a meta para o salário pagar o mês sozinho (com onde cortar), onde pôr a sobra
+  vai a sobra e se ela cabe no caixa do mês seguinte, metas como "potes" (a que sai da conta já
+  entra na projeção), os passos do plano numa linha do tempo (Agora · Esta semana · Depois) — pagar a conta marca o passo —
+  e o que vale olhar.
+- **Resumo · Detalhes** — Mês, Patrimônio e Plano têm uma chave no topo: o resumo para decidir, os detalhes para entender.
+- **Mais** — as ferramentas para agir: a meta para o salário pagar o mês sozinho (com onde cortar), onde pôr a sobra
   pela estratégia (ou de onde resgatar), um "e se" que refaz a projeção na hora (trocar de emprego, sem bônus, aportar a
   mais), o resumo do mês que acabou com uma ação só e o limite do cartão — que o ＋ também mostra antes de cada compra.
 - **Lançar** — dois toques no ＋, ou cole um ou vários SMS do banco de uma vez (parcelado, estorno e repetido são
@@ -75,27 +77,30 @@ IA fecha as contas, confere o plano de investimentos e escreve as análises.
 
 ### Cada número se explica
 
-<p align="center"><img src="docs/img/detalhes-pt.png" alt="Gavetas: livre de verdade, faturas futuras, mapa por classe e decisões do plano" width="100%"></p>
+<p align="center"><img src="docs/img/detalhes-pt.png" alt="Gavetas: ritmo do gasto, um dia do mês, a fatura por dentro e uma classe contra o alvo" width="100%"></p>
 
 Toque em qualquer número e abre uma gaveta com a conta por trás dele — sem tela nova, sem jargão.
 
 ## Como funciona
 
-<p align="center"><img src="docs/img/arquitetura-pt.png" alt="Arquitetura: o PWA, o motor escrito pela IA, o GitHub, o Worker do Cloudflare, o Claude e os dados públicos de mercado" width="100%"></p>
+<p align="center"><img src="docs/img/arquitetura-pt.png" alt="Arquitetura: o PWA, o motor de cálculo, o GitHub, o Worker do Cloudflare, o Claude e os dados públicos de mercado" width="100%"></p>
 
-O Lastro gira em torno de uma ideia pouco comum — **o painel mensal da IA é o motor de cálculo** — e de uma regra dura:
-**nenhum servidor pode ver dado financeiro**. Todo o resto sai dessas duas.
+O Lastro gira em torno de uma divisão — **a IA escreve os dados, o app faz as contas** — e de uma regra dura: **nenhum servidor
+pode ver dado financeiro**. Todo o resto sai dessas duas.
 
 - **No aparelho** — JavaScript puro (módulos ES), sem framework. Cada ação financeira é uma função pura `JSON → JSON`
-  (lançar uma compra, marcar como pago, investir, resgatar) que mantém os totais que o motor confere, deixa rastro e guarda
-  o estado anterior cifrado para um desfazer exato.
-- **O motor** — todo mês o Claude gera um painel HTML completo (código + JSON). O Lastro abre esse painel num iframe
-  escondido e chama as funções dele (`calc()`, `timeline()`, `projecao12()`…); um tradutor transforma os blocos em telas
-  nativas, então um bloco que a IA inventar no mês seguinte aparece sem versão nova do app.
+  (lançar uma compra, marcar como pago, investir, resgatar) que mantém os totais coerentes, deixa rastro e guarda o estado
+  anterior cifrado para um desfazer exato.
+- **O motor** — uma função pura dentro do app (`app/motor.js`) transforma o JSON do mês em todos os números da tela: saldo dia
+  a dia, os próximos 12 meses, os próximos 5 anos, os alertas. Antes esse código vinha dentro do painel HTML que a IA gerava
+  todo mês e rodava num iframe escondido; a v13 trouxe o motor para casa depois de comparar 33 mil valores com o antigo, sem
+  nenhuma diferença. A IA agora manda só dados, e dado que o motor não consegue calcular é recusado na chegada.
+- **Ele se confere** — o app refaz as próprias contas por outro caminho (a fatura bate com as categorias? o salário de cada mês
+  futuro está certo? o conselho de investir deixaria a conta no vermelho?) e avisa quando algo não fecha.
 - **Criptografia** — os dados são cifrados no celular com AES-256-GCM (chave do PBKDF2-SHA256, 600 mil iterações); no
   celular de quem cuida, a chave fica selada pela digital pela extensão PRF do WebAuthn.
 - **Armazenamento e borda** — um repositório privado no GitHub é o banco de dados: caixa e carteira saem juntos num commit
-  só pela API Git Data, numa fila de 3 segundos. Um Worker do Cloudflare com um Durable Object observa os arquivos
+  só pela API Git Data, numa fila de 3 segundos, com um título neutro que não diz o que mudou. Um Worker do Cloudflare com um Durable Object observa os arquivos
   publicados, manda os avisos vazios, guarda as cotações públicas e hospeda o servidor MCP.
 - **O ciclo com a IA** — o fechamento do mês é um ritual guiado em três etapas (carteira → caixa → plano). No dia a dia, o
   Claude lê um resumo ou campos inteiros e grava análises e planos pelo conector MCP — sempre com um ensaio antes e o ok de
@@ -109,11 +114,12 @@ O Lastro gira em torno de uma ideia pouco comum — **o painel mensal da IA é o
 
 | Decisão | Por quê |
 |---|---|
-| **O painel é o motor** | Uma fonte só para as contas; o app nunca discorda da IA. |
+| **A IA escreve os dados, o app calcula** | Um motor só, versionado e testado junto com o app; mês novo nunca traz código novo. |
+| **O app audita os próprios números** | Quem pega um total errado é uma segunda conta, não a família. |
 | **GitHub como banco de dados cifrado** | Grátis, versionado e auditável; um commit por sincronização. |
 | **Chave selada pela digital (WebAuthn PRF)** | Nada legível nos servidores — nem guardado no aparelho. |
 | **Avisos vazios** | O serviço de push nunca vê conteúdo; o celular decifra e escreve o texto. |
-| **Uma pergunta por tela** | Quatro abas, cada uma responde uma coisa; todo número abre uma gaveta com o porquê. |
+| **Uma pergunta por tela** | Cinco abas, cada uma responde uma coisa; todo número abre uma gaveta com o porquê. |
 | **Um sistema visual, escrito** | "Meia-noite": azul-noite, coral só para atenção, fonte Manrope, escuro sempre, sem verde. Ver [DESIGN.md](DESIGN.md). |
 | **Quem usa manda** | Passado, presente e futuro editáveis; o incomum ganha um aviso, nunca uma trava. |
 
@@ -130,13 +136,14 @@ completo estão em [SECURITY.md](SECURITY.md).
 
 ## Destaques de engenharia
 
-- **Zero dependências.** ~18 mil linhas de JavaScript, CSS e HTML puros — incluindo um gerador de `.xlsx` feito à mão,
+- **Zero dependências.** ~20 mil linhas de JavaScript, CSS e HTML puros — incluindo um gerador de `.xlsx` feito à mão,
   gráficos em SVG, um treemap e o envio de Web Push (VAPID/ES256).
 - **Sem servidor, no plano grátis.** Um app estático e um Worker do Cloudflare com um Durable Object (SQLite) para as
   inscrições de aviso, o cache de cotações e o servidor MCP. O GitHub é o banco de dados.
-- **Testado como produto.** 257 verificações de regressão em Playwright, 62 de ponta a ponta (quem cuida lança e publica,
-  o celular da família recebe, os dois batem), 59 arquivos de teste de unidade e uma comparação de telas pixel a pixel,
-  antes × depois, nas mudanças de visual — tudo com dados no formato real antes de cada versão.
+- **Testado como produto.** 256 verificações de regressão em Playwright, 63 de ponta a ponta (quem cuida lança e publica,
+  o celular da família recebe, os dois batem), mais de 100 arquivos de teste de unidade, tudo rodado pelo CI com uma
+  família fictícia, e uma comparação de telas pixel a pixel,
+  antes × depois, nas mudanças de visual.
 - **Funções puras para toda operação financeira** (`JSON → JSON`): o desfazer é exato e toda mudança é auditável.
 - **PWA que funciona offline** — cache no service worker, compartilhar para o app (arquivos e texto de SMS), atalhos,
   instalável no Android e no computador.
@@ -154,7 +161,7 @@ Claude · Playwright · Node.js
 ## Para ler mais
 
 - [Estudo de caso](docs/case-study.pt-BR.md) — o problema, as decisões e o que saiu delas.
-- [Arquitetura](docs/architecture.pt-BR.md) — fluxo dos dados, o painel como motor, sincronização e o conector MCP.
+- [Arquitetura](docs/architecture.pt-BR.md) — fluxo dos dados, o motor de cálculo, sincronização e o conector MCP.
 - [Segurança](SECURITY.md) — modelo de ameaça e como cada camada funciona.
 - [Design](DESIGN.md) — o sistema visual.
 

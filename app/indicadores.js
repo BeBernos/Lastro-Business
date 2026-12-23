@@ -202,20 +202,19 @@ export function pacoteIR(cart, ano) {
 
 // ---------- dia do aporte planejado (v8.9) ----------
 // O dia é do app, não do Projeto: muda a cada lançamento. Regra: o primeiro dia, de hoje em diante, em que dá para tirar
-// o aporte sem o saldo ficar abaixo da reserva (regras.bufferCaixaDesejado) em nenhum dia até o horizonte da sobra
-// segura do painel (~dia 10 do mês que vem). As contas do começo do mês seguinte só tiram dinheiro, então o pior ponto
-// delas é o saldo final − ss.reserva. v12.8: com a projeção, o horizonte são os 12 meses dela (piorAFrente). Não é sobre rendimento (dias de CDI são centavos), é sobre não faltar na conta.
+// o aporte sem o saldo ficar abaixo da reserva (regras.bufferCaixaDesejado) em nenhum dia, deste mês e dos 12 da
+// projeção (piorAFrente, v12.8). Não é sobre rendimento (dias de CDI são centavos), é sobre não faltar na conta.
 // v12.8: o pior dia dos 12 meses da projeção. Antes só o mês que vem contava: com o mês que vem folgado, o app mandava
 // aplicar um dinheiro que faltaria dois meses depois. → { saldo, dia, mes: 'Fev/27', prox: é o mês que vem } ou null sem projeção.
 export function piorAFrente(m) {
   const dias = (m?.p12?.meses || []).flatMap((x, i) => (x.porDia || []).filter(p => Number.isFinite(p.saldo)).map(p => ({ saldo: p.saldo, dia: p.dia, mes: x.label || '', prox: i === 0 })));
   return dias.length ? dias.reduce((a, b) => (b.saldo < a.saldo ? b : a)) : null;
 }
-export function diaDoAporte({ tl, ss, p12 }, valor, { diaHoje, buffer = 0 }) {
+export function diaDoAporte({ tl, p12 }, valor, { diaHoje, buffer = 0 }) {
   const dias = tl.porDia;
-  // o pior dia da projeção (o mesmo do livreDeVerdade); sem ela, o saldo final − ss.reserva
+  // o pior dia da projeção (o mesmo do livreDeVerdade)
   const aFrente = piorAFrente({ p12 });
-  const prox = aFrente ? { saldo: aFrente.saldo, dia: null } : ss && Number.isFinite(ss.reserva) ? { saldo: tl.final - ss.reserva, dia: null } : null; // dia null = depois deste mês
+  const prox = aFrente ? { saldo: aFrente.saldo, dia: null } : null; // dia null = depois deste mês
   const minDe = []; // pior saldo de cada dia até o horizonte, e quando
   let pior = prox || { saldo: Infinity, dia: null };
   for (let i = dias.length - 1; i >= 0; i--) {

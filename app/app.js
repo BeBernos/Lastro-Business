@@ -1,10 +1,12 @@
 import { b64, cifrar, decifrar, derivarBruta, gerarSenha, importarChave, novoSal, ITERACOES } from './cofre.js';
 import { banco } from './banco.js';
-import { aplicarDados, extrairDados, lerArquivo, mesBonito, remendarMotor, remendosFora, resumo } from './painel.js';
+import { aplicarDados, extrairDados, lerArquivo, mesBonito, resumo } from './painel.js';
 import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
 import { ligarOrdenar } from './ordenar.js';
 import { aplicarCarteira, carteiraParaOPainel, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
-import { contexto, lerMotor, proximasContas } from './resumo.js';
+import { contexto, proximasContas } from './resumo.js';
+import { rodarMotor } from './motor.js';
+import { itensDoHistorico, juntarHistorico, semOGuardado } from './arquivo.js';
 import { htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
 import { dataDaCompra, extratoDoMes, filtrarExtrato, TIPOS } from './extrato.js';
 import { agendaClaude, aportePlanejado, livreDeVerdade } from './indicadores.js';
@@ -40,7 +42,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '12.9.0';
+const VERSAO_APP = '13.0.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -54,29 +56,25 @@ const estado = {
   conteudo: null, // { html, arquivo?, importadoEm? } decifrado, só em memória
   remoto: undefined, // último envelope visto no servidor (null = nada publicado)
   instalar: null,
-  resumoOk: false, // as telas do app conseguiram ler os números do painel atual
+  resumoOk: false, // o motor fez as contas do caixa atual e as telas estão desenhadas
   aba: 'inicio', // aba aberta no app: inicio | mes (Caixa) | cartao | carteira | analises
   sub: {}, // sub-aba aberta em cada aba (telas.js → SUBABAS)
   abertos: new Set(), // dobras (details) abertas — continuam abertas quando a tela é redesenhada
-  frame: null, // iframe do painel (o motor)
-  motor: null, // números e textos lidos do painel (resumo.js)
-  dados: null, // JSON do painel
-  vista: 'resumo', // 'resumo' | 'painel' — o que está na tela agora ('painel' só no Avançado ou se o app não ler o painel)
-  inicio: 'resumo', // tela base: sempre o app
+  motor: null, // as contas do caixa (motor.js)
+  dados: null, // JSON do caixa
   github: false, // este aparelho publica (tem token)
   lembretes: false,
   avisos: false, // recebe push quando sai painel novo
   travado: false, // tela de bloqueio na frente; os dados foram apagados da memória
   digital: false, // o aparelho tem digital/rosto/PIN para o bloqueio
-  recarregouPainel: false, // já tentou recarregar o painel depois de uma falha
-  diagnostico: null, // último problema ao desenhar o painel (menu → Avançado)
-  // painel da carteira (opcional): mesmo esquema do cashflow, num iframe e num arquivo cifrado próprios
+  diagnostico: null, // última falha do motor ou das telas (Diagnóstico)
+  // painel da carteira (opcional), num arquivo cifrado próprio; o iframe só serve o documento de atualização
   cart: { envelope: null, origem: null, conteudo: null, frame: null, dados: null, pendente: false },
   cot: undefined, // últimas cotações { em, url, dados } (só preços públicos; undefined = ainda não lidas do aparelho)
 };
 const VALIDADE_COTACOES = 15 * 60 * 1000;
 configurarIntegracoes({ estado, aplicarLancamento: (...a) => aplicarLancamento(...a), atualizarCotacoes: (...a) => atualizarCotacoes(...a) });
-configurarFolha({ historico: () => ({ vista: estado.vista, aba: estado.aba }), menu: { html: () => menuHtml(), ligar: f => ligarMenu(f) } });
+configurarFolha({ historico: () => ({ aba: estado.aba }), menu: { html: () => menuHtml(), ligar: f => ligarMenu(f) } });
 
 // v8.7: o olho (esconder os valores) — o estado mora no ui.js; aqui só redesenha
 function alternarOlho() {
@@ -87,7 +85,6 @@ function alternarOlho() {
 // ---------- telas de entrada ----------
 function tela(html) {
   fecharFolha();
-  $('moldura').hidden = true;
   $('resumo').hidden = true;
   const t = $('tela');
   t.hidden = false;
@@ -113,7 +110,7 @@ function telaBoasVindas() {
     <h1>O patrimônio da família no celular</h1>
     <p class="texto">Ainda não há painel publicado. Para começar, importe o arquivo que o <b>Agente Financeiro</b> gerou no Claude.</p>
     <ol class="passos">
-      <li>No Claude, baixe o <b>painel_cashflow_….html</b> (ou o <b>cashflow_dados_….json</b>).</li>
+      <li>No Claude, baixe o <b>cashflow_dados_….json</b> (um <b>painel_cashflow_….html</b> também serve).</li>
       <li>Toque em <b>Importar painel</b> e escolha o arquivo.</li>
       <li>Crie a senha da família — ela protege os dados.</li>
     </ol>
@@ -303,33 +300,20 @@ function abrirTrocarSenha() {
     <h2>Nova senha da família</h2>
     <p class="meta">O painel deste aparelho passa a usar a senha nova. Depois toque em <b>Publicar</b>: no outro celular o app vai pedir a senha nova uma vez.</p>
     <form id="form">${camposNovaSenha('Trocar senha')}</form>`);
+  const anterior = estado.cofre.chave;
   ligarNovaSenha(folha, async () => {
     await guardarLocal(estado.conteudo);
     if (estado.cart.conteudo) await guardarCarteira(estado.cart.conteudo);
+    // v13.0: o histórico guardado à parte passa para a senha nova; se não der, o Bruno precisa saber que ele ficou na antiga
+    try {
+      const gh = await lerGithub(), { sha, guardado } = gh ? await lerHistorico(gh, anterior) : {};
+      if (guardado) await enviarHistorico(gh, guardado, sha);
+    } catch (e) { console.warn('Histórico com a senha nova:', e); aviso({ titulo: 'Guarde também a senha antiga', detalhe: 'O histórico dos meses fechados, que fica à parte, continuou com ela (o envio falhou). O resto do app já usa a nova.' }, { erro: true, fixo: true }); return; }
     aviso('Senha trocada neste aparelho. Publique para valer também no outro celular.', { acao: { rotulo: 'Publicar', fn: publicar }, duracao: 10000 });
   });
 }
 
 // ---------- painel ----------
-// Roda antes de qualquer script do painel:
-// - registra erros desde a primeira linha, para o diagnóstico e a recuperação;
-// - abre sempre em português. O painel quebra ao iniciar com "EN" salvo (a projeção de
-//   12 meses traduz antes de o dicionário existir) e, desde a v3, o app mostra os textos
-//   do painel nas próprias telas, que não têm troca de idioma.
-const SONDA = '<script>window.__errosPainel=[];'
-  + 'try{if(localStorage.getItem("cf-lang")==="en")localStorage.setItem("cf-lang","pt");}catch(e){}'
-  + 'addEventListener("error",function(e){__errosPainel.push((e.message||"erro")+" (linha "+(e.lineno||"?")+")")});'
-  + 'addEventListener("unhandledrejection",function(e){__errosPainel.push("promise: "+((e.reason&&e.reason.message)||e.reason))});'
-  + '<\/script>';
-const comSonda = html => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + SONDA) : SONDA + html);
-// v11.6.5: o valor de um mês que vem informado no app entra na projeção do painel (só no cálculo; lancamentos.js)
-// v12.2.1: o painel novo do Claude mudou o código que o app remenda → a projeção pode ter perdido salário, 13º ou recorrentes
-function avisarRemendos(fora) {
-  estado.remendosFora = fora;
-  if (!fora.length || !estado.github || estado.remendosAvisados === fora.join('|')) return; // só para quem publica, uma vez
-  estado.remendosAvisados = fora.join('|');
-  aviso({ titulo: 'A projeção pode estar incompleta', detalhe: `O painel novo do Claude mudou e o app não conseguiu incluir: ${fora.join(', ')}. Mande o Diagnóstico (menu › Configurações › Suporte) para o Claude.` }, { erro: true, fixo: true });
-}
 // v12.8: as contas do app refeitas por outro caminho (conferencia.js); o que não bate avisa quem publica, uma vez
 function avisarContas() {
   const l = estado.naoBate = conferirNumeros(estado.motor, estado.dados, estado.cart.dados, contexto(estado.dados)), chave = l.map(x => x.id).join('|');
@@ -337,7 +321,6 @@ function avisarContas() {
   estado.contasAvisadas = chave;
   aviso({ titulo: l[0].titulo, detalhe: 'Uma conta do app não bateu. Veja em Plano, no quadro Conferir caixa × carteira, e mande o Diagnóstico (menu › Configurações › Suporte) para o Claude.' }, { erro: true, fixo: true });
 }
-const comConhecidos = html => { try { avisarRemendos(remendosFora(html)); const d = extrairDados(html), d2 = conhecidosNaProjecao(d), h = remendarMotor(html); return d2 === d ? h : aplicarDados(h, d2); } catch { return html; } };
 
 // Categorias editadas (v6.3) ficam no painel (categoriasApp); a cópia no aparelho cobre um painel novo do agente
 // que venha sem elas: o app continua mostrando a lista do Bruno e a devolve ao painel no próximo lançamento.
@@ -350,19 +333,16 @@ function sincronizarCategorias() {
   definirCategorias(doPainel || estado.categoriasCopia);
 }
 
-// Resolve quando as telas do app terminam de ler o painel atual (montarResumo)
+// Resolve quando as telas do app ficam prontas (montarResumo)
 let painelProntoOk = null;
 let painelPronto = Promise.resolve();
 const esperarPainel = () => Promise.race([painelPronto, new Promise(r => setTimeout(r, 15000))]);
 
 // suave: depois de um lançamento — a tela atual fica (sem "carregando") e é redesenhada no lugar, na mesma rolagem
-function mostrarPainel(conteudo, { recarga = false, suave = false, manterFolha = false } = {}) {
+function mostrarPainel(conteudo, { suave = false, manterFolha = false } = {}) {
   estado.conteudo = conteudo;
   if (!painelProntoOk) painelPronto = new Promise(r => { painelProntoOk = r; });
-  if (!recarga) estado.recarregouPainel = false;
-  // Com a tela de bloqueio na frente (ou o app em segundo plano), o Android pausa a página.
-  // Desenhar o painel nesse momento já deixou gráficos e listas em branco no celular,
-  // então ele só começa a carregar depois do desbloqueio, com o app visível.
+  // Com a tela de bloqueio na frente (ou o app em segundo plano) o Android pausa a página: desenha só depois.
   if (estado.travado || document.hidden) {
     estado.painelPendente = true;
     return;
@@ -370,48 +350,26 @@ function mostrarPainel(conteudo, { recarga = false, suave = false, manterFolha =
   estado.painelPendente = false;
   if (!manterFolha) fecharFolha();
   $('tela').hidden = true;
-  const moldura = $('moldura');
-  moldura.hidden = false;
-  // as telas do app cobrem o painel enquanto ele carrega por baixo
-  estado.vista = estado.inicio;
   const r = $('resumo');
   estado.suave = suave && estado.resumoOk && !r.hidden && !!r.querySelector('.app-conteudo');
   if (!estado.suave) r.innerHTML = ESQUELETO;
-  r.hidden = estado.inicio !== 'resumo';
-  // um iframe novo a cada versão: trocar o srcdoc do mesmo iframe empilharia
-  // entradas no histórico e o botão "voltar" do Android passaria a navegar nelas
-  const frame = document.createElement('iframe');
-  frame.title = 'Painel financeiro';
-  frame.addEventListener('load', () => prepararPainel(frame), { once: true });
-  frame.srcdoc = comSonda(comConhecidos(conteudo.html));
-  moldura.replaceChildren(frame);
+  r.hidden = false;
+  setTimeout(() => { if (estado.conteudo === conteudo) montarResumo(); }); // o esqueleto aparece antes das contas
 }
 
-// Painel desenhado pela metade (erro no script ou blocos vazios): recarrega uma vez;
-// se falhar de novo, avisa e guarda o diagnóstico para o menu.
-function painelComProblema(frame) {
-  const w = frame.contentWindow;
-  const doc = frame.contentDocument;
-  const erros = (w && w.__errosPainel) || [];
-  const kpis = doc && doc.getElementById('kpis');
-  const vazio = !!kpis && kpis.children.length === 0;
-  if (!erros.length && !vazio) return false;
-  estado.diagnostico = {
-    quando: new Date().toLocaleString('pt-BR'),
-    erros: erros.length ? erros : ['blocos do painel vazios, sem erro registrado'],
-    tentativa: estado.recarregouPainel ? 2 : 1,
-    tela: `${w?.innerWidth}x${w?.innerHeight}`,
-    visivel: document.visibilityState,
-    app: VERSAO_APP,
-    navegador: navigator.userAgent,
-  };
-  if (!estado.recarregouPainel) {
-    estado.recarregouPainel = true;
-    setTimeout(() => mostrarPainel(estado.conteudo, { recarga: true }), 300);
-  } else {
-    aviso('O painel não carregou por completo.', { acao: { rotulo: 'Ver detalhes', fn: abrirDiagnostico }, erro: true, fixo: true });
-  }
-  return true;
+// O caixa chegou de um jeito que o motor não consegue calcular: diz o que houve e dá saída, em vez de tela vazia
+function telaMotorFalhou(e) {
+  estado.diagnostico = { quando: new Date().toLocaleString('pt-BR'), erro: String(e?.message || e), app: VERSAO_APP, navegador: navigator.userAgent };
+  const t = tela(`
+    <p class="olho">Algo não bateu</p>
+    <h1>Não consegui fazer as contas do caixa</h1>
+    <p class="texto">Os dados estão guardados, nada se perdeu. Busque a versão da família de novo; se continuar, mande o Diagnóstico para o Claude.</p>
+    <button type="button" class="btn prim" id="buscar">Buscar de novo</button>
+    <button type="button" class="btn" id="diag">Ver o Diagnóstico</button>
+    <button type="button" class="link" id="importar">Importar um arquivo</button>`);
+  t.querySelector('#buscar').onclick = async () => { const r = await consultarRemoto(); if (r) aplicarRemoto(r); else aviso('Sem conexão com a versão da família.', { erro: true }); };
+  t.querySelector('#diag').onclick = abrirDiagnostico;
+  t.querySelector('#importar').onclick = escolherArquivo;
 }
 
 // v9.6: fluidez — tempos de abertura e travadas (tarefas de mais de 50 ms) desde que o app abriu; "Medir a fluidez"
@@ -450,8 +408,7 @@ async function abrirDiagnostico() {
     <pre class="diag" id="diagTexto">Lendo…</pre>
     <button type="button" class="btn prim" id="testarPub">Testar publicação</button>
     <button type="button" class="btn" id="medirFluidez">Medir a fluidez (4 s rolando a tela)</button>
-    <button type="button" class="btn" id="copiarDiag">Copiar</button>
-    <button type="button" class="btn" id="recarregar">Recarregar o painel</button>`);
+    <button type="button" class="btn" id="copiarDiag">Copiar</button>`);
   let texto = await textoDiagnostico();
   folha.querySelector('#diagTexto').textContent = texto;
   folha.querySelector('#testarPub').onclick = async () => {
@@ -468,7 +425,6 @@ async function abrirDiagnostico() {
       aviso('Não deu para copiar. Faça um print desta tela.');
     }
   });
-  folha.querySelector('#recarregar').onclick = () => mostrarPainel(estado.conteudo);
   folha.querySelector('#medirFluidez').onclick = async () => {
     fecharFolha();
     await new Promise(ok => setTimeout(ok, 400)); // a folha termina de descer antes de medir
@@ -478,58 +434,28 @@ async function abrirDiagnostico() {
   };
 }
 
-// Coloca o botão do menu do app ao lado do seletor de idioma do painel.
-function prepararPainel(frame) {
-  const doc = frame.contentDocument;
-  if (!doc) return montarResumo(frame);
-  const problema = painelComProblema(frame);
-  if (problema && estado.diagnostico.tentativa === 1) return; // um painel novo já está a caminho
-  if (!problema && estado.recarregouPainel && estado.diagnostico) estado.diagnostico.resolvidoNaRecarga = true;
-  const estilo = doc.createElement('style');
-  estilo.textContent = `
-    .app-menu{display:inline-flex;align-items:center;justify-content:center;width:36px;height:32px;padding:0;border-radius:9px;
-      border:1px solid var(--line-2,rgba(255,255,255,.12));background:rgba(255,255,255,.04);color:var(--chalk,#F2F1F6);cursor:pointer}
-    .app-menu svg{width:18px;height:18px;fill:currentColor}
-    .app-menu.solto{position:fixed;top:12px;right:12px;z-index:50;background:rgba(22,19,40,.85)}`;
-  doc.head.append(estilo);
-  const btn = doc.createElement('button');
-  btn.type = 'button';
-  btn.className = 'app-menu';
-  btn.setAttribute('aria-label', 'Menu do app');
-  btn.setAttribute('data-noi18n', '');
-  btn.innerHTML = icone('menu');
-  btn.addEventListener('click', () => abrirFolha());
-  const alvo = doc.querySelector('.topright');
-  if (alvo) alvo.prepend(btn);
-  else {
-    btn.classList.add('solto');
-    doc.body.append(btn);
-  }
-  montarResumo(frame);
-}
-
-// ---------- App com abas (por cima do painel original) ----------
-function montarResumo(frame) {
-  estado.frame = frame;
+// ---------- App com abas ----------
+function montarResumo() {
   try {
     estado.dados = extrairDados(estado.conteudo.html);
-    estado.motor = feriasNoSalario(lerMotor(frame.contentWindow, frame.contentDocument), estado.dados);
+    // v11.6.5: o valor de um mês que vem informado no app entra na projeção (só no cálculo; os dados não mudam)
+    estado.motor = feriasNoSalario(rodarMotor(conhecidosNaProjecao(estado.dados)), estado.dados);
     sincronizarCategorias();
-    // v8.8: orçamento guardado no aparelho volta se o painel do agente chegou sem ele
+    // v8.8: orçamento guardado no aparelho volta se o caixa do agente chegou sem ele
     if (estado.dados.orcamentos) { estado.orcamentosCopia = estado.dados.orcamentos; banco.gravar('orcamentosCopia', estado.orcamentosCopia).catch(() => {}); }
     else if (estado.orcamentosCopia?.length) estado.dados.orcamentos = estado.orcamentosCopia;
     renderizarApp(history.state?.aba || estado.aba, { remendo: !!estado.suave });
     estado.suave = false;
   } catch (e) {
-    // painel num formato que o app não conhece: fica só o painel original
     console.warn('Telas do app indisponíveis:', e);
     estado.resumoOk = false;
-    aplicarVista('painel');
+    telaMotorFalhou(e);
     painelProntoOk?.();
     painelProntoOk = null;
     return;
   }
   estado.resumoOk = true;
+  estado.diagnostico = null;
   avisarContas();
   // v11.11 (H2): o que mudou desde a última visita neste aparelho (a foto é guardada ao abrir e ao trancar)
   if (!estado.desde && estado.cart.dados) {
@@ -537,7 +463,6 @@ function montarResumo(frame) {
   }
   medidas.tela ??= Math.round(performance.now());
   if (medidas.destrancou && medidas.aposDestrancar == null) medidas.aposDestrancar = Math.round(performance.now() - medidas.destrancou);
-  aplicarVista(history.state?.vista || base());
   mostrarNovidades();
   if (estado.cart.dados) setTimeout(conciliarAgora, 1200); // v9.0
   setTimeout(conferirServidor, 1500); // v12.6: conector ligado? validade do token? depois o fechamento pronto (v9.17)
@@ -592,8 +517,8 @@ function renderizarApp(aba, { remendo = false } = {}) {
   const cabeca = htmlTopoCarvao(numerosDoTopo(estado.aba, estado.motor, estado.dados, estado.cart.dados, new Date()), { esconder: valoresEscondidos() });
   const html = `<div class="app-conteudo v10">${cabeca}<section class="folha-v10">${comMes ? seletorMes(estado.dados, estado.motor, outroMes) : ''}
     <main class="app-aba">${outroMes ? telaDoMes(estado.aba, outroMes, estado.motor, estado.dados, { github: estado.github, hoje: hojeBrasil() }) : htmlAba(estado.aba, estado.motor, estado.dados, {
-      github: estado.github, sub, abertos: estado.abertos, doc: estado.frame?.contentDocument, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesSel: estado.mesSel,
-      docCarteira: estado.cart.frame?.contentDocument, carteira: estado.cart.dados, estimativa: estimativaAtual(), cdiHist: estado.cdiHist?.cdi, gatilhos: valoresGatilhos(),
+      github: estado.github, sub, abertos: estado.abertos, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesSel: estado.mesSel,
+      carteira: estado.cart.dados, estimativa: estimativaAtual(), cdiHist: estado.cdiHist?.cdi, gatilhos: valoresGatilhos(),
       desde: estado.desde, ligados: { itau: !!estado.pluggy, binance: !!estado.binance }, organizar: !!estado.organizarRelance,
     })}</main></section></div>
     ${htmlNavV10(estado.aba, { lancar: !!estado.github })}`;
@@ -615,7 +540,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
     animarNumeros(r, `${estado.aba}/${sub}`);
     return;
   }
-  // depois de um toque num controle do painel: troca o conteúdo sem perder a rolagem
+  // redesenho no lugar: troca o conteúdo sem perder a rolagem
   // nem o campo que está sendo digitado
   const rolagem = r.scrollTop;
   const ativo = document.activeElement;
@@ -629,10 +554,6 @@ function renderizarApp(aba, { remendo = false } = {}) {
   mascarar(r);
   animarNumeros(r, `${estado.aba}/${sub}`);
   r.scrollTop = rolagem;
-  if (campo && !campo.isConnected && campo.dataset.proxy) {
-    const outro = [...r.querySelectorAll('[data-proxy]')].find(e => e.dataset.proxy === campo.dataset.proxy);
-    outro?.focus();
-  }
 }
 
 // Troca os filhos de `velho` pelos de `novo`, mantendo o elemento `ativo` (campo em edição).
@@ -649,32 +570,6 @@ function remendar(velho, novo, ativo) {
       remendar(v, nv, ativo);
     } else v.replaceWith(nv);
   });
-}
-
-// Controles traduzidos do painel (agenda pago/a pagar, simuladores, cenários, conferência):
-// o toque vai para o elemento original no painel escondido, que recalcula tudo; depois o app
-// relê os números e redesenha.
-let timerCampo;
-async function repassar(el, tipo) {
-  const doc = (el.closest('[data-fonte="carteira"]') ? estado.cart.frame : estado.frame)?.contentDocument;
-  let alvo = null;
-  try {
-    alvo = doc?.querySelector(el.dataset.proxy);
-  } catch { /* seletor inválido */ }
-  if (!alvo) return renderizarApp(estado.aba, { remendo: true });
-  if (tipo === 'clique') alvo.click();
-  else {
-    alvo.value = el.value;
-    alvo.dispatchEvent(new Event('input', { bubbles: true }));
-    alvo.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  await new Promise(ok => setTimeout(ok, 30));
-  try {
-    estado.motor = feriasNoSalario(lerMotor(estado.frame.contentWindow, doc), estado.dados);
-  } catch (e) {
-    console.warn('Motor depois do toque:', e);
-  }
-  renderizarApp(estado.aba, { remendo: true });
 }
 
 async function exportarTexto(botao, baixar) {
@@ -766,7 +661,6 @@ function ligarApp(r) {
     if (el.dataset.agenda) return alternarAgenda(el);
     if (el.dataset.agendaItem) return abrirDaAgenda(el.dataset.agendaItem);
     if (el.dataset.agendaCalc !== undefined) return explicarCalculado(el.dataset.agendaCalc);
-    if (el.dataset.proxy === '#btnExport') return abrirLevarClaude();
     if (el.hasAttribute('data-conferir-banco')) return abrirConferirBanco();
     if (el.dataset.compra) return abrirCompra(Number(el.dataset.compra));
     if (el.dataset.conta) return abrirConta(el.dataset.conta);
@@ -799,7 +693,6 @@ function ligarApp(r) {
       if (sub) { estado.sub[aba] = sub; estado.irSecao = `${aba}-${sub}`; }
       return irParaAba(aba);
     }
-    if (el.dataset.proxy) return repassar(el, 'clique');
     if (el.dataset.modelo) return abrirModeloCarteira(el.dataset.modelo === 'fechamento');
     if (el.dataset.importarCarteira !== undefined) return escolherArquivo();
     if (el.hasAttribute('data-copiar')) return exportarTexto(el, false);
@@ -809,7 +702,7 @@ function ligarApp(r) {
   // "Ler mais" e "Ver todos": abre/fecha e lembra (a tela é redesenhada depois de cada toque no painel)
   r.addEventListener('click', e => {
     const el = e.target.closest('[data-alternar]');
-    if (!el || e.target.closest('[data-proxy]')) return;
+    if (!el) return;
     const alvo = el.closest('.pn-longo, .pn-limite');
     const aberto = alvo.classList.toggle('aberto');
     if (aberto) estado.abertos.add(el.dataset.alternar);
@@ -818,15 +711,6 @@ function ligarApp(r) {
   });
   r.addEventListener('change', e => {
     if (e.target.matches('.app-aba input[type=radio]')) encaixarColunas(r); // v11.32: filtros e vistas só de CSS (Próximos, Cartão…) mudam a altura
-    if (e.target.matches('select[data-proxy], input[data-proxy]')) {
-      clearTimeout(timerCampo);
-      repassar(e.target, 'valor');
-    }
-  });
-  r.addEventListener('input', e => {
-    if (!e.target.matches('input[data-proxy]')) return;
-    clearTimeout(timerCampo);
-    timerCampo = setTimeout(() => repassar(e.target, 'valor'), 350);
   });
   // "toggle" não sobe pela árvore: escuta na fase de captura
   r.addEventListener('toggle', e => {
@@ -840,7 +724,7 @@ function ligarApp(r) {
   addEventListener('resize', () => { clearTimeout(timerEncaixe); timerEncaixe = setTimeout(() => encaixarColunas(r), 200); });
 }
 
-// Abas entram no histórico (só quando o app é a tela base), para o "voltar" do Android
+// Abas entram no histórico, para o "voltar" do Android
 // retornar ao Início antes de sair do app.
 // v9.26: de dentro de uma folha (menu, busca) para "aba/sub". Fechar a folha fazia history.back(), que chega depois
 // (assíncrono): trocar de tela antes disso fazia o "voltar" desfazer a troca e a tela antiga reaparecia.
@@ -850,7 +734,7 @@ function irDaFolha(alvo) {
   const [aba, sub] = alvo.split('/');
   if (sub) { estado.sub[aba] = sub; estado.irSecao = `${aba}-${sub}`; }
   const st = history.state;
-  if (!st?.folha || st.vista !== 'resumo' || aba === estado.aba) {
+  if (!st?.folha || aba === estado.aba) {
     fecharFolha();
     return aba === estado.aba ? renderizarApp(aba) : irParaAba(aba);
   }
@@ -864,45 +748,14 @@ function irDaFolha(alvo) {
 function irParaAba(aba) {
   if (aba === estado.aba) return renderizarApp(aba);
   const st = history.state || {};
-  if (base() === 'resumo' && estado.vista === 'resumo') {
-    if (aba === 'inicio') {
-      if (st.aba && st.aba !== 'inicio') return history.back(); // o popstate desenha o Início
-    } else if (st.aba && st.aba !== 'inicio') {
-      history.replaceState({ ...st, aba }, '');
-    } else {
-      history.pushState({ vista: 'resumo', aba }, '');
-    }
-  } else {
+  if (aba === 'inicio') {
+    if (st.aba && st.aba !== 'inicio') return history.back(); // o popstate desenha o Início
+  } else if (st.aba && st.aba !== 'inicio') {
     history.replaceState({ ...st, aba }, '');
+  } else {
+    history.pushState({ aba }, '');
   }
   comTransicao(() => renderizarApp(aba));
-}
-
-// A tela "base" deste aparelho fica no fundo do histórico; a outra entra por cima,
-// para o "voltar" do Android sempre retornar à base.
-const base = () => (estado.resumoOk ? estado.inicio : 'painel');
-
-function aplicarVista(vista) {
-  const nova = estado.resumoOk ? vista : 'painel';
-  const r = $('resumo');
-  if (nova === 'resumo' && r.hidden) r.scrollTop = 0;
-  r.hidden = nova !== 'resumo';
-  estado.vista = nova;
-}
-
-function irPara(vista) {
-  if (vista === estado.vista) return fecharFolha();
-  const st = history.state || {};
-  $('veu').hidden = true;
-  if (vista === base()) {
-    const passos = (st.folha ? 1 : 0) + (st.vista && st.vista !== base() ? 1 : 0);
-    if (passos) history.go(-passos); // o popstate aplica a base
-    else aplicarVista(vista);
-  } else {
-    if (st.folha) history.replaceState({ vista }, '');
-    else history.pushState({ vista }, '');
-    aplicarVista(vista);
-  }
 }
 
 // ---------- persistência ----------
@@ -972,7 +825,7 @@ async function importar(arquivo) {
   if (parcial) return importarParcial(parcial);
   if (ehArquivoCarteira(texto)) return importarCarteira(texto, arquivo.name);
   try {
-    html = lerArquivo(texto, estado.conteudo?.html);
+    html = lerArquivo(texto);
   } catch (e) {
     return aviso(e.message, { erro: true, fixo: true });
   }
@@ -980,7 +833,7 @@ async function importar(arquivo) {
   { let quebrou; try { quebrou = errosNovos(estado.dados, extrairDados(html), 'caixa'); } catch { quebrou = ['o arquivo não tem os dados do caixa (cashflow-data)']; }
     if (quebrou.length) return aviso({ titulo: 'Arquivo não importado', detalhe: `${textoRecusa(quebrou)} Peça ao Claude o arquivo de novo.` }, { erro: true, fixo: true }); }
   // v11.6.5: chegou o mês seguinte — o pago de cada conta que varia entra no histórico e os próximos meses usam a média de 3
-  if (estado.dados) { try { const novo = extrairDados(html), d2 = mediaDasContas(estado.dados, novo); if (d2 !== novo) html = aplicarDados(html, d2); } catch { /* fica o arquivo como veio */ } }
+  if (estado.dados) { try { const novo = extrairDados(html), d2 = mediaDasContas(estado.dados, novo); if (d2 !== novo) html = aplicarDados(d2); } catch { /* fica o arquivo como veio */ } }
   const conteudo = { html: estado.cofre ? patrimonioDaCarteira(html) : html, arquivo: arquivo.name || null, importadoEm: new Date().toISOString() };
   if (!estado.cofre) {
     if (estado.remoto === undefined) await consultarRemoto();
@@ -1109,20 +962,51 @@ function erroGithub(resp) {
   return new Error(msgs[resp.status] || `erro ${resp.status} do GitHub`);
 }
 
-async function enviarGithub(gh, caminho, envelope, mensagem) {
+// v13.0: o título do commit fica legível no GitHub para sempre, sem cifra: nunca leva loja, valor nem nome de lançamento
+// (o que mudou está no histórico do app, dentro do arquivo cifrado). Vale também no conector (worker/mcp.js).
+const TITULO_COMMIT = 'Lastro: dados atualizados pelo app';
+
+// sha: a versão que este envio substitui (null = arquivo novo); sem ele, substitui a que estiver lá
+async function enviarGithub(gh, caminho, envelope, sha) {
   const url = `https://api.github.com/repos/${gh.repo}/contents/${caminho}`;
   const cab = { Authorization: `Bearer ${gh.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-  const atual = await fetch(`${url}?ref=${encodeURIComponent(gh.branch)}`, { headers: cab, cache: 'no-store' });
-  if (!atual.ok && atual.status !== 404) throw erroGithub(atual);
-  const sha = atual.ok ? (await atual.json()).sha : undefined;
-  const corpo = { message: mensagem, content: b64.de(new TextEncoder().encode(JSON.stringify(envelope))), branch: gh.branch, sha };
+  if (sha === undefined) {
+    const atual = await fetch(`${url}?ref=${encodeURIComponent(gh.branch)}`, { headers: cab, cache: 'no-store' });
+    if (!atual.ok && atual.status !== 404) throw erroGithub(atual);
+    if (atual.ok) ({ sha } = await atual.json());
+  }
+  const corpo = { message: TITULO_COMMIT, content: b64.de(new TextEncoder().encode(JSON.stringify(envelope))), branch: gh.branch, ...(sha ? { sha } : {}) };
   const resp = await fetch(url, { method: 'PUT', headers: cab, body: JSON.stringify(corpo) });
   if (!resp.ok) throw erroGithub(resp);
 }
 
+// ---------- v13.0: histórico dos meses fechados, à parte (arquivo.js) ----------
+const CAMINHO_HISTORICO = 'arquivo/historico.enc'; // fora de app/: não vai para o site
+async function lerHistorico(gh, chave) {
+  const r = await fetch(`https://api.github.com/repos/${gh.repo}/contents/${CAMINHO_HISTORICO}?ref=${encodeURIComponent(gh.branch)}`, { headers: { Authorization: `Bearer ${gh.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, cache: 'no-store' });
+  if (r.status === 404) return { sha: null, guardado: null };
+  if (!r.ok) throw erroGithub(r);
+  const j = await r.json();
+  return { sha: j.sha, guardado: await decifrar(JSON.parse(new TextDecoder().decode(b64.para(j.content.replace(/\s/g, '')))), chave) };
+}
+const enviarHistorico = async (gh, guardado, sha) => enviarGithub(gh, CAMINHO_HISTORICO, await cifrar(guardado, estado.cofre.chave, b64.para(estado.cofre.sal), estado.cofre.iteracoes), sha);
+// Uma vez por abertura, em silêncio: primeiro guarda no arquivo; só depois tira do caixa o que ficou guardado. Qualquer
+// falha no meio (sem internet, arquivo com outra senha) deixa o caixa como está e tenta na próxima abertura.
+async function guardarHistorico() {
+  if (estado.historicoVisto || !estado.dados || !itensDoHistorico(estado.dados).length) return;
+  estado.historicoVisto = true;
+  try {
+    const gh = await lerGithub();
+    const { sha, guardado } = await lerHistorico(gh, estado.cofre.chave);
+    const novo = juntarHistorico(guardado, estado.dados);
+    if (novo !== guardado) await enviarHistorico(gh, novo, sha);
+    await aplicarLancamento(cf => semOGuardado(cf, novo), 'Histórico dos meses fechados guardado à parte', { quieto: true });
+  } catch (e) { console.warn('Histórico dos meses fechados:', e); }
+}
+
 // Caixa e carteira num commit só (API Git Data): uma montagem no Cloudflare em vez de duas, e o Rafael recebe os dois
 // juntos. arquivos = [{ caminho, envelope }]. Se o GitHub recusar o caminho novo, quem chama volta ao jeito antigo.
-async function enviarGithubJuntos(gh, arquivos, mensagem) {
+async function enviarGithubJuntos(gh, arquivos, mensagem = TITULO_COMMIT) {
   const git = `https://api.github.com/repos/${gh.repo}/git`;
   const cab = { Authorization: `Bearer ${gh.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   const json = async (url, op = {}) => {
@@ -1189,7 +1073,7 @@ async function anotarPublicacao(ok, erro = '') {
 }
 
 // opcoes (quando chamado pelo app, não pelo menu): { silencioso: sem avisos, devolve true/false e deixa o motivo em
-// estado.publicacao.erro; mensagem: do commit }
+// estado.publicacao.erro }
 async function publicar(opcoes = {}) {
   estado.publicando = true;
   try {
@@ -1227,15 +1111,13 @@ async function publicarAgora(opcoes = {}) {
     aviso('Publicando…', { fixo: true });
   }
   try {
-    const r = resumo(estado.conteudo.html);
-    const mensagem = typeof opcoes.mensagem === 'string' ? opcoes.mensagem : `Painel: ${r.periodoLabel} (dados de ${r.ultimaAtualizacao})`;
     const caixa = estado.origem === 'local' || !silencioso;
     const carteira = !!estado.cart.envelope && estado.cart.origem === 'local';
     await juntarComPublicada(gh, { caixa: estado.origem === 'local', carteira });
     let juntos = false;
     if (caixa && carteira) {
       try {
-        await enviarGithubJuntos(gh, [{ caminho: gh.caminho, envelope: estado.envelope }, { caminho: caminhoCarteira(gh.caminho), envelope: estado.cart.envelope }], mensagem);
+        await enviarGithubJuntos(gh, [{ caminho: gh.caminho, envelope: estado.envelope }, { caminho: caminhoCarteira(gh.caminho), envelope: estado.cart.envelope }]);
         juntos = true;
       } catch (e) {
         if (e.status === 401) throw e; // token vencido: o jeito antigo também falharia
@@ -1245,7 +1127,7 @@ async function publicarAgora(opcoes = {}) {
     if (juntos) {
       estado.cart.origem = 'publicado';
       await banco.gravar('carteiraOrigem', 'publicado');
-    } else if (caixa) await enviarGithub(gh, gh.caminho, estado.envelope, mensagem);
+    } else if (caixa) await enviarGithub(gh, gh.caminho, estado.envelope);
     if (caixa) {
       estado.origem = 'publicado';
       await banco.gravar('origem', 'publicado');
@@ -1276,7 +1158,7 @@ async function juntarComPublicada(gh, { caixa, carteira }) {
     } catch { return null; }
   };
   const partes = [
-    caixa && { arq: 'caixa', caminho: gh.caminho, chaveBase: 'baseCaixa', atual: () => estado.conteudo, ler: extrairDados, gravar: aplicarDados, salvar: c => guardarLocal(c, { suave: true, manterFolha: true }) },
+    caixa && { arq: 'caixa', caminho: gh.caminho, chaveBase: 'baseCaixa', atual: () => estado.conteudo, ler: extrairDados, gravar: (_, d) => aplicarDados(d), salvar: c => guardarLocal(c, { suave: true, manterFolha: true }) },
     carteira && { arq: 'carteira', caminho: caminhoCarteira(gh.caminho), chaveBase: 'baseCarteira', atual: () => estado.cart.conteudo, ler: extrairCarteira, gravar: aplicarCarteira, salvar: guardarCarteira },
   ].filter(Boolean);
   const juntou = [];
@@ -1304,8 +1186,7 @@ async function juntarComPublicada(gh, { caixa, carteira }) {
 }
 
 async function enviarCarteira(gh) {
-  const r = resumoCarteira(estado.cart.conteudo.html);
-  await enviarGithub(gh, caminhoCarteira(gh.caminho), estado.cart.envelope, `Carteira: posição de ${r.data}`);
+  await enviarGithub(gh, caminhoCarteira(gh.caminho), estado.cart.envelope);
   estado.cart.origem = 'publicado';
   await banco.gravar('carteiraOrigem', 'publicado');
 }
@@ -1388,12 +1269,12 @@ async function importarCarteira(texto, nome) {
   const caixa = estado.conteudo && patrimonioDaCarteira(estado.conteudo.html, extrairCarteira(html));
   if (estado.github && caixa && caixa !== estado.conteudo.html) {
     await guardarLocal({ ...estado.conteudo, html: caixa, arquivo: 'patrimônio copiado da carteira', importadoEm: new Date().toISOString() }, { suave: true });
-    await publicar({ mensagem: 'Lastro: carteira nova e patrimônio copiado para o caixa' });
+    await publicar();
   } else if (estado.github) await publicarCarteira();
   else aviso(`Carteira (posição de ${dataCurta(novo.data)}) salva neste aparelho.`, { acao: { rotulo: 'Publicar', fn: publicarCarteira }, duracao: 10000 });
 }
 
-// O painel da carteira roda escondido, como o do cashflow: é o motor das telas da carteira.
+// O painel da carteira roda escondido só para montar o documento de atualização (abrirModeloCarteira).
 function mostrarCarteira(conteudo) {
   estado.cart.conteudo = conteudo;
   if (estado.travado || document.hidden) {
@@ -1426,7 +1307,7 @@ function mostrarCarteira(conteudo) {
     atualizarCotacoes();
     atualizarCdiHist(); // v9.6
   }, { once: true });
-  frame.srcdoc = comSonda(carteiraParaOPainel(conteudo.html));
+  frame.srcdoc = carteiraParaOPainel(conteudo.html);
   $('moldura-carteira').replaceChildren(frame);
 }
 
@@ -1643,7 +1524,6 @@ function menuHtml() {
       <p class="menu-selo">${local ? `${icTom('atencao')}Só neste celular — ainda não foi para a família` : `${icTom('bom')}Versão da família · publicada ${esc(quando)}`}</p>
       <div class="menu-acoes"><button type="button" class="botao-sec" data-acao="atualizar">Buscar atualização</button>${gh && local ? '<button type="button" class="botao-sec" data-acao="publicar">Publicar agora</button>' : ''}</div>
     </section>
-    ${estado.resumoOk && estado.vista === 'painel' ? itemMenu('resumo', 'resumo', 'Voltar ao app', 'Hoje, Mês, Patrimônio e Plano') : ''}
     ${d ? `<p class="grupo">Do dia a dia</p>
     ${itemMenu('extrato', 'lupa', 'Extrato do mês', 'Busca em tudo: contas, cartão e investimentos')}
     ${itemMenu('semana', 'resumo', 'Resumo da semana', 'Quanto saiu nos últimos 7 dias e o que vem aí (aparece sozinho aos domingos)')}
@@ -1686,13 +1566,12 @@ async function configHtml() {
     ${estado.instalar ? itemMenu('instalar', 'instalar', 'Instalar na tela inicial', 'Abre como app, sem barra do navegador') : ''}
     ${DEMO ? '' : estado.github ? `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Token do GitHub', token)}` : `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Configurar publicação', 'Só no celular de quem lança (token do GitHub)')}`}
     <p class="grupo">Suporte</p>
-    ${itemMenu('diagnostico', 'lupa', 'Diagnóstico', estado.diagnostico ? 'Houve um problema ao desenhar o painel' : estado.remendosFora?.length ? 'A projeção pode estar incompleta' : estado.naoBate?.length ? 'Uma conta do app não bateu' : 'Versão, publicação e erros — mande quando algo não funcionar')}
+    ${itemMenu('diagnostico', 'lupa', 'Diagnóstico', estado.diagnostico ? 'Houve um problema nas contas do caixa' : estado.naoBate?.length ? 'Uma conta do app não bateu' : 'Versão, publicação e erros — mande quando algo não funcionar')}
     ${itemMenu('importar', 'importar', 'Importar arquivo', `Caixa ou carteira (.html ou .json)${estado.github ? ' — e já publica' : ''}`)}
     ${estado.github ? itemMenu('publicar', 'publicar', 'Publicar de novo', 'Reenvia a versão atual para a família') : ''}
     ${estado.github && estado.cart.dados ? itemMenu('modeloParcial', 'documento', 'Documento da carteira (parcial)', 'Só sem o conector: para colar na conversa do Claude') : ''}
     ${estado.github && estado.cart.dados ? itemMenu('modeloFechamento', 'documento', 'Documento da carteira (fechamento)', 'Só sem o conector: para colar na conversa do Claude') : ''}
     ${estado.conteudo ? itemMenu('paineisTeste', 'enviar', 'Baixar os painéis para testes', 'Os dois painéis vão para Downloads, para o Claude Code testar') : ''}
-    ${estado.resumoOk && estado.vista === 'resumo' ? itemMenu('painel', 'resumo', 'Ver o arquivo do agente', 'O painel como o agente gerou — só para conferência') : ''}
     <div class="zona-perigo"><p class="grupo">Zona de perigo</p>
     ${DEMO ? itemMenu('recomecar', 'atualizar', 'Recomeçar a demonstração', 'Volta tudo ao começo, com os dados de hoje') : itemMenu('sair', 'sair', 'Apagar dados deste aparelho', 'Pede a senha da família de novo', 'perigo')}</div>
     <p class="versao">app v${VERSAO_APP}</p>`;
@@ -1706,8 +1585,6 @@ async function abrirConfiguracoes({ rolagem = 0 } = {}) {
 
 function ligarMenu(folha) {
   const acoes = {
-    resumo: () => irPara('resumo'),
-    painel: () => irPara('painel'),
     feedback: () => abrirFeedback(),
     extrato: () => abrirExtrato(),
     semana: () => abrirResumoSemana(),
@@ -1925,12 +1802,11 @@ function apagarDaMemoria() {
   limparESe(); // v12.0: o "e se" digitado não fica na memória
   fecharFolha();
   $('aviso').hidden = true;
-  $('moldura').replaceChildren();
   $('moldura-carteira').replaceChildren();
   $('resumo').replaceChildren();
   $('tela').hidden = true;
   $('tela').replaceChildren();
-  Object.assign(estado, { conteudo: null, frame: null, motor: null, dados: null, resumoOk: false, painelPendente: false });
+  Object.assign(estado, { conteudo: null, motor: null, dados: null, resumoOk: false, painelPendente: false, historicoVisto: false });
   Object.assign(estado.cart, { conteudo: null, frame: null, dados: null, pendente: false });
   estado.cofre?.bruta?.fill(0);
   estado.cofre = null;
@@ -2176,7 +2052,7 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
     banco.gravar('orcamentosCopia', estado.orcamentosCopia).catch(() => {});
     if (r.cart) { estado.metasCopia = r.cart.metas || null; banco.gravar('metasCopia', estado.metasCopia).catch(() => {}); }
     if (r.cart?.fichas_ativos) { estado.fichasCopia = r.cart.fichas_ativos; banco.gravar('fichasCopia', estado.fichasCopia).catch(() => {}); }
-    await guardarLocal({ ...base, html: aplicarDados(base.html, r.cf), arquivo: 'lançamento no app', importadoEm: new Date().toISOString() }, { suave: true, manterFolha: quieto });
+    await guardarLocal({ ...base, html: aplicarDados(r.cf), arquivo: 'lançamento no app', importadoEm: new Date().toISOString() }, { suave: true, manterFolha: quieto });
     const lista = (await banco.ler('desfazer')) || [];
     lista.push({ quando: new Date().toISOString(), rotulo, antes, depois: estado.envelope.publicadoEm, ...(cartMudou ? { cartAntes, cartDepois: estado.cart.envelope.publicadoEm } : {}) });
     await banco.gravar('desfazer', lista.slice(-MAX_DESFAZER));
@@ -2189,7 +2065,7 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
   // v11.28: o envio para a família é automático e só aparece se falhar (faixa "Aguardando envio" ou aviso com Corrigir)
   const desfazer = { rotulo: 'Desfazer', fn: desfazerUltimo };
   if (!quieto) aviso({ titulo: rotulo, detalhe: ['Salvo', extra].filter(Boolean).join(' · ') }, { tom: 'ok', barra: true, acao: outra ? [{ rotulo: 'Lançar outra', fn: outra }, desfazer] : desfazer, duracao: outra ? 8000 : 6000 });
-  agendarEnvio(rotulo);
+  agendarEnvio();
 }
 
 // ---------- v8.11: envio em fila ----------
@@ -2198,10 +2074,9 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
 // mostra o selo "Aguardando envio". Erro que precisa do Bruno (token, configuração) aparece na hora, com Corrigir.
 const ESPERA_ENVIO = 3000;
 const ESPERAS_REENVIO = [30, 60, 120, 300, 600];
-const envio = { timer: null, tentativas: 0, rotulos: [] };
+const envio = { timer: null, tentativas: 0 };
 const precisaDoBruno = erro => /token|configurad|permiss|repositório|mês novo/i.test(erro || '');
-function agendarEnvio(rotulo, atraso = ESPERA_ENVIO) {
-  if (rotulo) envio.rotulos.push(rotulo);
+function agendarEnvio(atraso = ESPERA_ENVIO) {
   clearTimeout(envio.timer);
   envio.timer = setTimeout(enviarFila, atraso);
 }
@@ -2210,19 +2085,16 @@ function agendarEnvio(rotulo, atraso = ESPERA_ENVIO) {
 function retomarEnvio(atraso) {
   const local = estado.origem === 'local' || estado.cart.origem === 'local';
   if (!estado.github || !local || estado.travado || precisaDoBruno(estado.publicacao?.erro)) return;
-  agendarEnvio(null, atraso);
+  agendarEnvio(atraso);
 }
 async function enviarFila() {
   envio.timer = null;
   if (estado.travado || !estado.conteudo) return; // trancado: retomarEnvio manda ao destrancar
-  const rotulos = envio.rotulos.slice();
-  const mensagem = rotulos.length > 1 ? `Lastro: ${rotulos.length} lançamentos — ${rotulos.slice(0, 3).join('; ')}${rotulos.length > 3 ? '…' : ''}` : `Lastro: ${rotulos[0] || 'lançamentos pendentes deste celular'}`;
   // na mesma fila dos lançamentos: nunca envia enquanto outro lançamento está sendo salvo
-  const vez = filaLancamentos.then(() => publicar({ silencioso: true, mensagem }));
+  const vez = filaLancamentos.then(() => publicar({ silencioso: true }));
   filaLancamentos = vez.catch(() => {});
   const ok = await vez.catch(() => false);
   if (ok) {
-    envio.rotulos.splice(0, rotulos.length);
     envio.tentativas = 0;
     return; // v11.28: deu certo = silêncio (o Bruno: "tudo tem que ser o mais automático possível")
   }
@@ -2231,7 +2103,7 @@ async function enviarFila() {
     return;
   }
   envio.tentativas++;
-  if (!envio.timer) agendarEnvio(null, ESPERAS_REENVIO[Math.min(envio.tentativas, ESPERAS_REENVIO.length) - 1] * 1000);
+  if (!envio.timer) agendarEnvio(ESPERAS_REENVIO[Math.min(envio.tentativas, ESPERAS_REENVIO.length) - 1] * 1000);
   marcarPendencias();
 }
 
@@ -2406,7 +2278,7 @@ function notaAgendamento(data, hoje, entrada = false) {
   if (!data || data <= hoje) return '';
   const mes = data.slice(0, 7);
   if (mes === estado.dados.periodo) return `Agendado: entra como a pagar no dia ${data.slice(8, 10)} e aparece nas Próximas contas.`;
-  if (entrada) return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: o Claude inclui quando o mês abrir. Aviso: a projeção de 12 meses do painel ainda não soma entradas avulsas.`;
+  if (entrada) return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: já conta na projeção, e o Claude inclui quando o mês abrir.`;
   return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: nada sai neste mês. Aparece no Mês, ao escolher o mês dela, e na projeção.`;
 }
 
@@ -2683,6 +2555,7 @@ async function conferirServidor() {
       if (st.tokenVence) await banco.gravar('tokenVence', st.tokenVence);
     } catch { /* sem rede: fica o que o aparelho já sabia */ }
   }
+  if (!DEMO && estado.github && semPedir) guardarHistorico();
   return buscarRascunhos();
 }
 
@@ -2781,7 +2654,7 @@ async function desfazerFechamento() {
     if (a.envelope) await guardarLocal(await decifrar(a.envelope, estado.cofre.chave));
     await banco.apagar('antesDoFechamento');
     estado.fechamentoAplicado = null;
-    await publicar({ mensagem: 'Lastro: fechamento desfeito' });
+    await publicar();
   } catch (err) { aviso(`Não deu para desfazer: ${err.message}`, { erro: true, fixo: true }); }
 }
 
@@ -2846,7 +2719,7 @@ function patrimonioDaCarteira(html, cart = estado.cart.dados) {
     const cf = extrairDados(html);
     const antes = JSON.stringify(cf.patrimonio);
     copiarPatrimonio(cf, cart, hojeBrasil());
-    return JSON.stringify(cf.patrimonio) === antes ? html : aplicarDados(html, cf);
+    return JSON.stringify(cf.patrimonio) === antes ? html : aplicarDados(cf);
   } catch (e) {
     console.warn('Patrimônio da carteira:', e);
     return html;
@@ -2900,7 +2773,7 @@ function abrirDaAgenda(ref) {
 function explicarCalculado(nome) {
   abrirFolha(`
     <h2>${esc(nome || 'Item da agenda')}</h2>
-    <p class="texto">Esse valor o painel do agente calcula sozinho — não é uma conta guardada, por isso não dá para editar nem excluir aqui.</p>
+    <p class="texto">Esse valor o app calcula sozinho — não é uma conta guardada, por isso não dá para editar nem excluir aqui.</p>
     <p class="texto">Para mudar ou tirar, peça ao Claude no próximo fechamento do mês (menu → Levar para o Claude).</p>`);
 }
 
@@ -2990,9 +2863,8 @@ async function textoDiagnostico() {
     carteira: { origem: estado.cart.origem, versaoAqui: estado.cart.envelope?.publicadoEm || null, versaoPublicada: remCart?.publicadoEm || null, carregada: !!estado.cart.dados },
     desfazer: ((await banco.ler('desfazer')) || []).length,
     ultimosLancamentos: hist,
-    painel: estado.diagnostico || 'sem erros',
+    motor: estado.diagnostico || 'sem erros',
     contasQueNaoBatem: (estado.naoBate || []).map(x => x.id), // v12.8: sem valores (conferencia.js)
-    remendosDoMotorFora: estado.remendosFora || [], // v12.2.1: ver remendosFora (painel.js)
     // v9.6: abertura e fluidez (tempos em ms desde que o app começou a abrir)
     abertura: {
       tipo: performance.getEntriesByType?.('navigation')?.[0]?.type || null,
@@ -3227,7 +3099,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '12.9.0';
+const VERSAO_PROJETO = '13.0.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
@@ -3351,7 +3223,7 @@ async function abrirConector() {
   });
 }
 
-// v9.7: os dois painéis (HTML do agente, com os dados) para o Claude Code rodar a bateria de testes do app
+// v9.7: os dois painéis (com os dados) para o Claude Code rodar a bateria de testes do app
 // v9.12.4: baixa direto (Bruno, 14/11: no celular só compartilhava e não dava para guardar o arquivo). Os dois vão
 // para a pasta Downloads; Compartilhar fica no aviso, como alternativa.
 async function mandarPaineis() {
@@ -3781,7 +3653,7 @@ async function desfazerUltimo() {
     cartDe: conteudoCart ? estado.cart.envelope.publicadoEm : eq?.cartDe,
     cartEquivale: conteudoCart ? reg.cartAntes.publicadoEm : eq?.cartEquivale,
   });
-  const ok = await publicar({ silencioso: true, mensagem: `Lastro: desfeito — ${reg.rotulo}` });
+  const ok = await publicar({ silencioso: true });
   if (ok) aviso({ titulo: `Desfeito: ${reg.rotulo}`, detalhe: 'Voltou como estava · enviado para a família' }, { tom: 'ok', barra: true });
   else aviso({ titulo: `Desfeito só neste celular: ${reg.rotulo}`, detalhe: `Não publicou: ${estado.publicacao?.erro || 'sem conexão'}.` }, { erro: true, fixo: true, acao: { rotulo: 'Corrigir', fn: resolverPendencia } });
 }
@@ -3834,7 +3706,6 @@ function prepararAmbiente() {
     const daFolha = voltouDaFolha() || !$('veu').hidden;
     $('veu').hidden = true;
     if (daFolha || !estado.conteudo) return;
-    aplicarVista(e.state?.vista || base());
     const aba = e.state?.aba || 'inicio';
     if (e.state?.sub) estado.sub = { ...e.state.sub };
     if (estado.resumoOk && aba !== estado.aba) renderizarApp(aba);
@@ -3903,7 +3774,6 @@ async function iniciar() {
   estado.jaUsava = !!estado.envelope; // v8.6: aparelho que já tinha dados antes desta abertura vê as novidades
   // pede ao Android para não apagar os dados do app quando faltar espaço
   navigator.storage?.persist?.().catch(() => {});
-  // v3: o app substitui o painel original — a escolha antiga "abrir no painel" (chave 'inicio') não é mais lida
   // fase B: sempre abre trancado; aparelho da v4 passa antes pela tela "Proteja o Lastro"
   if (protegido(estado.salvo)) {
     // v9.6: recarregado pelo Android menos de 1 minuto depois de sair → volta sem pedir a digital
@@ -3940,22 +3810,20 @@ async function iniciar() {
   prepararAvisos();
 }
 
-// Lastro Demo (vitrine): cada abertura gera a família fictícia do dia (app/demo/gerar.js) dentro dos moldes dos painéis.
+// Lastro Demo (vitrine): cada abertura gera a família fictícia do dia (app/demo/gerar.js) e o molde do painel da carteira.
 // Sem senha, sem trava, sem GitHub: publicar só confirma na tela. Recomeçar = abrir de novo.
 async function iniciarDemo() {
   document.documentElement.classList.add('demo');
   await banco.limpar().catch(() => {});
   const { gerarDemo } = await import('./demo/gerar.js');
   const { cf, cart } = gerarDemo(hojeBrasil());
-  const encaixar = async (arquivo, id, dados) => (await (await fetch(arquivo)).text())
-    .replace(new RegExp(`(<script[^>]*id="${id}"[^>]*>)[\\s\\S]*?(</script>)`), (_, a, b) => a + JSON.stringify(dados).replace(/<\//g, '<\\/') + b);
   const bruta = crypto.getRandomValues(new Uint8Array(32)), sal = novoSal(); // chave só desta abertura
   estado.cofre = { chave: await importarChave(bruta), bruta, sal: b64.de(sal), iteracoes: ITERACOES, senha: null, token: 'demo' };
   estado.github = true;
-  const html = await encaixar('demo/molde-caixa.html', 'cashflow-data', cf);
+  const html = aplicarDados(cf);
   await salvarEnvelope(await cifrar({ html, arquivo: 'demonstração' }, estado.cofre.chave, sal, ITERACOES), 'publicado');
   mostrarPainel({ html, arquivo: 'demonstração' });
-  await guardarCarteira({ html: await encaixar('demo/molde-carteira.html', 'carteira-data', cart), arquivo: 'demonstração' });
+  await guardarCarteira({ html: aplicarCarteira(await (await fetch('demo/molde-carteira.html')).text(), cart), arquivo: 'demonstração' });
   estado.cart.origem = 'publicado';
   let viu = false;
   try { viu = !!localStorage.getItem('lastro-tour'); } catch { /* sem armazenamento */ }

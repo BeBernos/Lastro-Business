@@ -13,14 +13,17 @@
 import { b64, cifrar, decifrar, importarChave, salDo } from '../app/cofre.js';
 import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial, conferirGravacaoCarteira, errosNovos, textoRecusa } from '../app/parcial.js';
 import { anotar } from '../app/lancamentos.js';
+import { aplicarDados, extrairDados } from '../app/painel.js';
+import { aplicarCarteira, extrairCarteira } from '../app/carteira.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
-const VERSAO = '12.6.0'; // a do app: sobe junto (revisão de 18/12)
-const ARQ = { caixa: { re: /(<script[^>]*id=["']cashflow-data["'][^>]*>)([\s\S]*?)(<\/script>)/i }, carteira: { re: /(<script[^>]*id=["']carteira-data["'][^>]*>)([\s\S]*?)(<\/script>)/i } };
+const VERSAO = '13.0.0'; // a do app: sobe junto (o rodar.mjs confere)
+const TITULO_COMMIT = 'Lastro: dados atualizados pelo conector'; // neutro: o título não é cifrado (v13.0)
+const ARQ = { caixa: { ler: extrairDados, gravar: (_, d) => aplicarDados(d) }, carteira: { ler: extrairCarteira, gravar: aplicarCarteira } };
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const hojeBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const caminhoDe = (cfg, qual) => (qual === 'caixa' ? cfg.caminho : cfg.caminho.replace(/[^/]*$/, 'carteira.enc'));
+const caminhoDe = (cfg, qual) => (qual === 'historico' ? 'arquivo/historico.enc' : qual === 'caixa' ? cfg.caminho : cfg.caminho.replace(/[^/]*$/, 'carteira.enc'));
 
 // ---------- GitHub ----------
 const gh = (cfg, token = cfg.token) => async (caminho, op = {}) => {
@@ -60,9 +63,7 @@ async function abrir(cfg, qual) {
   const envelope = await lerEnvelope(cfg, qual);
   const chave = await importarChave(b64.para(cfg.chave));
   const conteudo = await decifrar(envelope, chave);
-  const m = conteudo.html?.match(ARQ[qual].re);
-  if (!m) throw new Error(`o arquivo da ${qual} publicado não tem os dados`);
-  return { envelope, conteudo, chave, dados: JSON.parse(m[2]) };
+  return { envelope, conteudo, chave, dados: qual === 'historico' ? conteudo : ARQ[qual].ler(conteudo.html || '') };
 }
 
 // Um commit só com o arquivo novo (mesmo caminho do celular: ref → árvore → commit → ref), refeito uma vez se outro
@@ -194,7 +195,7 @@ Use-o no lugar dos arquivos anexados: nos modos PLANO, PESQUISA e na análise do
 1. ler_resumo dá o mês, as contas, a fatura, o patrimônio e o plano; ler_dados traz campos inteiros (caixa ou carteira).
 2. formato_escrita diz o que dá para gravar e como.
 3. gravar com so_validar=true; mostre ao Bruno o que vai mudar e só grave (so_validar=false) depois do "pode gravar" dele.
-4. No fechamento do mês E em qualquer ajuste que gravar não aceita (valor, data ou status de uma conta, conta nova ou tirada, posição de um ativo), use fechamento com mudancas só no que muda: fica como rascunho até o Bruno tocar em Aplicar no app. Nunca peça para ele mudar à mão no app o que você pode deixar pronto assim (mudança no desenho do painel continua com arquivo).
+4. No fechamento do mês E em qualquer ajuste que gravar não aceita (valor, data ou status de uma conta, conta nova ou tirada, posição de um ativo), use fechamento com mudancas só no que muda: fica como rascunho até o Bruno tocar em Aplicar no app. Nunca peça para ele mudar à mão no app o que você pode deixar pronto assim.
 5. O Bruno não precisa dizer o modo (CAIXA, CARTEIRA, PLANO, PESQUISA): descubra pelo que ele pede e siga as regras daquele modo.
 6. Toda análise da carteira é 360 (regra do Bruno): cenário do dia pesquisado na internet (Copom/Selic, Fed, fiscal, IPCA, dólar, juros futuros, Ibovespa, IFIX, bolsas lá fora, ouro, cripto), como a carteira foi, cada ativo linha por linha (foi bem ou mal e por quê), o efeito no plano, o que fazer (sempre com onde pôr a sobra do mês, ou de onde resgatar, olhando o caixa do ler_resumo) e o veredito final (promissor, cautela ou ruim: a carteira está indo bem ou não). Vai no campo analise_mercado (formato_escrita mostra o formato); faltou algo, gravar e fechamento recusam e dizem o que falta.`;
 
@@ -211,8 +212,8 @@ const FERRAMENTAS = [
   },
   {
     name: 'ler_dados',
-    description: 'Campos inteiros do JSON do caixa (cashflow-data) ou da carteira (carteira-data), no formato do painel. Sem "campos", lista os campos que existem e o tamanho de cada um.',
-    inputSchema: { type: 'object', properties: { arquivo: { type: 'string', enum: ['caixa', 'carteira'] }, campos: { type: 'array', items: { type: 'string' } } }, required: ['arquivo'] },
+    description: 'Campos inteiros do JSON do caixa (cashflow-data) ou da carteira (carteira-data). Sem "campos", lista os campos que existem e o tamanho de cada um. arquivo "historico" = as mudanças dos meses já fechados, guardadas à parte: "campos" são os meses (ex.: ["2026-10"]).',
+    inputSchema: { type: 'object', properties: { arquivo: { type: 'string', enum: ['caixa', 'carteira', 'historico'] }, campos: { type: 'array', items: { type: 'string' } } }, required: ['arquivo'] },
   },
   {
     name: 'formato_escrita',
@@ -318,9 +319,9 @@ async function gravar(cfg, { arquivo, campos, resumo, so_validar }) {
   if (so_validar) return { valido: true, vai_mudar: antesDepois, ...(estrategia.length ? { estrategia_muda: estrategia } : {}), ignorados, historico: rotulo, proximo_passo: 'Mostre ao Bruno e chame gravar de novo com so_validar=false depois do "pode gravar".' };
   if (arquivo === 'caixa') anotar(dados, hojeBR(), `[app] ${rotulo}`);
   if (arquivo === 'carteira') (dados.meta_arquivo ||= {}).alterado_app = hojeBR();
-  const html = atual.conteudo.html.replace(ARQ[arquivo].re, (_, abre, _v, fecha) => abre + JSON.stringify(dados).replace(/<\//g, '<\\/') + fecha);
+  const html = ARQ[arquivo].gravar(atual.conteudo.html, dados);
   const envelope = await cifrar({ ...atual.conteudo, html }, atual.chave, salDo(atual.envelope), atual.envelope.kdf.iteracoes);
-  const sha = await publicar(cfg, [{ caminho: caminhoDe(cfg, arquivo), envelope }], `Lastro: ${rotulo} (conector)`);
+  const sha = await publicar(cfg, [{ caminho: caminhoDe(cfg, arquivo), envelope }], TITULO_COMMIT);
   return { gravado: true, mudou, ...(estrategia.length ? { estrategia_mudou: estrategia } : {}), ignorados, commit: sha, aviso: 'Chega no app em 1 a 5 minutos (o site é remontado a cada envio).' };
 }
 
@@ -372,7 +373,12 @@ async function chamar(cfg, nome, args = {}, armazem = null) {
     return { hoje: hojeBR(), caixa: resumoCaixa(cx.dados), carteira: ct ? resumoCarteira(ct.dados) : null, ...(ct?.rascunho ? { rascunho_do_fechamento: AVISO_RASCUNHO } : {}), campos_do_caixa: Object.keys(cx.dados), campos_da_carteira: ct ? Object.keys(ct.dados) : [] };
   }
   if (nome === 'ler_dados') {
-    if (!ARQ[args.arquivo]) throw new Error('arquivo tem de ser "caixa" ou "carteira"');
+    if (args.arquivo === 'historico') { // v13.0: mês → o que mudou nele (app/arquivo.js)
+      const meses = {};
+      for (const i of (await abrir(cfg, 'historico').catch(e => { if (e.status === 404) return null; throw e; }))?.dados.itens || []) (meses[i.mes] ||= []).push(...[].concat(i.valor));
+      return Object.fromEntries((args.campos?.length ? args.campos : Object.keys(meses)).map(m => [m, args.campos?.length ? meses[m] || '(nada guardado)' : tamanho(meses[m])]));
+    }
+    if (!ARQ[args.arquivo]) throw new Error('arquivo tem de ser "caixa", "carteira" ou "historico"');
     const { dados, rascunho } = args.arquivo === 'carteira' ? await carteiraAtual(cfg, armazem) : await abrir(cfg, args.arquivo);
     const extra = rascunho ? { rascunho_do_fechamento: AVISO_RASCUNHO } : {};
     if (!args.campos?.length) return { ...Object.fromEntries(Object.entries(dados).map(([k, v]) => [k, tamanho(v)])), ...extra };

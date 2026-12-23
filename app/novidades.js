@@ -2,6 +2,13 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '13.0.0': [
+    ['As contas agora são do app', 'Saldo de cada dia, fatura, próximos 12 meses e 5 anos eram calculados por um código que vinha dentro do arquivo do Claude. Agora vivem no próprio app, conferidos número a número com o jeito antigo. Uma mudança do Claude no arquivo não consegue mais estragar a projeção.', 'melhoria'],
+    ['Abre e salva mais leve', 'O arquivo do caixa que vai e volta entre os celulares ficou oito vezes menor: saiu dele o código antigo e a lista de mudanças dos meses já fechados.', 'melhoria'],
+    ['Nada foi apagado', 'O histórico dos meses fechados fica guardado num arquivo cifrado à parte, com a mesma senha da família. O Claude ainda consegue ler quando você perguntar de um mês antigo.', 'melhoria'],
+    ['Mais privacidade no GitHub', 'O nome de cada envio levava a loja e o valor em texto aberto. Agora é sempre o mesmo texto, sem nada de vocês.', 'correcao'],
+    ['Alertas iguais no Hoje e no Plano', 'O Hoje contava um alerta que o Plano não mostrava. Agora são os mesmos nos dois.', 'correcao'],
+  ],
   '12.9.0': [
     ['Conta vencida não some mais', 'O que passou do dia e ninguém marcou como pago aparece primeiro no Hoje e em Mês › Próximos, em vermelho, com o dia em que venceu. O mesmo vale para dinheiro que era para ter entrado.', 'correcao'],
     ['Plano e contas ligados', 'Marcar um passo do plano como feito paga a conta dele, e pagar a conta conclui o passo. Tocar no passo abre a conta ou as Decisões do Plano.', 'melhoria'],

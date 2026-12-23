@@ -127,7 +127,7 @@ export function abrirTrazerAparelho() {
 export async function abrirFeedback() {
   const lista = (await banco.ler('feedback').catch(() => null)) || [];
   const r = $('resumo');
-  const tela = estado.vista === 'resumo' ? r.querySelector('.abas .aba.on span')?.textContent || r.querySelector('.topo-oi b')?.textContent || '' : 'painel original';
+  const tela = r.querySelector('.abas .aba.on span')?.textContent || r.querySelector('.topo-oi b')?.textContent || '';
   const pendentes = lista.filter(f => !f.enviado);
   const folha = abrirFolha(`
     <h2>Ideias e feedback</h2>

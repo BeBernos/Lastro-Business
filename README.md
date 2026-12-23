@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-11.6-7C9CFF?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-257%20regression%20%2B%2062%20e2e-7C9CFF?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-13.0-7C9CFF?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-256%20regression%20%2B%2063%20e2e-7C9CFF?style=flat-square">
   <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-7C9CFF?style=flat-square">
   <img alt="encryption" src="https://img.shields.io/badge/encryption-AES--256--GCM-FF8A6B?style=flat-square">
   <img alt="PWA" src="https://img.shields.io/badge/PWA-offline--first-7C9CFF?style=flat-square">
@@ -19,7 +19,7 @@
 # Lastro
 
 **Lastro is a mobile-first personal finance app (PWA) that puts a family's bank account, credit card and investment portfolio
-in one place. An AI analyst (Claude) does the heavy thinking once a month; end-to-end encryption means no server ever sees a
+in one place. An AI analyst (Claude) closes the month and writes the analyses; the app does the math itself; end-to-end encryption means no server ever sees a
 number.**
 
 It was built for a real family and has been used every day since October 2026. The owner logs card purchases in two taps
@@ -27,9 +27,9 @@ It was built for a real family and has been used every day since October 2026. T
 the AI closes the books, checks the investment plan and writes the analyses.
 
 **At a glance**
-- **83 releases** with release notes, used daily since Oct 2026
-- **~18,000 lines, zero dependencies** — plain JavaScript, no framework, no build step
-- **257 regression + 62 end-to-end checks** (Playwright) and 59 unit-test files, run before every release
+- **142 releases** with release notes, used daily since Oct 2026
+- **~20,000 lines, zero dependencies** — plain JavaScript, no framework, no build step
+- **256 regression + 63 end-to-end checks** (Playwright) and 100+ unit-test files, run on every pull request
 - **AES-256-GCM on the phone**, key sealed by the fingerprint (WebAuthn PRF) — GitHub and Cloudflare only see ciphertext
 
 > The live demo runs with a **fictitious family** (Marina, Rafael, Theo and Mia the cat) generated on the fly, with dates
@@ -39,22 +39,22 @@ the AI closes the books, checks the investment plan and writes the analyses.
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/img/tour.gif" width="300" alt="Tour of the four tabs: Today, Month, Net worth and Plan, tapping numbers to open the why"></td>
+    <td align="center" width="50%"><img src="docs/img/tour.gif" width="300" alt="Tour of the five tabs: Today, Month, Net worth, Plan and More, opening a number to see the why"></td>
     <td align="center" width="50%"><img src="docs/img/lancar.gif" width="300" alt="Logging a card purchase: the free-to-spend number drops right away"></td>
   </tr>
   <tr>
-    <td align="center"><b>The four tabs</b><br><sub>Today → the why behind the number → Month (calendar, line, 12 months) → Net worth (map by asset class) → Plan (decisions)</sub></td>
-    <td align="center"><b>Logging a purchase</b><br><sub>＋ → Card → amount and category → saved. "Free to spend" drops from R$ 1,603 to R$ 1,548 on the spot, then syncs, encrypted, to the family.</sub></td>
+    <td align="center"><b>The five tabs</b><br><sub>Today → the why behind the number → Month (calendar, line, 12 months) → Net worth (map by asset class) → Plan (decisions) → More (tools)</sub></td>
+    <td align="center"><b>Logging a purchase</b><br><sub>＋ → Card → amount and category → saved. "Free to spend" drops from R$ 2,926 to R$ 2,871 on the spot, then syncs, encrypted, to the family.</sub></td>
   </tr>
 </table>
 
 ## What it does
 
-<p align="center"><img src="docs/img/abas-en.png" alt="The four tabs: Today, Month, Net worth and Plan" width="100%"></p>
+<p align="center"><img src="docs/img/abas-en.png" alt="The five tabs: Today, Month, Net worth, Plan and More" width="100%"></p>
 
 - **Today** — a morning briefing. The big number is what is *truly* free to spend until the card bill closes (after bills
   and the plan's investments are set aside), a one-line read of the month, up to three things to do today, the pace of
-  discretionary spending against the line that ends at the limit, and the next days.
+  discretionary spending against the line that ends at the limit, and the next days — overdue bills first.
 - **Month** — bank account and card together. A balance calendar that flags overdraft days before they happen (and suggests
   moving the card's due date when that is the cause), a daily line and 12 months ahead, the month in three buckets (fixed,
   free, surplus), and filters for upcoming bills (one-tap *paid*), the card bill, categories with budgets that warn early,
@@ -63,9 +63,10 @@ the AI closes the books, checks the investment plan and writes the analyses.
   (redemptions, contributions, market), what the portfolio is worth *today* from live public quotes, the projection with
   milestones you can toggle, dividends, goals and the twice-a-year fund tax (*come-cotas*) reminder.
 - **Plan** — the monthly review (savings rate, net worth, months of reserve, card usage, spending pace), where the surplus
-  goes and whether it fits next month's cash, goals as "pots", plan steps on a timeline (Now · This week · Later) and what
-  the AI noticed.
-- **More** (v12) — tools to act: a target so the salary alone pays the month (and where to cut), where to put the surplus
+  goes and whether it fits next month's cash, goals as "pots" (one that pays from the account already shows up in the
+  projection), plan steps on a timeline (Now · This week · Later) — paying the bill ticks the step — and what is worth a look.
+- **Summary · Details** — Month, Net worth and Plan each have a switch at the top: the summary to decide, the details to dig.
+- **More** — tools to act: a target so the salary alone pays the month (and where to cut), where to put the surplus
   according to the strategy (or where to redeem from), a "what if" that redoes the projection instantly (new job, no bonus,
   invest more), last month's recap with a single action, and the card limit — which the ＋ also shows before each purchase.
 - **Logging** — two taps from the ＋, or paste one or several bank SMS at once (installments, refunds and duplicates are
@@ -74,27 +75,30 @@ the AI closes the books, checks the investment plan and writes the analyses.
 
 ### Every number explains itself
 
-<p align="center"><img src="docs/img/detalhes-en.png" alt="Drawers: truly free to spend, future card bills, map by asset class and plan decisions" width="100%"></p>
+<p align="center"><img src="docs/img/detalhes-en.png" alt="Drawers: spending pace, one day of the month, the details of the card bill and an asset class against its target" width="100%"></p>
 
 Tap any number and a drawer opens with the math behind it — no new screen, no jargon.
 
 ## How it works
 
-<p align="center"><img src="docs/img/arquitetura-en.png" alt="Architecture: the PWA, the AI-written engine, GitHub, the Cloudflare Worker, Claude and public market data" width="100%"></p>
+<p align="center"><img src="docs/img/arquitetura-en.png" alt="Architecture: the PWA, the calculation engine, GitHub, the Cloudflare Worker, Claude and public market data" width="100%"></p>
 
-Lastro is built around one unusual idea — **the AI's monthly dashboard is the calculation engine** — and one hard rule:
-**no server may see financial data**. Everything else follows from those two.
+Lastro is built around one split — **the AI writes the data, the app does the math** — and one hard rule: **no server may see
+financial data**. Everything else follows from those two.
 
 - **On the device** — plain JavaScript (ES modules), no framework. Every financial action is a pure function `JSON → JSON`
-  (log a purchase, mark as paid, invest, redeem) that keeps the totals the engine checks, leaves an audit trail and stores
-  the encrypted previous state for an exact undo.
-- **The engine** — each month Claude produces a self-contained HTML dashboard (code + JSON). Lastro loads it in a hidden
-  iframe and calls its functions (`calc()`, `timeline()`, `projecao12()`…); a translator turns its blocks into native
-  screens, so a block the AI invents next month shows up without an app release.
+  (log a purchase, mark as paid, invest, redeem) that keeps the totals consistent, leaves an audit trail and stores the
+  encrypted previous state for an exact undo.
+- **The engine** — one pure function inside the app (`app/motor.js`) turns the month's JSON into every number on screen:
+  balance day by day, the next 12 months, the next 5 years, alerts. It used to be code shipped inside the AI's monthly HTML
+  dashboard and run in a hidden iframe; v13 brought it home after comparing 33,000 values against the old one, with zero
+  differences. The AI now sends only data, and data the engine cannot compute is refused on arrival.
+- **It checks itself** — the app redoes its own math another way (does the card bill match its categories? is the salary in
+  every future month right? would the advice to invest overdraw the account?) and says so when something does not add up.
 - **Encryption** — data is encrypted on the phone with AES-256-GCM (key from PBKDF2-SHA256, 600k iterations); on the owner's
   phone the key is sealed by the fingerprint through the WebAuthn PRF extension.
 - **Storage & edge** — a private GitHub repository is the database: cash flow and portfolio go out together in one commit
-  through the Git Data API, batched in a 3-second queue. A Cloudflare Worker with a Durable Object watches the published
+  through the Git Data API, batched in a 3-second queue, under a neutral title that says nothing about what changed. A Cloudflare Worker with a Durable Object watches the published
   files, sends empty push notifications, caches public market quotes and hosts the MCP server.
 - **The AI loop** — month-end closing is a guided three-step ritual (portfolio → cash flow → plan). Day to day, Claude reads
   a summary or whole fields and writes analyses and plans through the MCP connector — always with a dry run first and the
@@ -108,11 +112,12 @@ Lastro is built around one unusual idea — **the AI's monthly dashboard is the 
 
 | Decision | Why |
 |---|---|
-| **The dashboard is the engine** | One source of truth for the math; the app never disagrees with the AI. |
+| **The AI writes data, the app computes** | One engine, versioned and tested with the app; a new month never brings new code. |
+| **The app audits its own numbers** | A wrong total is caught by a second calculation, not by the family. |
 | **GitHub as an encrypted database** | Free, versioned and auditable; one commit per sync. |
 | **Fingerprint-sealed key (WebAuthn PRF)** | Nothing readable on servers — or stored on the device. |
 | **Empty push notifications** | The push service never sees content; the phone decrypts and writes the text. |
-| **One question per screen** | Four tabs, each answering one thing; every number opens a drawer with the why. |
+| **One question per screen** | Five tabs, each answering one thing; every number opens a drawer with the why. |
 | **One design system, written down** | "Meia-noite": night blue, coral only for attention, Manrope, dark only, no green. See [DESIGN.md](DESIGN.md). |
 | **The user is always in control** | Past, present and future are editable; unusual things get a warning, never a lock. |
 
@@ -129,13 +134,13 @@ threat model are in [SECURITY.md](SECURITY.md).
 
 ## Engineering highlights
 
-- **Zero dependencies.** ~18,000 lines of plain JavaScript, CSS and HTML — including a hand-written `.xlsx` writer, SVG
+- **Zero dependencies.** ~20,000 lines of plain JavaScript, CSS and HTML — including a hand-written `.xlsx` writer, SVG
   charts, a treemap and a Web Push (VAPID/ES256) sender.
 - **Serverless on free tiers.** A static app plus one Cloudflare Worker with a Durable Object (SQLite) for push
   subscriptions, the quote cache and the MCP server. GitHub is the database.
-- **Tested like a product.** 257 Playwright regression checks, 62 end-to-end checks (the owner logs and publishes, the
-  family phone receives, both match), 59 unit-test files, plus a pixel-by-pixel before/after screenshot comparison for
-  visual refactors — all run against real data shapes before every release.
+- **Tested like a product.** 256 Playwright regression checks, 63 end-to-end checks (the owner logs and publishes, the
+  family phone receives, both match), 100+ unit-test files, all run by CI with a fictitious family, plus a pixel-by-pixel before/after screenshot comparison for
+  visual refactors.
 - **Pure functions for every financial operation** (`JSON → JSON`), so undo is exact and every change is auditable.
 - **Offline-first PWA** — service worker cache, share target (receives files and SMS text), app shortcuts, installable on
   Android and desktop.
@@ -152,7 +157,7 @@ Claude · Playwright · Node.js
 ## Read more
 
 - [Case study](docs/case-study.md) — the problem, the decisions and what came out of them.
-- [Architecture](docs/architecture.md) — data flow, the dashboard-as-engine pattern, sync and the MCP connector.
+- [Architecture](docs/architecture.md) — data flow, the calculation engine, sync and the MCP connector.
 - [Security](SECURITY.md) — threat model and how each layer works.
 - [Design](DESIGN.md) — the design system.
 
