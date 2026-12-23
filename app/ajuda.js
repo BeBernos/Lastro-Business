@@ -58,7 +58,7 @@ function passosTour() {
   return [
     ['Livre para gastar', 'O número grande do Hoje é quanto ainda dá para gastar até a fatura fechar, já descontando contas e cartão. Ele muda na hora a cada lançamento.'],
     publica
-      ? ['O "+" do meio', 'Compras no cartão, Pix, entradas e investimentos. Copie um ou vários SMS do Itaú e use "Colar SMS do Itaú": o app lê tudo e você só confere.']
+      ? ['O "+" do meio', 'Compras no cartão, Pix, entradas e investimentos. Copie o SMS do Itaú e use "Colar SMS do Itaú": o app lê tudo e você só confere.']
       : ['Tudo atualizado sozinho', 'Quando o Bruno lança alguma coisa, o seu celular recebe o painel novo. Puxe a tela para baixo para buscar na hora.'],
     ['O Mês', publica ? 'O Mês mostra o calendário, a conta e o cartão. Toque num dia ou numa conta para editar, marcar como pago ou excluir.' : 'O Mês mostra o calendário, a conta e o cartão: o que já foi pago e o que ainda vem.'],
     ['Lupa, Plano, Mais e menu', 'A lupa acha qualquer conta, loja ou ativo. O Plano traz a revisão do mês, para onde vai a sobra e as análises do Claude. O Mais (última aba) tem a meta do salário, o "e se", o resumo do mês e onde pôr a sobra. No menu ⋯ ficam Ideias e feedback e "Como usar o Lastro".'],

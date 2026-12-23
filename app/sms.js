@@ -23,9 +23,12 @@ const limparLoja = loja => {
 export const chaveLoja = loja => limparLoja(loja).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(p => p && !/^\d+$/.test(p)).slice(0, 3).join(' ');
 
+// v13.0.1: copiar de outro app pode trazer caracteres invisíveis (direção do texto, largura zero) e espaços fixos no meio
+const visivel = texto => String(texto || '').replace(/\p{Cf}/gu, '').replace(/[^\S\r\n]/g, ' ');
+
 // hoje: AAAA-MM-DD (para descobrir o ano quando o SMS traz só dia/mês)
 export function lerSms(texto, hoje) {
-  const t = String(texto || '').replace(/\s+/g, ' ').trim();
+  const t = visivel(texto).replace(/\s+/g, ' ').trim();
   if (!/ita[uú]|compra aprovada|estorno|pr[eé]-?autoriza/i.test(t)) return null;
   const v = t.match(/(?:R\$|RS)\s*([\d.]+,\d{2})/i);
   const dt = t.match(/(\d{2})\/(\d{2})(?:\/(\d{4}))?/);
@@ -67,7 +70,7 @@ export function separarSms(texto, hoje) {
   // corta cada pedaço no fim do SMS ("…final 0000." ou "…as 19h38."): o que vem depois (hora da mensagem, outro texto)
   // não entra na impressão digital, que assim é a mesma do SMS lançado sozinho
   const fim = p => p.match(/^[\s\S]*?\d{2}[h:]\d{2}(?:\s+no seu [^.]*?final\s+\d{4})?\.?/i)?.[0] || p;
-  const pedacos = String(texto || '').split(/(?=compra aprovada|confirmamos o estorno|pr[eé]-?autoriza[cç][aã]o aprovada)/i).map(p => fim(p.trim())).filter(Boolean);
+  const pedacos = visivel(texto).split(/(?=compra aprovada|confirmamos o estorno|pr[eé]-?autoriza[cç][aã]o aprovada)/i).map(p => fim(p.trim())).filter(Boolean);
   const lidos = [];
   let ignorados = 0;
   for (const p of pedacos) {

@@ -2,7 +2,7 @@
 // entrada, investir), contas do Caixa, valores futuros, investir e atualizar valores. O que precisa do app.js chega por
 // configurarLancar, chamado no fim do app.js.
 import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
-import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, escolherAlcance, fecharFolha } from './ui.js';
+import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, escolherAlcance, fecharFolha } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau, podeTirar, tirarZerados } from './investimentos.js';
 import { ALCA, ligarOrdenar } from './ordenar.js';
@@ -223,8 +223,7 @@ export function abrirConta(ref, rascunho = null) {
       const rot = { mes: `Fora só deste mês: ${it.descricao}`, proximos: `Não se repete mais: ${it.descricao}`, todos: `Excluído: ${it.descricao}` }[alcance];
       await aplicarLancamento(x => excluirItem(x, { lista, id, alcance }, hojeBrasil()), rot);
     } catch (err) {
-      if ($c('#cErro')?.isConnected) $c('#cErro').textContent = err.message;
-      else aviso(err.message, { erro: true, fixo: true });
+      erroNaFolha($c('#cErro'), err.message);
     } finally {
       botao.disabled = false;
     }
