@@ -201,7 +201,7 @@ export const textoRecusa = erros => `Nada foi gravado: os dados ficariam quebrad
 // do Lastro que atravessam os meses (a lista "não podem sumir" do projeto.txt; os de cada mês, como lancamentosApp, podem
 // recomeçar ao abrir o mês novo).
 export const CAMPOS_PROTEGIDOS = {
-  caixa: ['categoriasApp', 'orcamentos', 'capacidadeAporte', 'valoresConhecidos', 'ordemApp', 'descricoesApp'],
+  caixa: ['categoriasApp', 'orcamentos', 'capacidadeAporte', 'valoresConhecidos', 'ordemApp', 'descricoesApp', 'cartaoFechaDia', 'gastosGrandes'],
   carteira: ['meta_dolarizacao', 'plano_aportes', 'metas', 'fichas_ativos', 'estrategia', 'rentabilidade_banco'],
 };
 

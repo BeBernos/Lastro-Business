@@ -4,8 +4,9 @@ import { brl, brl0, esc } from './graficos.js';
 import { posicao, reserva } from './carteira.js';
 import { resultadoDoMes } from './investimentos.js';
 import { alocacaoVsAlvo } from './estrategia.js';
-import { rendaPassiva, ritmoLivre } from './indicadores.js';
-import { tickerDividendo } from './lancamentos.js';
+import { metaDoCartao, rendaPassiva, ritmoLivre } from './indicadores.js';
+import { contaDoPasso, tickerDividendo } from './lancamentos.js';
+import { proximasContas } from './resumo.js';
 import { saudeCarteira } from './v10.js';
 import { ALCA } from './ordenar.js';
 import { cobrancasEmDobro } from './extrato.js';
@@ -100,20 +101,35 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
   // Para fazer (no máximo 3): fechamento, passos do plano da semana, o cartão e o resto do que pede atenção
   const fazer = extras.filter(e => e.tom !== 'info').map(e => ({ titulo: e.texto, sub: e.sub || '', tom: e.tom, attr: e.attr }));
   const passos = cart?.plano_acao?.passos || [];
+  // tocar no passo abre a conta dele (v12.9) ou as Decisões do Plano, onde ele mora
+  const ir = p => { const k = contaDoPasso(p, dados); return k && github ? `data-conta="${esc(`${k.lista}|${k.id}`)}"` : 'data-ir-aba="analises/decisoes"'; };
   const lim = hoje && new Date(Date.parse(`${hoje}T12:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
-  passos.filter(x => !/conclu|decidid|cancel/i.test(x.status || '') && /^\d{4}-\d{2}-\d{2}/.test(x.quando || '') && (!lim || x.quando.slice(0, 10) <= lim))
+  // v12.9: a conta que já venceu vem antes de tudo; a que é um passo do plano aparece uma vez só (pagar conclui os dois)
+  let vencidas = [];
+  try { vencidas = proximasContas(m, dados, hoje ? new Date(`${hoje}T12:00:00`) : new Date(), { vencidas: true }).filter(x => x.vencida); } catch { /* sem agenda */ }
+  for (const x of vencidas.filter(v => v.valor < 0)) fazer.push({ titulo: `Pagar ${nome(x.desc)}`, sub: `venceu em ${pad(x.dia)}/${pad(ctx.mes)} · ${brl(-x.valor)}`, tom: 'ruim', attr: github ? `data-pagar="${esc(`${x.lista}|${x.item}`)}"` : 'data-ir-aba="mes/agenda"' });
+  const aReceber = vencidas.filter(v => v.valor > 0);
+  if (aReceber.length) fazer.push({ titulo: aReceber.length === 1 ? `Conferir se entrou: ${nome(aReceber[0].desc)}` : `Conferir ${aReceber.length} entradas que já passaram do dia`, sub: aReceber.map(x => `${brl(x.valor)} no dia ${x.dia}`).join('; '), tom: 'atencao', attr: github && aReceber.length === 1 ? `data-pagar="${esc(`${aReceber[0].lista}|${aReceber[0].item}`)}"` : 'data-ir-aba="mes/agenda"' });
+  const jaNaLista = x => { const k = contaDoPasso(x, dados); return !!k && vencidas.some(v => v.lista === k.lista && v.item === k.id); };
+  // o passo que já é o aporte do mês não aparece duas vezes: fica o aporte, com a data que o plano marcou
+  const doMes = new Set((cart?.plano_aportes || []).filter(a => a.mes === dados.periodo).map(a => a.ativo));
+  const temAporte = linhas.some(l => l.acao?.attr === 'data-aporte-plano');
+  const passoDoAporte = temAporte ? passos.find(x => !/conclu|decidid|cancel/i.test(x.status || '') && Number(x.valor) > 0 && String(x.quando || '').startsWith(dados.periodo) && !/resgat|vend/i.test(x.titulo || '') && ativosDoPasso(x).some(k => doMes.has(k))) : null;
+  passos.filter(x => x !== passoDoAporte && !jaNaLista(x) && !/conclu|decidid|cancel/i.test(x.status || '') && /^\d{4}-\d{2}-\d{2}/.test(x.quando || '') && (!lim || x.quando.slice(0, 10) <= lim))
     .sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, 2).forEach(p => {
       const q = p.quando.slice(0, 10), atrasado = hoje && q < hoje, feito = pareceFeito(p, cart);
       fazer.push(feito
-        ? { titulo: p.titulo, sub: `parece feito: ${feito.tipo} de ${brl(feito.valor)} em ${feito.data.slice(8, 10)}/${feito.data.slice(5, 7)}${github ? ' · toque no círculo para marcar' : ''}`, tom: 'info', attr: 'data-aba="carteira"', passo: github ? p.n : null }
+        ? { titulo: p.titulo, sub: `parece feito: ${feito.tipo} de ${brl(feito.valor)} em ${feito.data.slice(8, 10)}/${feito.data.slice(5, 7)}${github ? ' · toque no círculo para marcar' : ''}`, tom: 'info', attr: ir(p), passo: github ? p.n : null }
         : { titulo: p.titulo, sub: `${q === hoje ? 'hoje' : `${atrasado ? 'era ' : ''}${q.slice(8, 10)}/${q.slice(5, 7)}`}${p.valor ? ` · ${brl(p.valor)}` : ''} · do plano`,
-          tom: atrasado ? 'ruim' : 'info', attr: 'data-aba="carteira"', passo: github ? p.n : null });
+          tom: atrasado ? 'ruim' : 'info', attr: ir(p), passo: github ? p.n : null });
     });
   // v11.6 (pedido do Bruno): o aporte do mês (plano_aportes) quando chega o dia seguro — tocar abre o Investir já preenchido
   const aporte = linhas.find(l => l.acao?.attr === 'data-aporte-plano');
-  if (aporte) fazer.push({ titulo: `Investir o ${String(aporte.texto).split(' · ')[0].replace(/^Aporte do mês/, 'aporte do mês:')}`, sub: 'hoje já dá sem apertar a conta', tom: 'info', urgente: true, aporteMes: true, attr: github ? 'data-aporte-plano' : 'data-aba="carteira"' });
+  if (aporte) fazer.push({ titulo: `Investir o ${String(aporte.texto).split(' · ')[0].replace(/^Aporte do mês/, 'aporte do mês:')}`, sub: passoDoAporte && hoje && passoDoAporte.quando.slice(0, 10) > hoje ? `o plano marca ${passoDoAporte.quando.slice(8, 10)}/${passoDoAporte.quando.slice(5, 7)} · hoje já caberia na conta` : 'hoje já dá sem apertar a conta', tom: 'info', urgente: !(passoDoAporte && hoje && passoDoAporte.quando.slice(0, 10) > hoje), aporteMes: true, attr: github ? 'data-aporte-plano' : 'data-aba="carteira"' });
   if (!ctx.mesPassou && limite && cartao.ritmo > limite) {
-    fazer.push(c.limiteJaRompido || cartao.fatura > limite
+    const mt = metaDoCartao(c, dados);
+    fazer.push(mt ? { titulo: `Cartão: até ${brl0(mt.porDia)} por dia até fechar`, sub: `fecha em ${brl0(mt.alvo)}${mt.ritmo > mt.alvo ? ` em vez de ${brl0(mt.ritmo)}` : ''} · já passou ${brl0(cartao.fatura - limite)} do limite`, tom: 'atencao', attr: 'data-ir-aba="mais/cartao"' }
+      : c.limiteJaRompido || cartao.fatura > limite
       ? { titulo: `O cartão já passou ${brl(cartao.fatura - limite)} do limite`, sub: `no ritmo de hoje fecha em ${brl(cartao.ritmo)}`, tom: 'ruim', attr: 'data-aba="cartao"' }
       : { titulo: `Segurar o cartão em ${brl(cartao.porDia)} por dia`, sub: `até o fechamento · senão passa ${brl(cartao.acima)} do limite`, tom: 'atencao', attr: 'data-aba="cartao"' });
   }
@@ -143,7 +159,7 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
     const t2 = cartaoMal ? 'O ponto fraco é o cartão.' : caixa.pior.saldo < 0 ? `Atenção ao dia ${caixa.pior.dia}.` : atrasado ? 'Tem passo do plano atrasado.' : 'Tudo em dia.';
     const grande = dias.filter(d => d.total > 0).sort((a, b) => b.total - a.total)[0];
     const frases = [];
-    if (grande && grande.total >= 1000) frases.push(`Dia ${Number(grande.dia)} entram <b class="sobe">${esc(curto(grande.itens.filter(i => i.valor > 0).reduce((s, i) => s + i.valor, 0)))}</b>.`);
+    if (grande && grande.total >= 1000) frases.push(`Dia ${grande.data.slice(0, 7) === dados.periodo ? Number(grande.dia) : grande.quando} entram <b class="sobe">${esc(curto(grande.itens.filter(i => i.valor > 0).reduce((s, i) => s + i.valor, 0)))}</b>.`);
     if (cartaoMal) frases.push(`No ritmo de hoje, a fatura${cartao.vence ? ` de ${cartao.vence}` : ''} chega a <b class="cai">${esc(brl0(cartao.ritmo))}</b> — ${esc(brl0(cartao.ritmo - limite))} acima do limite.`);
     else if (caixa.pior.saldo < 0) frases.push(`A conta chega a <b class="cai">${esc(brl0(caixa.pior.saldo))}</b> no dia ${caixa.pior.dia}.`);
     leitura = { t1, t2, texto: frases.join(' ') };
@@ -180,7 +196,7 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   const fazer = l.planoPassa ? r.fazer.filter(f => !f.aporteMes) : [...r.fazer];
   if (l.planoPassa) fazer.splice(1, 0, { titulo: 'Antes de investir: rever os aportes do plano', sub: `faltam ${brl0(l.planoPassa)} para caber mantendo a folga de ${brl0(l.folga || 0)} na conta`, tom: 'atencao', attr: 'data-detalhe="det-plano"' });
   // v12.0: a meta do salário (Mais) — só quando o cartão não já pede o seu "por dia" (dois números de dia confundiriam)
-  if (salario && !salario.fecha && !fazer.some(f => /cart[aã]o/i.test(f.titulo))) fazer.push({ titulo: `Meta do salário: até ${brl0(salario.porDia)} por dia em gastos variáveis`, sub: `no ritmo, faltam ${brl0(salario.falta)} para o salário pagar o mês`, tom: 'atencao', attr: 'data-ir-aba="mais/salario"' });
+  if (salario && !salario.fecha && salario.porDia > 0 && !fazer.some(f => /cart[aã]o/i.test(f.titulo))) fazer.push({ titulo: `Meta do salário: até ${brl0(salario.porDia)} por dia em gastos variáveis`, sub: `no ritmo, faltam ${brl0(salario.falta)} para o salário pagar o mês`, tom: 'atencao', attr: 'data-ir-aba="mais/salario"' });
   const peso = f => (f.tom === 'ruim' ? 0 : f.tom === 'atencao' || f.urgente ? 1 : 2); // o mais urgente primeiro (sort estável)
   const tres = fazer.map((f, i) => ({ f, i })).sort((a, b) => peso(a.f) - peso(b.f) || a.i - b.i).slice(0, 3).map(x => x.f);
   if (tres.length) p.push(`<section class="hj11-sec"><div class="tit-hoje"><h2>Hoje</h2><span>${tres.length} ${tres.length === 1 ? 'coisa' : 'coisas'}</span></div>
@@ -190,20 +206,20 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   if (notou.length) p.push(`<section class="hj11-sec"><div class="tit-hoje"><h2>O app notou</h2><button type="button" class="link-cv" data-ir-aba="mes/padroes">Ver todos</button></div>
     ${notou.map((x, i) => `<div class="fz-linha tom-${esc(x.tom)}"><i class="fz-ponto"></i><button type="button" class="fz-txt" data-detalhe="det-padh-${i}"><b>${esc(x.titulo)}</b><small>${esc(x.texto)}</small></button></div>`).join('')}
     ${notou.map((x, i) => tpl(`det-padh-${i}`, x.titulo, linhasDoPadrao(x).map(([n, v, nota]) => [nota ? `${n} · ${nota}` : n, v]), '')).join('')}</section>`);
-  // o ritmo do gasto livre (cartão + Pix sem as contas fixas) contra a linha que fecha no limite
+  // o ritmo do gasto livre (o cartão sem recorrentes e parcelas) contra a linha que fecha no limite
   const rt = ctx.mesPassou ? null : ritmoLivre(c, limite, ctx);
   if (rt) {
-    const { livre: livreLimite, dia, gasto, ideal, dif } = rt, teto = Math.max(livreLimite, gasto) * 1.08 || 1;
-    const X = d => 10 + ((d - 1) / Math.max(1, ctx.dias - 1)) * 330, Y = v => 112 - (v / teto) * 96;
+    const { livre: livreLimite, dia, gasto, ideal, dif, dias: diasCiclo } = rt, teto = Math.max(livreLimite, gasto) * 1.08 || 1;
+    const X = d => 10 + ((d - 1) / Math.max(1, diasCiclo - 1)) * 330, Y = v => 112 - (v / teto) * 96;
     p.push(`<section class="hj11-sec"><div class="tit-hoje"><h2>Ritmo do gasto livre</h2><button type="button" class="link-cv" data-detalhe="det-ritmo">Por quê?</button></div>
       <svg viewBox="0 0 350 132" class="hj11-ritmo" role="img" aria-label="Gasto livre ${esc(brl0(gasto))} até o dia ${dia}; o ritmo que fecha no limite seria ${esc(brl0(ideal))}">
-        <line x1="${X(1)}" y1="${Y(0)}" x2="${X(ctx.dias)}" y2="${Y(livreLimite).toFixed(1)}" class="hr-ideal"></line>
+        <line x1="${X(1)}" y1="${Y(0)}" x2="${X(diasCiclo)}" y2="${Y(livreLimite).toFixed(1)}" class="hr-ideal"></line>
         <line x1="${X(1)}" y1="${Y(0)}" x2="${X(dia).toFixed(1)}" y2="${Y(gasto).toFixed(1)}" class="hr-real ${dif > 0 ? 'acima' : ''}"></line>
         <circle cx="${X(dia).toFixed(1)}" cy="${Y(gasto).toFixed(1)}" r="5" class="hr-pt ${dif > 0 ? 'acima' : ''}"></circle>
         <text x="${(X(dia) > 175 ? X(dia) - 10 : X(dia) + 10).toFixed(1)}" y="${(Y(gasto) - 8).toFixed(1)}" text-anchor="${X(dia) > 175 ? 'end' : 'start'}" class="hr-val">${esc(brl0(Math.abs(dif)))} ${dif > 0 ? 'acima' : 'abaixo'} do ritmo</text>
-        ${dia > 5 ? `<text x="${X(1)}" y="128" class="hr-eixo">dia 1</text>` : ''}<text x="${X(dia).toFixed(1)}" y="128" text-anchor="${dia > 5 ? (ctx.dias - dia > 5 ? 'middle' : 'end') : 'start'}" class="hr-eixo hj">dia ${dia}</text>${ctx.dias - dia > 5 ? `<text x="${X(ctx.dias)}" y="128" text-anchor="end" class="hr-eixo">dia ${ctx.dias}</text>` : ''}
+        ${dia > 5 ? `<text x="${X(1)}" y="128" class="hr-eixo">dia 1</text>` : ''}<text x="${X(dia).toFixed(1)}" y="128" text-anchor="${dia > 5 ? (diasCiclo - dia > 5 ? 'middle' : 'end') : 'start'}" class="hr-eixo hj">dia ${dia}</text>${diasCiclo - dia > 5 ? `<text x="${X(diasCiclo)}" y="128" text-anchor="end" class="hr-eixo">dia ${diasCiclo}</text>` : ''}
       </svg>
-      <p class="rumo-leg"><span><i class="hr-i ${dif > 0 ? 'acima' : ''}"></i>gasto livre (cartão + Pix): ${esc(brl0(gasto))}</span><span><i class="tr"></i>ritmo que fecha no limite</span></p></section>`);
+      <p class="rumo-leg"><span><i class="hr-i ${dif > 0 ? 'acima' : ''}"></i>gasto livre no cartão: ${esc(brl0(gasto))}</span><span><i class="tr"></i>ritmo que fecha no limite</span></p></section>`);
     p.push(tpl('det-ritmo', 'Ritmo do gasto livre', [['Gasto livre até o dia ' + dia, brl(gasto), dif > 0 ? 'cai' : ''], ['O ritmo que fecha no limite', brl(ideal)], ['Livre no mês (limite − já comprometido)', brl(livreLimite)], ['Já comprometido (recorrentes e parcelas)', brl(c.comprometido || 0)]],
       dif > 0 ? `Está ${brl0(dif)} acima do ritmo. Até o fechamento cabem ${brl0(Math.max(0, livreLimite - gasto))}.` : 'Dentro do ritmo: o mês fecha abaixo do limite se continuar assim.'));
   }
@@ -215,18 +231,19 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, rel
   // as gavetas do número de cima e do plano
   p.push(tpl('det-livre', l.cartao?.passou ? 'O cartão passou do limite' : `Livre de verdade: ${brl0(l.valor)}`, [
     l.cartao && ['Fatura até agora', brl(c.itau || 0)], l.cartao && ['Limite saudável', brl(limite)], l.cartao && ['Por dia até o fechamento', brl(l.cartao.porDia)],
-    l.aportes && ['Aportes do plano ainda por fazer', brl(l.aportes)], l.piso != null && [l.mesProx ? `Pior dia de ${l.mesProx.toLowerCase()}` : 'Pior dia até o fim do mês', brl(l.piso), l.piso < 0 ? 'cai' : ''],
+    l.aportes && ['Aportes do plano ainda por fazer', brl(l.aportes)], l.piso != null && [l.mesPior ? `Pior dia dos próximos 12 meses (${l.mesPior.toLowerCase()})` : 'Pior dia até o fim do mês', brl(l.piso), l.piso < 0 ? 'cai' : ''],
   ], 'A sobra do mês já tem destino (os aportes do plano). O que dá para gastar sem mexer nisso é o que ainda cabe no cartão.'));
-  if (l.planoPassa) p.push(tpl('det-plano', 'Os aportes do plano e o caixa', [[`Pior dia de ${l.mesProx.toLowerCase()} sem os aportes`, brl(l.piso)], ['Aportes do plano ainda por fazer', `−${brl(l.aportes)}`, 'cai'], ['Folga que o caixa pede', `−${brl(l.folga || 0)}`], ['Falta para caber', `−${brl(l.planoPassa)}`, 'cai']],
-    'Estimativa pela projeção do painel, supondo que os aportes ainda não foram lançados, olhando o pior dia daqui até o mês que vem. Dividir o maior aporte em dois meses evita o cheque especial.'));
+  if (l.planoPassa) p.push(tpl('det-plano', 'Os aportes do plano e o caixa', [[l.mesPior ? `Pior dia dos próximos 12 meses (${l.mesPior.toLowerCase()}), sem os aportes` : 'Pior dia até o fim do mês, sem os aportes', brl(l.piso)], ['Aportes do plano ainda por fazer', `−${brl(l.aportes)}`, 'cai'], ['Folga que o caixa pede', `−${brl(l.folga || 0)}`], ['Falta para caber', `−${brl(l.planoPassa)}`, 'cai']],
+    'Estimativa pela projeção do painel, supondo que os aportes ainda não foram lançados, olhando o pior dia dos próximos 12 meses. Dividir o maior aporte em dois meses evita o cheque especial.'));
   return `<div class="hoje-cv hj11">${p.join('')}</div>`;
 }
 
 // ---------- v11.11: o Hoje da revisão de 02/12 (H2, H3, H5) ----------
 // H5: um passo do plano que já tem aporte/resgate parecido lançado (mesmo ativo, valor até 15% diferente, até 20 dias antes
 // da data do passo ou depois) "parece feito" — o Bruno confirma no círculo. → { tipo, valor, data } ou null.
+const ativosDoPasso = p => String(p?.ativo || p?.valor_ref || '').split(/[\s,]+/).filter(Boolean); // o Claude grava valor_ref
 export function pareceFeito(passo, cart) {
-  const ativos = String(passo?.ativo || '').split(/[\s,]+/).filter(Boolean);
+  const ativos = ativosDoPasso(passo);
   if (!ativos.length || !(passo.valor > 0) || !/^\d{4}-\d{2}-\d{2}/.test(passo.quando || '')) return null;
   const desde = new Date(Date.parse(`${passo.quando.slice(0, 10)}T12:00:00Z`) - 20 * 864e5).toISOString().slice(0, 10);
   const fluxos = Object.values(cart?.historico_mensal || {}).flatMap(h => h?.fluxos || []).filter(f => ativos.includes(f.ativo) && (f.data || '') >= desde);

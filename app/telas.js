@@ -12,11 +12,12 @@ import { treemap, acoesCv, areaCv, barrasAlvoCv, blocoCv, carrosselCv, CHECK, co
 
 
 import { posicao, reserva } from './carteira.js';
-import { adivinharCategoria, categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
+import { adivinharCategoria, categoriaDoItem, iconeCategoria, nomeCategoria, nomeLoja } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
 import { cobrancasEmDobro, composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
 import { alocacaoVsAlvo } from './estrategia.js';
+import { conferirNumeros } from './conferencia.js';
 import { gatilhos } from './ficha.js';
 import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar } from './liquidez.js';
@@ -88,6 +89,12 @@ export function baseMesAnterior(cart) {
     // total: aportes e resgates do mês inteiro (os sem ativo também)
     noMes: hoje => (totalAntes > 0 ? { valor: hoje - ((pos.h.aportes || 0) - (pos.h.resgates || 0)) - totalAntes, base: totalAntes } : null),
   };
+}
+// v12.9: o valor de um ativo que ficou para trás (mais de 7 dias antes do mais novo da carteira) sai com a data: "valor de 19/11"
+export function valorVelho(cart, chave) {
+  const hm = cart?.historico_mensal || {}, datas = hm[Object.keys(hm).sort().at(-1)]?.ativos_atualizado_em || {}, d = String(datas[chave] || '').slice(0, 10);
+  const nova = Object.values(datas).map(x => String(x || '').slice(0, 10)).sort().at(-1);
+  return d && nova && Date.parse(nova) - Date.parse(d) > 7 * 864e5 ? `valor de ${d.slice(8, 10)}/${d.slice(5, 7)}` : '';
 }
 export function variacaoAtivos(cart) {
   const base = baseMesAnterior(cart);
@@ -440,12 +447,9 @@ function itensConferencia(m, dados, cart, ctx) {
     if (!caiu.length) return null;
     return { tom: 'ruim', titulo: `${caiu.map(a => a.nome).join(', ')}: caiu sem resgate registrado`, texto: `${caiu.map(a => `${esc(a.nome)} tinha ${brl(a.valor)} no fechamento e agora tem ${brl(a.hoje)}`).join('; ')}. Se você resgatou, lance o resgate (+ → Investir → Resgate): o app registra a saída sem descontar de novo, e o mês deixa de mostrar essa queda como perda.` };
   });
-  // fatura: a soma das categorias tem de dar o total (o painel acusa divergência se não der)
-  tenta(() => {
-    const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
-    const soma = (it?.categorias || []).reduce((t, c) => t + c.valor, 0);
-    return it && Math.abs(soma - it.valor) > 0.05 ? { tom: 'ruim', titulo: 'Fatura não bate com as categorias', texto: `A fatura está em ${brl(it.valor)} e as categorias somam ${brl(soma)}. Peça ao Claude para conferir no fechamento.` } : null;
-  });
+  // v12.8: as contas do próprio app, refeitas por outro caminho (conferencia.js)
+  const naoBate = conferirNumeros(m, dados, cart, ctx);
+  itens.push(...(naoBate.length ? naoBate.map(x => ({ ...x, tom: 'ruim' })) : [{ tom: 'bom', titulo: 'As contas do app fecham', texto: 'Fatura, salário da projeção, classes da carteira e sobra para aplicar, refeitos por outro caminho.' }]));
   return itens;
 }
 
@@ -488,7 +492,7 @@ export function resumoSemanaHtml(m, dados, cart, ctx, opcoes = {}) {
   const comp = dif == null ? '' : Math.abs(dif) < 1 ? chip('bom', 'Igual à semana anterior')
     : chip(dif < 0 ? 'bom' : 'atencao', `${brl0(Math.abs(dif))} ${dif < 0 ? 'a menos' : 'a mais'} que a semana anterior`);
   const { c } = m;
-  const porDia = c.diasRest > 0 ? c.saldo / c.diasRest : c.saldo;
+  const falta = ctx.dias - ctx.diaHoje, porDia = falta > 0 ? c.saldo / falta : c.saldo;
   const ritmo = c.taxaAtualLivre || 0;
   const mes = ctx.mesPassou ? '' : c.saldo <= 0 ? chip('ruim', 'O mês já passou do que dava para gastar')
     : ritmo > porDia ? chip('atencao', `Ritmo acima do que cabe: ${brl0(ritmo)} por dia no cartão, cabem ${brl0(porDia)}`)
@@ -578,7 +582,7 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
     const p = ps.sort((x, y) => x.quando.localeCompare(y.quando))[0];
     const q = p.quando.slice(0, 10), atrasado = q < hoje;
     const dia = q === hoje ? 'hoje' : `${atrasado ? 'era ' : ''}${q.slice(8, 10)}/${q.slice(5, 7)}`;
-    return { tom: atrasado ? 'atencao' : 'info', texto: `Plano: ${p.titulo} · ${dia}${ps.length > 1 ? ` (+${ps.length - 1})` : ''}`, ir: 'carteira/visao', ...(opcoes.github ? { acao: { rotulo: 'Feito', attr: `data-passo="${esc(p.n)}"` } } : {}) };
+    return { tom: atrasado ? 'atencao' : 'info', texto: `Plano: ${p.titulo} · ${dia}${ps.length > 1 ? ` (+${ps.length - 1})` : ''}`, ir: 'analises/decisoes', ...(opcoes.github ? { acao: { rotulo: 'Feito', attr: `data-passo="${esc(p.n)}"` } } : {}) };
   });
   tenta(() => { const o = orcamentoDoMes(dados, ctx).filter(x => x.pct >= 0.8); if (!o.length) return null; const passou = o.filter(x => x.pct >= 1).length; return { tom: passou ? 'ruim' : 'atencao', texto: passou ? `Orçamento: ${passou} ${passou === 1 ? 'categoria passou' : 'categorias passaram'} do limite` : `Orçamento: ${o.length} perto do limite`, ir: 'cartao/gastos' }; });
   tenta(() => { const r = cart && rendaPassiva(dados, cart, (m.c?.fixas || 0) + (m.c?.variaveis || 0)); if (!r) return null;
@@ -660,7 +664,7 @@ function investimentosCv(m, dados, ctx, o) {
       // v9.30 (o Bruno: no "Ver todos" só o primeiro ficava em brasa): na grade, todos acesos, um tom quente por classe
       return cartaoCv({
         codigo: cod, nome: a.nome, valor: esc(brl(a.valor)), destaque: !todos && i === 0, classe: todos ? `aceso classe-${String(a.classe || 'outro').replace(/[^a-z_]/g, '')}` : '',
-        rodape: `${variacaoCv(a.var, `${pct1(Math.abs((a.var || 0) * 100))} no mês`)}<span>${pct1(a.pct * 100)} da carteira</span>`,
+        rodape: `${valorVelho(cart, a.chave) ? `<span class="cai">${valorVelho(cart, a.chave)}</span>` : variacaoCv(a.var, `${pct1(Math.abs((a.var || 0) * 100))} no mês`)}<span>${pct1(a.pct * 100)} da carteira</span>`,
         attr: gh ? `data-ativo-abrir="${esc(a.chave)}"` : `data-detalhe="${id}"`,
       });
     };
@@ -732,8 +736,8 @@ function cartaoTelaCv(m, dados, ctx, o) {
     // v11.6 (pedido do Bruno): as compras que já caem nesta fatura e as recorrentes uma por uma, como nas telas antigas
     // v11.12 (o Bruno: "da compra mais recente até as mais antigas, como na planilha"): compras e parcelas juntas, por data
     `<p class="cv-resumo"><b>${esc(brl(f.total))}</b> já comprometido</p>${listaCv([
-      ...[...(dados.faturaProximoCiclo?.ciclo === f.chave ? dados.faturaProximoCiclo.comprasNovas || [] : []).map(cp => ({ data: cp.data || '', html: linhaCv({ icone: iconeCategoria(cp.cat || 'Others', 'peq'), titulo: cp.descricao, sub: esc(`compra ${String(cp.data || '').slice(8, 10)}/${String(cp.data || '').slice(5, 7)}`), valor: esc(brl(cp.valor)) }) })),
-        ...f.ativas.map(pc => { const d = dataDaParcela(dados, pc.nome, pc.valor); return { data: d, html: linhaCv({ titulo: nomeCurto(pc.nome), sub: esc([(n => (n ? `parcela ${n.num}/${n.tot}${n.num === n.tot ? ' · última' : ''}` : pc.atual ? `parcela ${pc.atual}` : ''))(parcelaNoMes(pc, f.chave)), d ? `compra ${quandoCompra(d)}` : ''].filter(Boolean).join(' · ')), valor: esc(brl(pc.valor)) }) }; })]
+      ...[...(dados.faturaProximoCiclo?.ciclo === f.chave ? dados.faturaProximoCiclo.comprasNovas || [] : []).map(cp => ({ data: cp.data || '', html: linhaCv({ icone: iconeCategoria(cp.cat || 'Others', 'peq'), titulo: nomeLoja(cp.descricao), sub: esc(`compra ${String(cp.data || '').slice(8, 10)}/${String(cp.data || '').slice(5, 7)}`), valor: esc(brl(cp.valor)) }) })),
+        ...f.ativas.map(pc => { const d = dataDaParcela(dados, pc.nome, pc.valor); return { data: d, html: linhaCv({ titulo: nomeLoja(nomeCurto(pc.nome)), sub: esc([(n => (n ? `parcela ${n.num}/${n.tot}${n.num === n.tot ? ' · última' : ''}` : pc.atual ? `parcela ${pc.atual}` : ''))(parcelaNoMes(pc, f.chave)), d ? `compra ${quandoCompra(d)}` : ''].filter(Boolean).join(' · ')), valor: esc(brl(pc.valor)) }) }; })]
         .sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(x => x.html),
       ...[...(m.cf.recorrentes || [])].sort((a, b) => (b.dia || 0) - (a.dia || 0)).map(r => linhaCv({ titulo: nomeCurto(r.cat || r.nome || 'Recorrente'), sub: esc(`todo mês${r.dia ? ` · dia ${r.dia}` : ''}`), valor: esc(brl(r.media ?? r.valor ?? 0)) })),
     ])}`)));
@@ -764,7 +768,7 @@ function cartaoTelaCv(m, dados, ctx, o) {
       modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-catc-${i}`, gh, compras));
       return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, detalhe: `det-catc-${i}`,
         tom: ob ? (ob.pct >= 1 ? 'ruim' : ob.pct >= 0.8 ? 'atencao' : '') : '',
-        nota: ob ? (ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}` : `orçamento ${brl(ob.limite)} · sobram ${brl(ob.sobra)}`) : '' };
+        nota: ob ? (ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}${comPix(ob)}` : `orçamento ${brl(ob.limite)} · sobram ${brl(ob.sobra)}${comPix(ob)}`) : '' };
     });
     partes.push(secaoCv('Por categoria', { id: 'v10-cartao-gastos', contagem: cats.length, link: gh ? linkCv('Orçamento', 'data-orcamento') : '' }),
       blocoCv(`${barrasAlvoCv(linhas)}${cats.length > 5 && !todas ? linkCv(`Ver todas (${cats.length})`, 'data-abrir="cats-mes"') : ''}${orc.length ? '<p class="cv-legenda"><i></i>gasto<em></em>orçamento</p>' : ''}`));
@@ -788,7 +792,7 @@ function contasCv(m, dados, ctx, o) {
   const gh = !!o.github, partes = [];
   // contas e entradas daqui em diante (o salário a entrar fica junto, separado no total)
   let contas = [];
-  try { contas = proximasContas(m, dados); } catch { /* sem agenda */ }
+  try { contas = proximasContas(m, dados, new Date(), { vencidas: true }); } catch { /* sem agenda */ }
   const hoje = o.hoje || hojeBrasil();
   const aPagar = contas.filter(x => x.valor < 0).reduce((s, x) => s - x.valor, 0);
   const aEntrar = contas.filter(x => x.valor > 0).reduce((s, x) => s + x.valor, 0);
@@ -800,7 +804,7 @@ function contasCv(m, dados, ctx, o) {
       ? `<p class="cv-resumo"><b>${esc(brl(aPagar))}</b> a pagar${aEntrar ? ` · <b class="sobe">${esc(brl(aEntrar))}</b> a entrar` : ''} até o fim do mês</p>${listaCv(contas.slice(0, todas ? contas.length : 5).map(x => {
         const pode = gh && x.item && PAGAVEIS.includes(x.lista);
         return linhaCv({
-          icone: diaCv(x.dia, semanaDe(x.data), x.data === hoje), titulo: nomeCurto(x.desc), sub: x.valor > 0 ? 'a receber' : 'a pagar',
+          icone: diaCv(x.dia, semanaDe(x.data), x.data === hoje), titulo: nomeCurto(x.desc), sub: x.vencida ? `<span class="cai">${x.valor > 0 ? 'era para entrar' : 'venceu'} dia ${x.dia}</span>` : x.valor > 0 ? 'a receber' : 'a pagar',
           valor: `${x.valor > 0 ? '+' : ''}${esc(brl(Math.abs(x.valor)))}`, attr: pode ? `data-conta="${esc(x.lista)}|${esc(x.item)}"` : '',
           acao: pode ? { rotulo: x.valor > 0 ? 'Recebi' : 'Paguei', attr: `data-pagar="${esc(x.lista)}|${esc(x.item)}"`, icone: CHECK } : null,
         });
@@ -900,7 +904,7 @@ function mesCv(m, dados, ctx, o) {
     const tom = !ob ? '' : ob.pct >= 1 ? 'ruim' : ob.ritmo > ob.limite ? 'atencao' : '';
     modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-cat-${i}`, !!o.github, compras));
     return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, tom, detalhe: `det-cat-${i}`,
-      nota: !ob ? '' : ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}` : ob.ritmo > ob.limite ? `vai passar: no ritmo fecha em ${brl(ob.ritmo)} (orçamento ${brl(ob.limite)})` : `no ritmo · sobram ${brl(ob.sobra)}` };
+      nota: !ob ? '' : ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}${comPix(ob)}` : ob.ritmo > ob.limite ? `vai passar: no ritmo fecha em ${brl(ob.ritmo)} (orçamento ${brl(ob.limite)}${comPix(ob)})` : `no ritmo · sobram ${brl(ob.sobra)}${comPix(ob)}` };
   });
   const limite = dados.regras?.limiteSaudavelItau || 0;
   const resumoCartao = blocoCv(listaCv([
@@ -921,6 +925,8 @@ function mesCv(m, dados, ctx, o) {
 // O mapa (cada classe do tamanho do que vale, acima ou abaixo do alvo; tocar abre a gaveta com os ativos dela), o que
 // mudou no mês em degraus, o futuro com o marco do 13º/PPR (liga e desliga, sem JS), a renda e o aviso do come-cotas. O
 // resto da Carteira de antes (seus ativos, próximo passo, projeção de cada ativo, metas, movimentar) vem logo depois.
+// v12.8: o orçamento soma o Pix da categoria; sem dizer, "R$ 232 de R$ 250" aparecia como estourado
+const comPix = ob => (ob.pix > 0 ? `, contando ${brl(ob.pix)} no Pix` : '');
 const pct1v = v => `${String(Math.round(v * 10) / 10).replace('.', ',')}%`;
 function patrimonioCv(m, dados, ctx, o) {
   const cart = o.carteira;
@@ -948,7 +954,7 @@ function patrimonioCv(m, dados, ctx, o) {
       const r = caixas[i], d = l.pct - l.alvo, perto = Math.abs(d) < 0.5, pequeno = r.w < 86 || r.h < 64;
       const doTipo = ativos.filter(a => a.classe === l.classe).sort((a, b) => b.valor - a.valor);
       modelos.push(detalheCv(`det-classe-${i}`, l.nome, `${linhasDet([['Vale', esc(brl(l.atual))], ['Agora × alvo', `${pct1v(l.pct)} × ${pct1v(l.alvo)}`], [l.falta > 0 ? 'Falta para o alvo' : 'Acima do alvo', esc(brl(Math.abs(l.falta)))]])}
-        ${doTipo.length ? `<p class="detalhe-sub">${doTipo.length} ${doTipo.length === 1 ? 'ativo' : 'ativos'}</p>${linhasDet(doTipo.map(a => [a.nome, esc(brl(a.valor)), a.var != null ? `${a.var < 0 ? '−' : '+'}${pct1v(Math.abs(a.var * 100))} no mês` : '']))}` : ''}
+        ${doTipo.length ? `<p class="detalhe-sub">${doTipo.length} ${doTipo.length === 1 ? 'ativo' : 'ativos'}</p>${linhasDet(doTipo.map(a => [a.nome, esc(brl(a.valor)), [a.var != null ? `${a.var < 0 ? '−' : '+'}${pct1v(Math.abs(a.var * 100))} no mês` : '', valorVelho(cart, a.chave)].filter(Boolean).join(' · ')]))}` : ''}
         <p class="cv-texto">${perto ? 'No alvo: segue só o que o plano manda.' : d > 0 ? 'Acima do alvo: o dinheiro novo vai para o que falta, sem vender nada.' : 'Abaixo do alvo: entra na frente na ordem dos aportes.'}${l.tese ? ` ${esc(l.tese)}` : ''}</p>`));
       const nota = perto ? 'no alvo' : `${d > 0 ? '+' : '−'}${String(Math.abs(Math.round(d * 10) / 10)).replace('.', ',')} ${d > 0 ? 'acima' : 'do alvo'}`;
       return `<button type="button" class="tm11 tm11-${i % 7} ${d > 0.5 ? 'acima' : d < -0.5 ? 'abaixo' : ''}" style="left:${(r.x / W * 100).toFixed(2)}%;top:${(r.y / H * 100).toFixed(2)}%;width:${(r.w / W * 100).toFixed(2)}%;height:${(r.h / H * 100).toFixed(2)}%" data-detalhe="det-classe-${i}" aria-label="${esc(l.nome)}: ${pct1v(l.pct)}, alvo ${pct1v(l.alvo)}">
@@ -1045,8 +1051,8 @@ function planoCv(m, dados, ctx, o) {
     const fmt = x => (x.pct != null ? pct1v(x.pct * 100) : x.meses != null ? `${String(Math.round(x.meses * 10) / 10).replace('.', ',')} meses` : x.dif != null ? brl0(Math.abs(x.dif)) : brl0(x.valor));
     const exp = {
       poup: x => [[['Sobra projetada do mês', esc(brl(m.c.saldoProj ?? m.c.saldo))], ['Entrou no mês', esc(brl(m.c.receitas))]], 'Taxa de poupança: quanto do que entrou sobra. Consultores olham a média do ano — meses com 13º e PPR puxam para cima.'],
-      pl: x => [[['Patrimônio líquido', esc(brl(x.valor))], ['Investido', esc(brl(m.c.patInvest ?? 0))]], 'Tudo o que vocês têm (investido e conta) menos o que devem (a fatura). Vale olhar a direção a cada fechamento.'],
-      res: x => [[['Guardado', esc(brl(x.atual))], ['Meta', esc(brl(x.alvo))], ['Contas fixas por mês', esc(brl(m.c.fixas))]], 'O comum é de 3 a 6 meses do essencial. Fica em liquidez diária para não precisar de cheque especial.'],
+      pl: x => [[['Patrimônio líquido', esc(brl(x.valor))], ['Investido', esc(brl(m.c.patInvest ?? 0))], ['Na conta', esc(brl(m.c.caixa ?? 0))], x.faturas > 0 && ['Fatura do cartão a pagar', esc(brl(-x.faturas))]].filter(Boolean), 'Tudo o que vocês têm (investido e conta) menos o que devem (a fatura). Vale olhar a direção a cada fechamento.'],
+      res: x => [[['Guardado', esc(brl(x.atual))], ['Meta', esc(brl(x.alvo))], x.custo && ['Custo da família por mês (média dos meses fechados)', esc(brl(x.custo))], ['Só as contas fixas por mês', esc(brl(m.c.fixas)), `${String(Math.round((x.atual / m.c.fixas) * 10) / 10).replace('.', ',')} meses`]].filter(Boolean), 'Quantos meses a família vive só com a reserva, gastando como gasta hoje (contas, cartão e o resto). O comum é de 3 a 6 meses. Fica em liquidez diária para não precisar de cheque especial.'],
       cart: x => [[['Fatura até agora', esc(brl(m.c.itau))], ['Limite saudável', esc(brl(dados.regras?.limiteSaudavelItau || 0))]], 'Acima de 80% o mês aperta; acima de 100% a fatura come a sobra do mês que vem.'],
       ritmo: x => [[['Gasto livre até o dia ' + x.dia, esc(brl(x.gasto))], ['O ritmo que fecha no limite', esc(brl(x.ideal))]], x.dif > 0 ? `Está ${brl0(x.dif)} acima do ritmo: o que passar disso sai da sobra.` : 'Dentro do ritmo.'],
     };
@@ -1056,22 +1062,15 @@ function planoCv(m, dados, ctx, o) {
       return `<button type="button" class="sinal11 tom-${x.tom}" data-detalhe="det-rev-${x.id}"><span><i></i>${esc(x.rotulo)}</span><b class="num">${esc(fmt(x))}</b><small>${esc(x.sub)}</small></button>`;
     }).join('')}</div>`);
   }
-  // 1b. v11.30 (o Bruno pediu, 10/12): o salário contra o mês nos meses fechados — o padrão de fundo do caixa
-  let sal = null;
-  try { sal = padroesDoMes(dados, ctx).find(x => x.id === 'salario'); } catch { /* sem meses fechados */ }
-  if (sal) {
-    modelos.push(detalheCv('det-salario', sal.titulo, `${linhasDet(linhasDoPadrao(sal).map(([n, v, nota]) => [n, `<span class="cai">${esc(v)}</span>`, esc(nota)]))}<p class="cv-texto"><b>Só com o salário</b> = o salário (adiantamento e 2ª parcela) menos as contas fixas e os gastos variáveis (cartão, Pix e o resto), pelo fechamento de cada mês. <b>Sobra do mês</b> = a mesma conta somando também as outras entradas (13º, PPR, dividendos) — é o número que aparece no Mês e no fechamento. Os dois estão em cada linha acima. Enquanto o "só com o salário" ficar negativo, cada mês sem extra consome a reserva ou pede resgate.</p>${(() => { try { const ps = ctx.mesPassou ? null : planoSalario(m, dados); return ps ? `<p class="cv-texto"><b>Meta de ${esc(MESES[ctx.mes - 1])}:</b> no máximo ${esc(brl0(ps.teto))} em gastos variáveis (salário − contas fixas); no ritmo, ${esc(brl0(ps.proj))}.</p>${linkCv('Ver o plano do salário', 'data-ir-aba="mais/salario"')}` : ''; } catch { return ''; } })()}`));
-    partes.push(`<button type="button" class="aviso11" data-detalhe="det-salario"><span><b>${esc(sal.titulo)}</b><small>${esc(sal.texto)}</small></span><em>Mês a mês</em></button>`);
-  }
   // 2. a sobra com destino: os aportes do plano e se eles cabem no pior dia do mês que vem
   let sd = null;
   try { sd = cart ? sobraComDestino(m, dados, cart, ctx) : null; } catch { /* sem plano */ }
   if (sd?.destinos.length) {
     const depois = sd.piso != null ? sd.piso - sd.total : null;
     partes.push(secaoCv('Para onde vai a sobra', { link: `<span class="cv-nota">${esc(brl(sd.total))} do plano</span>` }), blocoCv(`${listaCv(sd.destinos.map(d => linhaCv({ titulo: d.titulo, sub: d.quando ? (d.quando < hoje ? `era ${ddmmIso(d.quando)}` : `até ${ddmmIso(d.quando)}`) : sd.dia ? (sd.dia <= ctx.diaHoje ? 'já dá para fazer' : `a partir do dia ${sd.dia}`) : '', valor: esc(brl(d.valor)) })))}
-      ${depois != null ? `<p class="sobra11 ${depois < 0 ? 'cai' : ''}"><span>Pior dia de ${esc(sd.mesProx.toLowerCase())} depois dos aportes</span><b class="num">${esc(brl(depois))}</b></p>` : ''}
+      ${depois != null ? `<p class="sobra11 ${depois < 0 ? 'cai' : ''}"><span>Pior dia dos próximos 12 meses${sd.mesPior ? ` (${esc(sd.mesPior.toLowerCase())})` : ''} depois dos aportes</span><b class="num">${esc(brl(depois))}</b></p>` : ''}
       ${(() => { try { const oa = ondeAplicar(m, dados, cart, ctx); return oa?.modo === 'aplicar' ? `<p class="sobra11"><span>Além do plano, sobra para aplicar</span><b class="num">${esc(brl(oa.valor))}</b></p>${linkCv('Onde pôr', 'data-ir-aba="mais/sobra"')}` : ''; } catch { return ''; } })()}
-      ${sd.divisao ? `<p class="sugestao11"><b>Sugestão do Claude:</b> ${esc(sd.divisao.passo.titulo)} com ${esc(brl0(sd.divisao.agora))} agora e ${esc(brl0(sd.divisao.depois))} no mês que vem. O pior dia de ${esc(sd.mesProx.toLowerCase())} fica em ${esc(brl0(sd.divisao.piso))}.</p>` : !sd.planoPassa ? `<p class="cv-nota">Cabe: os aportes não deixam a conta abaixo da folga de ${esc(brl0(sd.folga))}.</p>` : `<p class="cv-nota">Não cabe inteiro: faltam ${esc(brl0(sd.planoPassa))} para manter a folga de ${esc(brl0(sd.folga))} na conta.</p>`}`));
+      ${sd.divisao ? `<p class="sugestao11"><b>Sugestão do app:</b> ${esc(sd.divisao.passo.titulo)} com ${esc(brl0(sd.divisao.agora))} agora e ${esc(brl0(sd.divisao.depois))} no mês que vem. O pior dia dos próximos 12 meses fica em ${esc(brl0(sd.divisao.piso))}.</p>` : !sd.planoPassa ? `<p class="cv-nota">Cabe: os aportes não deixam a conta abaixo da folga de ${esc(brl0(sd.folga))}.</p>` : `<p class="cv-nota">Não cabe inteiro: faltam ${esc(brl0(sd.planoPassa))} para manter a folga de ${esc(brl0(sd.folga))} na conta.</p>`}`));
   }
   // 3. os potes: as metas, a reserva e o dólar
   const potes = [];
@@ -1096,7 +1095,7 @@ function planoCv(m, dados, ctx, o) {
   const fechar = gh && (ctx.mesPassou || ctx.diaHoje >= ctx.dias - 5) ? [{ titulo: `Fechar ${MESES[ctx.mes - 1]} com o Claude`, quando: '', n: null }] : [];
   const feitos = passos.filter(p => /conclu/i.test(p.status || '')).length, totalP = passos.filter(p => !/cancel/i.test(p.status || '')).length;
   if (pend.length || fechar.length) {
-    partes.push(secaoCv('Decisões', { link: totalP ? `<span class="cv-nota">${feitos} de ${totalP} feitos</span>` : '' }), `<i class="prog11"><i style="width:${totalP ? Math.round((feitos / totalP) * 100) : 0}%"></i></i>`,
+    partes.push(secaoCv('Decisões', { id: 'v10-analises-decisoes', link: totalP ? `<span class="cv-nota">${feitos} de ${totalP} feitos</span>` : '' }), `<i class="prog11"><i style="width:${totalP ? Math.round((feitos / totalP) * 100) : 0}%"></i></i>`,
       grupo('Agora', pend.filter(p => String(p.quando || '').slice(0, 10) && String(p.quando).slice(0, 10) < hoje), true),
       grupo('Esta semana', pend.filter(p => { const q = String(p.quando || '').slice(0, 10); return q >= hoje && q <= lim; }), false),
       grupo('Depois', [...pend.filter(p => { const q = String(p.quando || '').slice(0, 10); return !q || q > lim; })], false),
@@ -1110,8 +1109,13 @@ function planoCv(m, dados, ctx, o) {
     if (acima) notas.push([`+${String(Math.round((acima.pct - acima.alvo) * 10) / 10).replace('.', ',')} pts`, `${acima.nome} acima do alvo`, `${pct1v(acima.pct)} contra ${pct1v(acima.alvo)}: o dinheiro novo vai para o que falta, sem vender nada.`]);
     if (abaixo) notas.push([`−${String(Math.round((abaixo.alvo - abaixo.pct) * 10) / 10).replace('.', ',')} pts`, `${abaixo.nome} abaixo do alvo`, `${pct1v(abaixo.pct)} hoje; faltam ${brl0(abaixo.falta)} para ${pct1v(abaixo.alvo)}.`]);
   }
-  const pisos = (m.p12?.meses || []).flatMap(x => (x.porDia || []).map(p => p.saldo)).filter(Number.isFinite);
-  if (pisos.length) { const pis = Math.min(...pisos); if (pis >= 5000) notas.push([brl0(pis), 'Dinheiro parado na conta', 'É o menor saldo do próximo ano: parte pode render em vez de ficar na conta.']); }
+  // v12.9: o plano diz com que fatura contou; se o ritmo foge disso, os aportes dele pedem revisão
+  const cc0 = cart?.plano_acao?.contou_com, ritmoF = m.c?.itauProjetado || 0;
+  if (!ctx.mesPassou && cc0?.mes === dados.periodo && cc0.fatura > 0 && Math.abs(ritmoF - cc0.fatura) >= Math.max(300, cc0.fatura * 0.1))
+    notas.push([brl0(ritmoF), 'A fatura saiu do que o plano contava', `O plano contou com ${brl0(cc0.fatura)}. ${ritmoF > cc0.fatura ? 'Os aportes marcados podem não caber: peça ao Claude para rever antes de investir.' : 'Sobra mais do que ele contava: peça ao Claude para rever os aportes.'}`]);
+  // v12.8: parado é o que fica depois dos aportes do plano (a mesma conta da sobra), não o saldo que já tem destino
+  const parado = m.p12?.meses?.length && sd?.piso != null ? sd.piso - sd.total : 0;
+  if (parado >= 5000) notas.push([brl0(parado), 'Dinheiro parado na conta', 'É o menor saldo do próximo ano, já sem os aportes do plano: parte pode render em vez de ficar na conta.']);
   let orc = [];
   try { orc = orcamentoDoMes(dados, ctx).filter(x => x.pct >= 1); } catch { /* sem orçamento */ }
   if (orc.length) notas.push([String(orc.length), `${orc.length === 1 ? 'Categoria passou' : 'Categorias passaram'} do orçamento`, `a que mais passou: ${orc[0].nome} (${brl0(orc[0].gasto)} de ${brl0(orc[0].limite)}).`]);
@@ -1141,7 +1145,10 @@ function analisesCv(m, dados, ctx, o) {
   // v11.14 (A2): só as abertas no carrossel — as dos últimos 30 dias que o Claude não marcou como resolvidas; as outras
   // (eram 46) numa dobra "Anteriores", com título e data
   const desde = new Date(Date.parse(`${o.hoje || hojeBrasil()}T12:00:00Z`) - 30 * 864e5).toISOString().slice(0, 10);
-  const abertas = lista.filter(a => !a.resolvida && String(a.data || '') >= desde), anteriores = lista.filter(a => !abertas.includes(a));
+  // v12.9: à vista só a rodada mais nova de cada lado (caixa, carteira): as velhas traziam conselho já cancelado
+  const ultima = { caixa: '', carteira: '' };
+  for (const a of lista) if (!a.resolvida && String(a.data || '') > ultima[a.de]) ultima[a.de] = String(a.data);
+  const abertas = lista.filter(a => !a.resolvida && String(a.data || '') >= desde && a.data === ultima[a.de]), anteriores = lista.filter(a => !abertas.includes(a));
   if (anteriores.length) modelos.push(detalheCv('det-analises-anteriores', `Análises anteriores (${anteriores.length})`, listaCv(anteriores.map(a => linhaCv({ icone: tomTile(tons[a.tipo] || 'info'), titulo: a.titulo || '', sub: esc([a.data ? ddmm(a.data) : '', a.de === 'carteira' ? 'carteira' : 'caixa', a.resolvida ? 'resolvida' : ''].filter(Boolean).join(' · ')) })))));
   if (lista.length) {
     partes.push(secaoCv('Do Claude', { contagem: abertas.length || null, link: anteriores.length ? linkCv(`Anteriores (${anteriores.length})`, 'data-detalhe="det-analises-anteriores"') : '' }),
@@ -1161,10 +1168,15 @@ function analisesCv(m, dados, ctx, o) {
   const fazer = (Array.isArray(am.o_que_fazer) ? am.o_que_fazer : []).filter(t => typeof t === 'string' && t.trim());
   const resumo360 = [['Sua carteira', am.carteira], ['No plano', am.plano]].filter(([, t]) => typeof t === 'string' && t.trim());
   const ver = VEREDITOS.includes(am.veredito?.tom) && typeof am.veredito.texto === 'string' ? am.veredito : null;
+  // v12.9: à vista só o veredito e o que fazer; o porquê, os propósitos, o cenário e o ativo por ativo abrem no toque
+  const inteira = !!o.abertos?.has('analise360'), merc = am.ativos || [];
+  const temMais = cen.length || resumo360.length || merc.length || (ver && (ver.porque || ver.propositos));
+  const botao = temMais && (ver || fazer.length) ? linkCv(inteira ? 'Ver menos' : 'Ver a análise inteira', `data-${inteira ? 'fechar' : 'abrir'}="analise360"`) : '';
+  const tudo = inteira || !botao;
   if (cen.length || fazer.length || resumo360.length || ver) {
     partes.push(secaoCv('Mercado hoje', { id: 'v10-analises-cenario', contagem: am.data_geral ? ddmm(am.data_geral) : null }));
-    if (resumo360.length || fazer.length || ver) partes.push(blocoCv(`${ver ? `<p class="cv-resumo">${chip(TOM_VEREDITO[ver.tom], ROTULO_VEREDITO[ver.tom])}</p><p class="cv-texto">${comNegrito(ver.texto)}</p>${typeof ver.porque === 'string' && ver.porque.trim() ? `<p class="cv-texto"><b>Por quê:</b> ${comNegrito(ver.porque)}</p>` : ''}${Object.entries(PROPOSITOS).filter(([k]) => typeof ver.propositos?.[k] === 'string' && ver.propositos[k].trim()).map(([k, nome]) => `<p class="cv-texto"><b>${nome}:</b> ${comNegrito(ver.propositos[k])}</p>`).join('')}` : ''}${resumo360.map(([t, x]) => `<p class="cv-texto"><b>${t}:</b> ${comNegrito(x)}</p>`).join('')}${fazer.length ? `<p class="cv-texto"><b>O que fazer:</b></p>${listaCv(fazer.map(t => linhaCv({ icone: tomTile('ideia'), titulo: t })))}` : ''}`));
-    if (cen.length) partes.push(carrosselCv(cen.map((t, i) => {
+    if (resumo360.length || fazer.length || ver) partes.push(blocoCv(`${ver ? `<p class="cv-resumo">${chip(TOM_VEREDITO[ver.tom], ROTULO_VEREDITO[ver.tom])}</p><p class="cv-texto">${comNegrito(ver.texto)}</p>${tudo && typeof ver.porque === 'string' && ver.porque.trim() ? `<p class="cv-texto"><b>Por quê:</b> ${comNegrito(ver.porque)}</p>` : ''}${Object.entries(PROPOSITOS).filter(([k]) => tudo && typeof ver.propositos?.[k] === 'string' && ver.propositos[k].trim()).map(([k, nome]) => `<p class="cv-texto"><b>${nome}:</b> ${comNegrito(ver.propositos[k])}</p>`).join('')}` : ''}${(tudo ? resumo360 : []).map(([t, x]) => `<p class="cv-texto"><b>${t}:</b> ${comNegrito(x)}</p>`).join('')}${fazer.length ? `<p class="cv-texto"><b>O que fazer:</b></p>${listaCv((tudo ? fazer : fazer.slice(0, 4)).map(t => linhaCv({ icone: tomTile('ideia'), titulo: t })))}` : ''}${botao}`));
+    if (tudo && cen.length) partes.push(carrosselCv(cen.map((t, i) => {
       const tema = TEMAS_360[t.tema] || t.tema || 'Mercado', titulo = t.titulo || tema;
       modelos.push(detalheCv(`det-cen-${i}`, titulo, `${t.numero ? `<p class="cv-resumo"><b>${esc(t.numero)}</b> <span class="suave">${esc(tema)}</span></p>` : ''}
         ${t.leitura ? `<p class="cv-texto">${comNegrito(t.leitura)}</p>` : ''}${t.efeito ? `<p class="cv-texto"><b>Na sua carteira:</b> ${comNegrito(t.efeito)}</p>` : ''}
@@ -1176,18 +1188,17 @@ function analisesCv(m, dados, ctx, o) {
     }), 'Mercado hoje'));
   }
   // mercado: um cartão por ativo, o que pede ação primeiro; tocar abre a ação inteira e o porquê
-  const merc = cart?.analise_mercado?.ativos || [];
-  if (merc.length) {
+  if (tudo && merc.length) {
     partes.push(secaoCv('Mercado', { id: 'v10-analises-mercado', contagem: merc.length }), carrosselCv([...merc].sort((a, b) => ORDEM_TOM[tomMercado(a.urgencia)] - ORDEM_TOM[tomMercado(b.urgencia)]).map((a, i) => {
       const tom = tomMercado(a.urgencia);
       modelos.push(detalheCv(`det-merc-${i}`, a.n, `<p class="cv-resumo">${chip(tom, ROTULO_MERCADO[tom])}${a.classe ? ` <span class="suave">${esc(a.classe)}</span>` : ''}</p>
-        ${typeof a.dm === 'number' || RESULTADO_ATIVO[a.resultado] ? linhasDet([typeof a.dm === 'number' && ['No ano', sinal(a.dm)], typeof a.dm === 'number' && a.bench && [a.bench, sinal(a.benchm)], RESULTADO_ATIVO[a.resultado] && ['Resultado', RESULTADO_ATIVO[a.resultado]]]) : ''}
+        ${typeof a.dm === 'number' || RESULTADO_ATIVO[a.resultado] ? linhasDet([typeof a.dm === 'number' && ['No mês', sinal(a.dm)], typeof a.dm === 'number' && a.bench && [a.bench, sinal(a.benchm)], RESULTADO_ATIVO[a.resultado] && ['Resultado', RESULTADO_ATIVO[a.resultado]]]) : ''}
         <p class="cv-texto"><b>Ação:</b> ${comNegrito(a.acao || '')}</p>${a.expl ? `<p class="cv-texto">${comNegrito(a.expl)}</p>` : ''}
         <p class="cv-nota">Opinião do Claude a partir da sua estratégia e do mercado${a.data_ref ? ` em ${esc(ddmm(a.data_ref))}` : ''} — não é recomendação profissional.</p>`));
       return cartaoCv({
         codigo: codigoAtivo(a.n), nome: a.classe || a.n, classe: `mercado tom-${tom}`, destaque: i === 0, attr: `data-detalhe="det-merc-${i}"`,
         topo: chip(tom, ROTULO_MERCADO[tom]),
-        valor: typeof a.dm === 'number' ? `${sinal(a.dm)}<small> no ano</small>` : '',
+        valor: typeof a.dm === 'number' ? `${sinal(a.dm)}<small> no mês</small>` : '',
         rodape: `<span>${comNegrito(a.acao || '')}</span>`,
       });
     }), 'Mercado'), '<p class="cv-nota fora">Opinião do Claude a partir da sua estratégia e do mercado — não é recomendação profissional.</p>');
@@ -1197,7 +1208,7 @@ function analisesCv(m, dados, ctx, o) {
     let itens = [];
     try { itens = itensConferencia(m, dados, cart, ctx); } catch { /* sem conferência */ }
     const pend = itens.filter(i => i.tom === 'ruim' || i.tom === 'atencao'), certos = itens.filter(i => !pend.includes(i));
-    if (itens.length) partes.push(secaoCv('Conferir caixa × carteira', { id: 'v10-analises-conferir', contagem: pend.length ? `${pend.length} a ver` : null }), blocoCv(`${listaCv(pend.map(i => linhaCv({ icone: tomTile(i.tom), titulo: i.titulo, sub: esc(i.texto || '') })))}${certos.length ? `<p class="ok-cv">${icTom('bom')}<span><b>${certos.length} ${certos.length === 1 ? 'ponto bate' : 'pontos batem'}</b><small>${esc(certos.map(i => i.titulo).join(' · '))}</small></span></p>` : ''}`));
+    if (itens.length) partes.push(secaoCv('Conferir caixa × carteira', { id: 'v10-analises-conferir', contagem: pend.length ? `${pend.length} a ver` : null }), blocoCv(`${listaCv(pend.map(i => linhaCv({ icone: tomTile(i.tom), titulo: i.titulo, sub: i.texto || '' })))}${certos.length ? `<p class="ok-cv">${icTom('bom')}<span><b>${certos.length} ${certos.length === 1 ? 'ponto bate' : 'pontos batem'}</b><small>${esc(certos.map(i => i.titulo).join(' · '))}</small></span></p>` : ''}`));
   }
   const hist = secao(() => fechadosCv(dados));
   if (hist) partes.push(secaoCv('Meses fechados', { id: 'v10-analises-historico' }), blocoCv(hist));

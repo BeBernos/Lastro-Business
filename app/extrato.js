@@ -4,7 +4,7 @@
 // agente registra como total por categoria, e aparece aqui como "sem detalhe" (assim o total do extrato bate com o painel).
 
 import { CATEGORIAS_RECEITA, comprasApp, LISTAS_CAIXA, sinalDe } from './lancamentos.js';
-import { acharCategoria, adivinharCategoria, categoriaDoItem, listaDoPainel, mesmaCategoria, nomeCategoria, norm } from './categorias.js';
+import { acharCategoria, adivinharCategoria, categoriaDoItem, listaDoPainel, mesmaCategoria, nomeCategoria, nomeLoja, norm } from './categorias.js';
 
 const TIPO_LISTA = { receitas: 'entrada', resgates: 'investimento', ajustesCaixa: 'investimento', despesasFixas: 'conta', despesasVariaveis: 'conta', obrigacoesCaixa: 'conta' };
 export const TIPOS = [['tudo', 'Tudo'], ['entrada', 'Entradas'], ['conta', 'Contas'], ['cartao', 'Cartão'], ['investimento', 'Investimentos']];
@@ -103,8 +103,9 @@ export function extratoDoMes(dados) {
   }
   // a busca também acha a categoria pelos outros nomes dela ("mercado" acha Supermarket)
   for (const i of itens) {
-    const c = i.categoria && acharCategoria(i.categoria);
-    i.termos = norm([i.descricao, i.detalhe, i.categoria, ...(c?.aliases || []), c?.descricao || ''].join(' '));
+    const c = i.categoria && acharCategoria(i.categoria), doBanco = i.descricao;
+    if (i.tipo === 'cartao') Object.assign(i, { doBanco, descricao: nomeLoja(doBanco) }); // v12.9: a busca acha pelos dois nomes
+    i.termos = norm([doBanco, i.descricao, i.detalhe, i.categoria, ...(c?.aliases || []), c?.descricao || ''].join(' '));
   }
   // mais recente primeiro; sem data (totais e parcelas) no fim
   return itens.sort((a, b) => (b.data || '0').localeCompare(a.data || '0'));
@@ -183,7 +184,7 @@ export function composicaoFatura(dados) {
 export function cobrancasEmDobro(dados, comp = composicaoFatura(dados)) {
   const itens = comp.grupos.filter(g => ['compra', 'fatura', 'assinatura'].includes(g.k)).flatMap(g => g.itens)
     .filter(i => i.valor < 0 && i.data && !/parcela/.test(i.detalhe));
-  const chave = i => `${norm(i.descricao).replace(/[^a-z]/g, '')}|${Math.round(-i.valor * 100)}`;
+  const chave = i => `${norm(i.doBanco || i.descricao).replace(/[^a-z]/g, '')}|${Math.round(-i.valor * 100)}`;
   const dia = d => Date.parse(`${d}T12:00:00Z`) / 864e5;
   const achados = [], usados = new Set();
   itens.forEach((a, ia) => itens.forEach((b, ib) => {
@@ -206,7 +207,7 @@ export function planilhaFatura(dados) {
   if (!it || !Array.isArray(it.categorias)) throw new Error('O painel não tem a fatura do cartão por categorias.');
   const [a, m] = dados.periodo.split('-').map(Number);
   const nomeGrupo = Object.fromEntries(GRUPOS_FATURA);
-  const linha = i => [i.data || '', i.descricao, i.categoria || '', -i.valor, nomeGrupo[i.chave.split('|')[0]] || '', i.detalhe || ''];
+  const linha = i => [i.data || '', i.doBanco || i.descricao, i.categoria || '', -i.valor, nomeGrupo[i.chave.split('|')[0]] || '', i.detalhe || ''];
   // v9.30 (pedido do Bruno): das mais novas para as mais antigas; sem data no fim
   const porData = (x, y) => (y.data || '0000').localeCompare(x.data || '0000') || x.descricao.localeCompare(y.descricao);
   const comp = composicaoFatura(dados);

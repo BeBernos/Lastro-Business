@@ -57,6 +57,7 @@ export const mesBonito = s => (typeof s === 'string' && s === s.toUpperCase() ? 
 // 3. 13º e PPR todo ano (v11.24, o Bruno: "é um direito, tem que ter"): a data de projecaoDecimoTerceiroEPPR só valia no
 //    ano dela; agora repete no mesmo mês dos anos seguintes, com os valores de hoje (sem chutar dissídio), na projeção de
 //    12 meses e na de 5 anos (que antes não tinha nenhum dos dois).
+// 4. o cartão fecha antes do fim do mês (v12.8): o ritmo da fatura contava até o dia 31 mesmo fechando no dia 29.
 const REMENDOS = [ // cada um: [nome, ...pares [de, para]]
   ['salário e entradas futuras', [
     "salarios.forEach(r=> add(r.descricao, r.valor, r.dia, 'receita'));",
@@ -75,6 +76,13 @@ const REMENDOS = [ // cada um: [nome, ...pares [de, para]]
   ], [
     'const receita=receitaBase;',
     "const receita=receitaBase+(function(){ const x=state.projecaoDecimoTerceiroEPPR||{}, d=x.decimoTerceiro||{}; let t=0; [[d.parcela1,'valor'],[d.parcela2,'valor'],[x.ppr,'liquido']].forEach(([p,k])=>{ if(p&&p.dia&&chave>=p.dia.slice(0,7)&&p.dia.slice(5,7)===chave.slice(5,7)) t+=p[k]||0; }); return t; })();",
+  ]],
+  ['dia em que o cartão fecha', [
+    'const diasRest = Math.max(0, DIAS - Math.max(itauDia, HOJE));',
+    'const FIM_CICLO = state.cartaoFechaDia ? Math.min(DIAS, state.cartaoFechaDia - 1) : DIAS; const diasRest = Math.max(0, FIM_CICLO - Math.max(itauDia, HOJE));',
+  ], [
+    'diaEstouro = dd <= DIAS ? dd : null;',
+    'diaEstouro = dd <= FIM_CICLO ? dd : null;',
   ]],
   ['recorrente do cartão fora de um mês', [
     'const somaAssin = (it.assinaturas||[]).reduce((s,a)=>s+a.valor,0);',

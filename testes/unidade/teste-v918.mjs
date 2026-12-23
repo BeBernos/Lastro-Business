@@ -7,7 +7,7 @@ const { DESTINOS, htmlNavV10, htmlTopoCarvao, numerosDoTopo } = await import('..
 
 let ok = 0, falhas = 0;
 const confere = (nome, cond, extra = '') => { if (cond) { ok++; console.log('PASSA', nome); } else { falhas++; console.log('FALHA', nome, extra); } };
-const agora = new Date('2026-11-14T21:00:00-03:00');
+const agora = new Date('2026-11-14T19:00:00-03:00');
 const { cf, cart } = gerarDemo('2026-11-14');
 const norm = o => JSON.parse(JSON.stringify(o).replace(/ /g, ' ')); // o formatador usa espaço que não quebra
 const m = { c: { saldo: 2282.56, diasRest: 16, itau: 2812, caixa: 2127 } };
@@ -15,7 +15,7 @@ const m = { c: { saldo: 2282.56, diasRest: 16, itau: 2812, caixa: 2127 } };
 confere('cinco destinos: Hoje, Mês, Patrimônio, Plano, Mais (v12.0)', DESTINOS.map(d => d.id).join() === 'hoje,mes,patrimonio,plano,mais', DESTINOS.map(d => d.id).join());
 const h = norm(numerosDoTopo('inicio', m, cf, cart, agora));
 confere('Hoje: o "Livre de verdade" (o que cabe no cartão) e a gaveta', /^Livre para gastar/.test(h.eyebrow) && h.valor === 2788 && h.detalhe === 'det-livre', JSON.stringify(h));
-confere('Hoje: saudação pela hora e mês', /^Boa noite/.test(h.titulo) && /nov/.test(h.sub) && /16 dias/.test(h.sub), JSON.stringify(h));
+confere('Hoje: saudação pela hora e os dias que faltam no mês', /^Boa noite/.test(h.titulo) && /nov/.test(h.sub) && /16 dias/.test(h.sub), JSON.stringify(h));
 const virado = numerosDoTopo('inicio', m, cf, cart, new Date('2026-12-02T10:00:00-03:00'));
 confere('mês virado: "Falta fechar" e sem valor', /^Falta fechar/.test(virado.eyebrow) && virado.valor === null, JSON.stringify(virado));
 const semCart = numerosDoTopo('carteira', m, cf, null, agora);

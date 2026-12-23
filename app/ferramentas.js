@@ -2,9 +2,9 @@
 // pacote do Imposto de Renda e vários SMS de uma vez (v8.7–v8.8).
 // Não importa nada do app.js: o que precisa de lá chega por configurarFerramentas, chamado uma vez pelo app.js.
 import { $, abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, fecharFolha } from './ui.js';
-import { definirOrcamentos, excluirMeta, pacoteIR, registrarAssinaturas, revisarAssinaturas, salvarMeta, sugestaoOrcamento } from './indicadores.js';
+import { definirOrcamentos, excluirMeta, gastoNaCategoria, pacoteIR, registrarAssinaturas, revisarAssinaturas, salvarMeta, sugestaoOrcamento } from './indicadores.js';
 import { adivinharCategoria, iconeCategoria, nomeCategoria } from './categorias.js';
-import { categoriasCartao, hojeBrasil, lancarCartao, lerValor, pareceLancado } from './lancamentos.js';
+import { categoriasCartao, dataQueFecha, definirFechamento, diaQueFecha, hojeBrasil, lancarCartao, lerValor, pareceLancado } from './lancamentos.js';
 import { banco } from './banco.js';
 import { listaAtivos } from './investimentos.js';
 import { TIPO_XLSX, gerarXlsx } from './xlsx.js';
@@ -26,7 +26,7 @@ export function abrirOrcamento() {
   // categorias candidatas: as da fatura deste mês + as que já têm limite, das que mais pesam para as que menos
   const fatura = ((d.despesasVariaveis || []).find(x => x.id === 'var-itau')?.categorias || []).slice().sort((a, b) => b.valor - a.valor);
   const cats = [...new Set([...atuais.keys(), ...fatura.map(c => c.cat)])];
-  const gastoDe = cat => fatura.filter(c => c.cat === cat).reduce((s, c) => s + c.valor, 0);
+  const gastoDe = cat => gastoNaCategoria(d, cat).gasto;
   const folha = abrirFolha(`
     <h2>Orçamento por categoria</h2>
     <p class="meta">Limite por mês. Em branco = sem limite. A sugestão é a média dos meses fechados.</p>
@@ -35,12 +35,15 @@ export function abrirOrcamento() {
         <label for="orc${i}">${iconeCategoria(c, 'peq')} ${esc(nomeCategoria(c))}<small>este mês ${esc(brlTexto(gastoDe(c)))}${sug ? ` · média ${esc(brlTexto(sug))}` : ''}</small></label>
         <input class="campo" id="orc${i}" data-cat="${esc(c)}" inputmode="decimal" placeholder="${sug ? esc(virgula(String(sug))) : 'sem limite'}" value="${atuais.has(c) ? esc(virgula(atuais.get(c).toFixed(2))) : ''}">
       </div>`; }).join('')}
+      <div class="valor-linha"><label for="orcFecha">O cartão fecha no dia<small>compras desse dia em diante vão para a próxima fatura${!d.cartaoFechaDia && diaQueFecha(d) ? ` · pela fatura aberta, dia ${diaQueFecha(d)}` : ''}</small></label>
+        <input class="campo" id="orcFecha" inputmode="numeric" placeholder="${diaQueFecha(d) || 'último dia'}" value="${d.cartaoFechaDia || ''}"></div>
       <p class="erro" id="lErro"></p>
       <button class="btn prim" id="lOk">Salvar orçamento</button>
     </form>`);
   ligarFormLanc(folha, () => {
     const lista = [...folha.querySelectorAll('[data-cat]')].map(i => ({ cat: i.dataset.cat, limite: lerValor(i.value) })).filter(o => o.limite > 0);
-    return [x => definirOrcamentos(x, lista), `Orçamento: ${lista.length} ${lista.length === 1 ? 'categoria' : 'categorias'}`, async () => { estado.orcamentosCopia = lista; await banco.gravar('orcamentosCopia', lista); fecharFolha(); }];
+    const fecha = folha.querySelector('#orcFecha').value.trim();
+    return [x => definirFechamento(definirOrcamentos(x, lista), fecha ? Number(fecha) : null), `Orçamento: ${lista.length} ${lista.length === 1 ? 'categoria' : 'categorias'}`, async () => { estado.orcamentosCopia = lista; await banco.gravar('orcamentosCopia', lista); fecharFolha(); }];
   });
 }
 
@@ -65,6 +68,12 @@ export function abrirMeta(id) {
       <div class="meta-ativos">${ativos.map(a => `<label class="marcar"><input type="checkbox" value="${esc(a.chave)}"${ligados.has(a.chave) ? ' checked' : ''}><span>${esc(a.nome)}<small>${esc(a.rotulo)} · ${esc(brlTexto(a.valor))}</small></span></label>`).join('')}</div>
       <label for="mGuardado">Já guardado (R$) <span class="opcional">(se não marcou investimentos)</span></label>
       <input class="campo" id="mGuardado" inputmode="decimal" value="${m.guardado ? esc(virgula(Number(m.guardado).toFixed(2))) : ''}" placeholder="0,00">
+      <p class="rotulo espaco">O que ela muda na conta <span class="opcional">(opcional)</span></p>
+      <p class="nota" style="margin:0 0 8px">Entra na projeção dos próximos 12 meses. Ex.: o apê, com ITBI e mudança no mês das chaves e a parcela dali em diante.</p>
+      <label for="mSai">Sai da conta no mês do prazo, fora o que já está guardado (R$)</label>
+      <input class="campo" id="mSai" inputmode="decimal" value="${m.saiDaConta ? esc(virgula(Number(m.saiDaConta).toFixed(2))) : ''}" placeholder="0,00">
+      <label for="mMensal">A mais por mês, do prazo em diante (R$)</label>
+      <input class="campo" id="mMensal" inputmode="decimal" value="${m.mensal ? esc(virgula(Number(m.mensal).toFixed(2))) : ''}" placeholder="0,00">
       <p class="erro" id="lErro"></p>
       <button class="btn prim" id="lOk">Salvar meta</button>
       ${id !== 'nova' ? '<button type="button" class="btn perigo" id="mExcluir">Excluir meta</button>' : ''}
@@ -73,7 +82,7 @@ export function abrirMeta(id) {
     const meta = {
       id: id === 'nova' ? null : id, nome: folha.querySelector('#mNome').value, alvo: lerValor(folha.querySelector('#lValor').value),
       prazo: folha.querySelector('#mPrazo').value || null, ativos: [...folha.querySelectorAll('.meta-ativos input:checked')].map(i => i.value),
-      guardado: lerValor(folha.querySelector('#mGuardado').value) || 0,
+      guardado: lerValor(folha.querySelector('#mGuardado').value) || 0, saiDaConta: lerValor(folha.querySelector('#mSai').value) || 0, mensal: lerValor(folha.querySelector('#mMensal').value) || 0,
     };
     return [(cf, cart) => ({ cf, cart: salvarMeta(cart, meta) }), `Meta: ${meta.nome.trim()} ${brlTexto(meta.alvo)}`, () => fecharFolha()];
   });
@@ -194,7 +203,7 @@ export async function abrirLote(texto) {
   if (!lidos.length) return aviso('Não achei nenhum SMS do Itaú nesse texto.', { erro: true });
   const feitos = (await banco.ler('smsLancados')) || [];
   const lojas = (await banco.ler('lojas')) || {};
-  const fechamento = ultimoDiaDe(d.periodo);
+  const fimDoMes = ultimoDiaDe(d.periodo);
   const piso = d.regras?.pisoGastoPontual || 250;
   const vistas = new Set();
   const linhas = [];
@@ -204,8 +213,8 @@ export async function abrirLote(texto) {
     const repetida = vistas.has(marca);
     vistas.add(marca);
     const parece = !ja && !repetida && pareceLancado(d, l);
-    const fechouEm = estado.fechamentoCartao?.[d.periodo]; // v8.11: fechamento real aprendido
-    const proxima = l.data.slice(0, 7) > d.periodo || (fechouEm && l.data >= fechouEm) || (l.data === fechamento && (l.hora || '') >= '18:00');
+    const fechouEm = estado.fechamentoCartao?.[d.periodo] || (diaQueFecha(d) ? dataQueFecha(d) : null); // v8.11: fechamento real aprendido; v12.8: o dia do cartão
+    const proxima = l.data.slice(0, 7) > d.periodo || (fechouEm && l.data >= fechouEm) || (l.data === fimDoMes && (l.hora || '') >= '18:00');
     const cat = lojas[chaveLoja(l.loja)] || '';
     let erro = '';
     try {
@@ -215,7 +224,7 @@ export async function abrirLote(texto) {
     }
     // compra de antes do mês do painel é de uma fatura que o agente já fechou (exceto a do último dia depois das 18h)
     const fimAnterior = ultimoDiaDe(mesAnterior(d.periodo));
-    const cicloFechado = l.data < `${d.periodo}-01` && !(l.data === fimAnterior && (l.hora || '') >= '18:00');
+    const cicloFechado = l.data < `${d.periodo}-01` && !(diaQueFecha(d) && l.data >= dataQueFecha(d, mesAnterior(d.periodo))) && !(l.data === fimAnterior && (l.hora || '') >= '18:00');
     const motivo = ja ? `já lançado em ${dataCurta(ja)}` : repetida ? 'colado duas vezes' : cicloFechado ? `fatura de ${MESES_LONGOS[Number(l.data.slice(5, 7)) - 1]} (já fechada)` : l.preAutorizacao ? 'pré-autorização: é só uma reserva, a cobrança vem em outro SMS' : parece ? `parece já estar no painel: ${parece}` : erro;
     linhas.push({ ...l, marca, cat, proxima, pontual: false, podePontual: !l.estorno && l.parcelas === 1 && l.valor >= piso, motivo, marcada: !motivo });
   }

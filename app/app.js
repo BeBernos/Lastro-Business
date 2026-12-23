@@ -7,18 +7,19 @@ import { aplicarCarteira, carteiraParaOPainel, ehCarteira, ehDadosCarteira, extr
 import { contexto, lerMotor, proximasContas } from './resumo.js';
 import { htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
 import { dataDaCompra, extratoDoMes, filtrarExtrato, TIPOS } from './extrato.js';
-import { agendaClaude, aportePlanejado } from './indicadores.js';
+import { agendaClaude, aportePlanejado, livreDeVerdade } from './indicadores.js';
 import { icTom, ligarDicas } from './graficos.js';
 import { juntarParcial, lerParcial } from './conciliar.js';
 import { alertasPlano, rendimentoRendaFixa, textoEstrategia, textoPesquisa } from './estrategia.js';
+import { conferirNumeros } from './conferencia.js';
 import { creditoResgate, emTransito, linhasFicha, prazoResgate, textoFichas } from './liquidez.js';
 import { cdiAnualDe, simularTroca } from './rendafixa.js';
 import { traduzirFragmento } from './traduzir.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
-import { conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, sugerirDescricoes, validar } from './lancamentos.js';
+import { concluirPassosPagos, contaDoPasso, espelharGastos, dataQueFecha, diaQueFecha, feriasNoSalario, conhecidosNaProjecao, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, sugerirDescricoes, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
 import { chaveLoja, lerSms, marcaSms, separarSms } from './sms.js';
-import { adivinharCategoria, definirCategorias, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria } from './categorias.js';
+import { adivinharCategoria, definirCategorias, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, nomeLoja } from './categorias.js';
 import { digitalDisponivel } from './trava.js';
 import { abrirComDigital, abrirComSenha, criarProtecao, protegido, regravarProtecao } from './protecao.js';
 import { ligarEscolhas } from './escolha.js';
@@ -27,7 +28,7 @@ import { NOME_CAMPO, errosNovos, juntarTres, textoRecusa } from './parcial.js';
 import { alternarPausa, derivarTarget, gatilhos, mudancasEstrategia, textoItem } from './ficha.js';
 import { dicaDoMais, htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo, posicionarGota } from './v10.js';
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
-import { anteciparParcelas, descontoGuardado, impactoNoLimite, ligarV12, limparESe, textoImpacto } from './v12.js';
+import { anteciparParcelas, custoNoPlano, descontoGuardado, impactoNoLimite, ligarV12, limparESe, textoCusto, textoImpacto } from './v12.js';
 import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, mesSeguinte, etapaAberta, marcarEtapa, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
@@ -39,7 +40,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '12.7.1';
+const VERSAO_APP = '12.9.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -329,6 +330,13 @@ function avisarRemendos(fora) {
   estado.remendosAvisados = fora.join('|');
   aviso({ titulo: 'A projeção pode estar incompleta', detalhe: `O painel novo do Claude mudou e o app não conseguiu incluir: ${fora.join(', ')}. Mande o Diagnóstico (menu › Configurações › Suporte) para o Claude.` }, { erro: true, fixo: true });
 }
+// v12.8: as contas do app refeitas por outro caminho (conferencia.js); o que não bate avisa quem publica, uma vez
+function avisarContas() {
+  const l = estado.naoBate = conferirNumeros(estado.motor, estado.dados, estado.cart.dados, contexto(estado.dados)), chave = l.map(x => x.id).join('|');
+  if (!l.length || !estado.github || estado.contasAvisadas === chave) return;
+  estado.contasAvisadas = chave;
+  aviso({ titulo: l[0].titulo, detalhe: 'Uma conta do app não bateu. Veja em Plano, no quadro Conferir caixa × carteira, e mande o Diagnóstico (menu › Configurações › Suporte) para o Claude.' }, { erro: true, fixo: true });
+}
 const comConhecidos = html => { try { avisarRemendos(remendosFora(html)); const d = extrairDados(html), d2 = conhecidosNaProjecao(d), h = remendarMotor(html); return d2 === d ? h : aplicarDados(h, d2); } catch { return html; } };
 
 // Categorias editadas (v6.3) ficam no painel (categoriasApp); a cópia no aparelho cobre um painel novo do agente
@@ -504,8 +512,8 @@ function prepararPainel(frame) {
 function montarResumo(frame) {
   estado.frame = frame;
   try {
-    estado.motor = lerMotor(frame.contentWindow, frame.contentDocument);
     estado.dados = extrairDados(estado.conteudo.html);
+    estado.motor = feriasNoSalario(lerMotor(frame.contentWindow, frame.contentDocument), estado.dados);
     sincronizarCategorias();
     // v8.8: orçamento guardado no aparelho volta se o painel do agente chegou sem ele
     if (estado.dados.orcamentos) { estado.orcamentosCopia = estado.dados.orcamentos; banco.gravar('orcamentosCopia', estado.orcamentosCopia).catch(() => {}); }
@@ -522,6 +530,7 @@ function montarResumo(frame) {
     return;
   }
   estado.resumoOk = true;
+  avisarContas();
   // v11.11 (H2): o que mudou desde a última visita neste aparelho (a foto é guardada ao abrir e ao trancar)
   if (!estado.desde && estado.cart.dados) {
     try { estado.desde = desdeUltimaVez(JSON.parse(localStorage.getItem('lastro-visita') || 'null'), fotoAgora()) || { linhas: [] }; guardarFoto(); } catch { estado.desde = { linhas: [] }; }
@@ -661,7 +670,7 @@ async function repassar(el, tipo) {
   }
   await new Promise(ok => setTimeout(ok, 30));
   try {
-    estado.motor = lerMotor(estado.frame.contentWindow, doc);
+    estado.motor = feriasNoSalario(lerMotor(estado.frame.contentWindow, doc), estado.dados);
   } catch (e) {
     console.warn('Motor depois do toque:', e);
   }
@@ -1409,7 +1418,7 @@ function mostrarCarteira(conteudo) {
       estado.cart.frame = null;
       return;
     }
-    if (estado.resumoOk) renderizarApp(estado.aba, { remendo: true });
+    if (estado.resumoOk) { avisarContas(); renderizarApp(estado.aba, { remendo: true }); }
     gravarAgenda();
     if (estado.resumoOk) setTimeout(conciliarAgora, 1200); // v9.0
     if (estado.resumoOk) setTimeout(avisarEstrategia, 1800); // v9.13
@@ -1677,7 +1686,7 @@ async function configHtml() {
     ${estado.instalar ? itemMenu('instalar', 'instalar', 'Instalar na tela inicial', 'Abre como app, sem barra do navegador') : ''}
     ${DEMO ? '' : estado.github ? `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Token do GitHub', token)}` : `<p class="grupo">Publicação</p>${itemMenu('github', 'github', 'Configurar publicação', 'Só no celular de quem lança (token do GitHub)')}`}
     <p class="grupo">Suporte</p>
-    ${itemMenu('diagnostico', 'lupa', 'Diagnóstico', estado.diagnostico ? 'Houve um problema ao desenhar o painel' : estado.remendosFora?.length ? 'A projeção pode estar incompleta' : 'Versão, publicação e erros — mande quando algo não funcionar')}
+    ${itemMenu('diagnostico', 'lupa', 'Diagnóstico', estado.diagnostico ? 'Houve um problema ao desenhar o painel' : estado.remendosFora?.length ? 'A projeção pode estar incompleta' : estado.naoBate?.length ? 'Uma conta do app não bateu' : 'Versão, publicação e erros — mande quando algo não funcionar')}
     ${itemMenu('importar', 'importar', 'Importar arquivo', `Caixa ou carteira (.html ou .json)${estado.github ? ' — e já publica' : ''}`)}
     ${estado.github ? itemMenu('publicar', 'publicar', 'Publicar de novo', 'Reenvia a versão atual para a família') : ''}
     ${estado.github && estado.cart.dados ? itemMenu('modeloParcial', 'documento', 'Documento da carteira (parcial)', 'Só sem o conector: para colar na conversa do Claude') : ''}
@@ -2120,7 +2129,9 @@ function marcarPasso(n, como = 'feito') {
     if (!p) throw new Error('Esse passo não está mais no plano — busque a atualização.');
     Object.assign(p, cancelar ? { status: 'CANCELADO', cancelado_em: hojeBrasil() } : { status: 'CONCLUIDO', concluido_em: hojeBrasil() });
     c.plano_acao.concluidos = c.plano_acao.passos.filter(x => /conclu/i.test(x.status || '')).length;
-    return { cf, cart: c };
+    // v12.9: feito o passo, a conta dele fica paga também (o "Não vou fazer" não mexe na conta)
+    const k = cancelar ? null : contaDoPasso(p, cf);
+    return { cf: k && k.item.status !== 'confirmado' ? alternarPago(cf, { lista: k.lista, id: k.id }, hojeBrasil()) : cf, cart: c };
   }, `Plano: passo ${n} ${cancelar ? 'não vou fazer' : 'feito'}`);
 }
 
@@ -2147,6 +2158,9 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
     if (cart0 && !cart0.fichas_ativos && estado.fichasCopia) cart0.fichas_ativos = estado.fichasCopia;
     let r = alterar(dados0, cart0); // lança erro de validação sem mudar nada
     if (!r?.cf) r = { cf: r, cart: cart0 };
+    // v12.9: conta paga conclui o passo dela no plano; o que as metas tiram da conta vai para a projeção do caixa
+    r = { ...r, cart: concluirPassosPagos(dados0, r.cf, r.cart, hoje) };
+    r.cf = espelharGastos(r.cf, r.cart);
     sinc = sincronizar(dados0, r.cf, r.cart, hoje);
     const cartNovo = sinc.cart;
     const cartMudou = !!cartNovo && cartNovo !== cart0;
@@ -2252,7 +2266,9 @@ function ligarDescricoes(folha) {
     if (btn) btn.innerHTML = `${iconeCategoria(c)}<span>${esc(nomeCategoria(c))}</span>`;
   };
   campo.addEventListener('input', mostrar);
-  campo.addEventListener('change', () => porCategoria(todas.find(x => chaveLoja(x.texto) === chaveLoja(campo.value))?.cat));
+  // v12.9: "uber" acha o "Uber PENDING" de antes (nome limpo); loja nova que o app reconhece também ganha a categoria
+  const chaveLimpa = t => chaveLoja(nomeLoja(t));
+  campo.addEventListener('change', () => porCategoria((todas.find(x => chaveLoja(x.texto) === chaveLoja(campo.value)) || todas.find(x => x.cat && chaveLimpa(x.texto) === chaveLimpa(campo.value)))?.cat || (campo.value.trim().length > 2 && adivinharCategoria(campo.value))));
   mostrar();
 }
 // v11.27 (ideia de 08/12): Hoje · Ontem · Anteontem acima do calendário, em todo campo de data dos lançamentos
@@ -2451,14 +2467,15 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
   const metodo = preenchido.metodo || 'pix';
   const nParc = Number(preenchido.parcelas) || 1;
   const cat = preenchido.cat || '';
-  const fechamento = ultimoDiaDe(d.periodo);
+  const fechamento = dataQueFecha(d), fimDoMes = ultimoDiaDe(d.periodo);
   const [, mesP] = d.periodo.split('-').map(Number);
   const proxNome = MESES_LONGOS[mesP % 12];
   // depois das 18h do último dia do mês a compra já cai na fatura seguinte
   // v8.11: se o Bruno já disse que a fatura fechou antes (IDB fechamentoCartao: período → 1º dia que vai para a seguinte), vale isso
-  const fechouEm = estado.fechamentoCartao?.[d.periodo];
-  const proxPadrao = data => (fechouEm && data >= fechouEm) || (data === fechamento && (sms?.hora ? sms.hora >= '18:00' : data === hoje && horaBrasil() >= 18));
-  const ultimaSemana = data => data && data > `${d.periodo}-${String(Number(fechamento.slice(8)) - 7).padStart(2, '0')}` && data <= fechamento;
+  // v12.8: ou o dia em que o cartão fecha (o gravado em Orçamento, ou o que a fatura aberta mostra)
+  const fechouEm = estado.fechamentoCartao?.[d.periodo] || (diaQueFecha(d) ? fechamento : null);
+  const proxPadrao = data => (fechouEm && data >= fechouEm) || (data === fimDoMes && (sms?.hora ? sms.hora >= '18:00' : data === hoje && horaBrasil() >= 18));
+  const ultimaSemana = data => data && data > `${d.periodo}-${String(Number(fimDoMes.slice(8)) - 7).padStart(2, '0')}` && data <= fimDoMes;
   const dataIni = preenchido.data || hoje;
   const repetido = sms && (sms.ja ? `Esse SMS já foi lançado em ${dataCurta(sms.ja)}.` : sms.parece ? `Parece que já está no painel: ${sms.parece}.` : '');
   const editar = preenchido.editar || null; // { indice, descricao, valor } da compra que está sendo corrigida
@@ -2545,6 +2562,8 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
       aoVoltar: () => abrirLancar(tipo, f),
     });
   };
+  let livre = null; // o caixa não muda enquanto se digita: uma conta só
+  try { livre = estado.motor && livreDeVerdade(estado.motor, d, estado.cart.dados, contexto(d)); } catch { /* sem projeção */ }
   // parcelado: só a parcela entra nesta fatura; recorrente é à vista; parcelado e acima do piso perguntam "pontual"
   const atualizar = () => {
     const v = lerValor(valor.value);
@@ -2563,7 +2582,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
       const pi = v > 0 ? parcelasItau(v, n) : null;
       const dt = dataEl.value, proxFat = prox || (dt && dt.slice(0, 7) > d.periodo);
       const imp = pi && !editar && !mesNovo ? impactoNoLimite(estado.motor?.c, d.regras?.limiteSaudavelItau || 0, { nesta: n > 1 ? pi.primeira : v, proxima: proxFat, fechamento }) : null; // as outras parcelas a nota de cima já conta
-      nLim.textContent = textoImpacto(imp, { proxNome });
+      nLim.textContent = imp ? textoImpacto(imp, { proxNome }) + textoCusto(custoNoPlano(estado.motor, livre, d, { valor: n > 1 ? pi.primeira : v, parcelas: n, parcela: pi.parcela, proxima: proxFat })) : '';
       nLim.hidden = !nLim.textContent;
       nLim.classList.toggle('passa', !!(imp && !imp.proxima && imp.passa > 0));
     }
@@ -2587,7 +2606,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
     proxBox.hidden = !ultimaSemana(dt);
     if (!proxBox.hidden && era) $f('#lProx').checked = preenchido.proxima ?? proxPadrao(dt);
     const aviso = $f('#lAvisoData');
-    const antesDoFechamento = !estorno && dt && dt < ultimoDiaDe(mesAnterior(d.periodo));
+    const antesDoFechamento = !estorno && dt && dt < dataQueFecha(d, mesAnterior(d.periodo));
     aviso.hidden = !antesDoFechamento;
     if (antesDoFechamento) aviso.textContent = `Compra de antes do fechamento de ${MESES_LONGOS[(mesP + 10) % 12]}: normalmente já está na fatura passada. Confira antes de lançar.`;
     atualizar();
@@ -2617,7 +2636,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
     if (tipo === 'cartao') {
       const n = estorno ? 1 : f.parcelas;
       const prox = !!f.proxima || f.data.slice(0, 7) > d.periodo;
-      if (f.proxima && f.data < fechamento && !(fechouEm && fechouEm <= f.data)) lembrarFechamento(d.periodo, f.data);
+      if (f.proxima && f.data < fimDoMes && !(fechouEm && fechouEm <= f.data)) lembrarFechamento(d.periodo, f.data);
       if (mesNovo && f.data === ultimoDiaDe(hoje.slice(0, 7)) && horaBrasil() >= 18) throw new Error('Essa compra já é da fatura do mês que vem: feche o mês com o Claude antes de lançar.');
       const rec = !estorno && f.recorrente;
       const p = !estorno && !rec && !!f.pontual;
@@ -2972,6 +2991,7 @@ async function textoDiagnostico() {
     desfazer: ((await banco.ler('desfazer')) || []).length,
     ultimosLancamentos: hist,
     painel: estado.diagnostico || 'sem erros',
+    contasQueNaoBatem: (estado.naoBate || []).map(x => x.id), // v12.8: sem valores (conferencia.js)
     remendosDoMotorFora: estado.remendosFora || [], // v12.2.1: ver remendosFora (painel.js)
     // v9.6: abertura e fluidez (tempos em ms desde que o app começou a abrir)
     abertura: {
@@ -3207,7 +3227,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '12.4.4';
+const VERSAO_PROJETO = '12.9.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
@@ -3546,7 +3566,7 @@ function abrirAntecipei(i) {
   if (!p) return aviso('Esse parcelamento não está mais no painel — busque a atualização.', { erro: true });
   const est = anteciparParcelas(estado.motor, d, estado.cart.dados, contexto(d, new Date()), { desconto: descontoGuardado() })?.itens.find(x => x.indice === i);
   const loja = String(p.item || '').split(/ \(| — /)[0].trim();
-  const fechou = !!estado.fechamentoCartao?.[d.periodo];
+  const fechou = hojeBrasil() >= (estado.fechamentoCartao?.[d.periodo] || (diaQueFecha(d) ? dataQueFecha(d) : '9'));
   const prox = MESES_LONGOS[Number(d.periodo.slice(5)) % 12];
   const folha = abrirFolha(`
     <h2>Antecipei ${esc(loja)}</h2>
