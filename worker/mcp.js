@@ -13,11 +13,12 @@
 import { b64, cifrar, decifrar, importarChave, salDo } from '../app/cofre.js';
 import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial, conferirGravacaoCarteira, errosNovos, textoRecusa } from '../app/parcial.js';
 import { anotar } from '../app/lancamentos.js';
+import { deOutros, metasDoCartao } from '../app/cartao.js';
 import { aplicarDados, extrairDados } from '../app/painel.js';
 import { aplicarCarteira, extrairCarteira } from '../app/carteira.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
-const VERSAO = '13.1.0'; // a do app: sobe junto (o rodar.mjs confere)
+const VERSAO = '14.1.0'; // a do app: sobe junto (o rodar.mjs confere)
 const TITULO_COMMIT = 'Lastro: dados atualizados pelo conector'; // neutro: o título não é cifrado (v13.0)
 const ARQ = { caixa: { ler: extrairDados, gravar: (_, d) => aplicarDados(d) }, carteira: { ler: extrairCarteira, gravar: aplicarCarteira } };
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -195,7 +196,7 @@ Use-o no lugar dos arquivos anexados: nos modos PLANO, PESQUISA e na análise do
 1. ler_resumo dá o mês, as contas, a fatura, o patrimônio e o plano; ler_dados traz campos inteiros (caixa ou carteira).
 2. formato_escrita diz o que dá para gravar e como.
 3. gravar com so_validar=true; mostre ao Bruno o que vai mudar e só grave (so_validar=false) depois do "pode gravar" dele.
-4. No fechamento do mês E em qualquer ajuste que gravar não aceita (valor, data ou status de uma conta, conta nova ou tirada, posição de um ativo), use fechamento com mudancas só no que muda: fica como rascunho até o Bruno tocar em Aplicar no app. Nunca peça para ele mudar à mão no app o que você pode deixar pronto assim.
+4. O mês quem fecha e abre é o app, no dia 1: você só revisa o último mês fechado quando ele pedir. Todo ajuste que gravar não aceita (valor, data ou status de uma conta, conta nova ou tirada, posição de um ativo, correção de um mês fechado) vai pela ferramenta fechamento, com mudancas só no que muda: fica como rascunho até o Bruno tocar em Aplicar no app. Nunca peça para ele mudar à mão no app o que você pode deixar pronto assim.
 5. O Bruno não precisa dizer o modo (CAIXA, CARTEIRA, PLANO, PESQUISA): descubra pelo que ele pede e siga as regras daquele modo.
 6. Toda análise da carteira é 360 (regra do Bruno): cenário do dia pesquisado na internet (Copom/Selic, Fed, fiscal, IPCA, dólar, juros futuros, Ibovespa, IFIX, bolsas lá fora, ouro, cripto), como a carteira foi, cada ativo linha por linha (foi bem ou mal e por quê), o efeito no plano, o que fazer (sempre com onde pôr a sobra do mês, ou de onde resgatar, olhando o caixa do ler_resumo) e o veredito final (promissor, cautela ou ruim: a carteira está indo bem ou não). Vai no campo analise_mercado (formato_escrita mostra o formato); faltou algo, gravar e fechamento recusam e dizem o que falta.`;
 
@@ -236,15 +237,15 @@ const FERRAMENTAS = [
   },
   {
     name: 'fechamento',
-    description: 'Fechamento do mês (modos CAIXA e CARTEIRA) ou ajuste no meio do mês que gravar não aceita (valor, data ou status de conta, posição): grava como RASCUNHO — nada vai para a família até o Bruno tocar em Aplicar no app. O JSON do caixa é grande: mande só o que muda (mudancas e acrescentar, em quantas chamadas precisar; cada uma soma ao rascunho) ou o JSON inteiro em dados. Use so_validar=true primeiro, mostre o resumo ao Bruno e grave com so_validar=false depois do "pode gravar". O conector recusa o que perde meses, volta o período ou apaga campos do Lastro.',
+    description: 'Ajuste que gravar não aceita (valor, data ou status de conta, posição, correção de um mês fechado): grava como RASCUNHO — nada vai para a família até o Bruno tocar em Aplicar no app. O JSON do caixa é grande: mande só o que muda (mudancas e acrescentar, em quantas chamadas precisar; cada uma soma ao rascunho) ou o JSON inteiro em dados. Use so_validar=true primeiro, mostre o resumo ao Bruno e grave com so_validar=false depois do "pode gravar". O conector recusa o que perde meses, volta o período ou apaga campos do Lastro.',
     inputSchema: {
       type: 'object',
       properties: {
         arquivo: { type: 'string', enum: ['caixa', 'carteira'] },
         dados: { description: 'O JSON inteiro (objeto ou texto), como no painel. Troca o rascunho todo.' },
-        mudancas: { type: 'object', description: 'Caminho → valor novo, com "/" entre as partes (ex.: {"periodo": "2026-12", "receitas": [...], "historico_mensal/2026-12": {...}}).' },
-        acrescentar: { type: 'object', description: 'Caminho de uma lista → itens a somar no fim (ex.: {"mesesFechados": [{...novembro...}]}).' },
-        resumo: { type: 'string', description: 'Uma linha para o Bruno ver no app. Fechamento: diga "fechado" (ex.: "novembro fechado, dezembro aberto"); ajuste: o que muda (ex.: "IR 7/8 passa para 20/12").' },
+        mudancas: { type: 'object', description: 'Caminho → valor novo, com "/" entre as partes (ex.: {"receitas": [...], "historico_mensal/2026-12/resultado_mercado": 120.5}). Não troque periodo: o mês vira no app.' },
+        acrescentar: { type: 'object', description: 'Caminho de uma lista → itens a somar no fim (ex.: {"pendencias": ["..."]}).' },
+        resumo: { type: 'string', description: 'Uma linha para o Bruno ver no app: o que muda (ex.: "IR 7/8 passa para 20/12").' },
         so_validar: { type: 'boolean' },
       },
       required: ['arquivo', 'so_validar'],
@@ -263,7 +264,7 @@ function resumoCaixa(d) {
     receitas: (d.receitas || []).map(linha), despesasFixas: (d.despesasFixas || []).map(linha),
     despesasVariaveis: (d.despesasVariaveis || []).filter(x => x.id !== 'var-itau').map(linha),
     obrigacoesCaixa: (d.obrigacoesCaixa || []).map(linha), resgates: (d.resgates || []).map(linha), ajustesCaixa: (d.ajustesCaixa || []).map(linha),
-    cartao: itau && { total: itau.valor, composicao: itau.composicao, categorias: itau.categorias, parcelamentos: (itau.parcelamentos || []).map(p => `${p.item} (${p.atual})`), recorrentes: (itau.assinaturas || []).map(a => `${a.nome} R$ ${a.valor} dia ${a.dia}${a.foraDoMes ? ' (fora deste mês)' : ''}`) },
+    cartao: itau && { total: itau.valor, meta_do_mes: metasDoCartao(d)[0], de_outras_pessoas: deOutros(d).map(x => `${x.pessoa}: ${x.descricao} R$ ${x.valor}`), composicao: itau.composicao, categorias: itau.categorias, parcelamentos: (itau.parcelamentos || []).map(p => `${p.item} (${p.atual})`), recorrentes: (itau.assinaturas || []).map(a => `${a.nome} R$ ${a.valor} dia ${a.dia}${a.foraDoMes ? ' (fora deste mês)' : ''}`) },
     totais: { receitas: soma(d.receitas), despesasFixas: soma(d.despesasFixas) },
     patrimonio: d.patrimonio, pendencias: d.pendencias, orcamentos: d.orcamentos, valoresConhecidos: d.valoresConhecidos, cartaoFechaDia: d.cartaoFechaDia,
   };
@@ -298,7 +299,7 @@ function formatoEscrita() {
     campos: Object.fromEntries(Object.entries(CAMPOS_PARCIAIS).map(([arq, c]) => [arq, Object.fromEntries(Object.entries(c).map(([k, tipo]) => [k, { tipo, nome: NOME_CAMPO[k] || k, ...(REGRAS[k] ? { regra: REGRAS[k] } : {}) }]))])),
     regras_gerais: [
       'Leia o valor atual (ler_dados) antes de trocar um campo inteiro: o que não vier, some.',
-      'Nada de valores de conta, posições, mês ou fluxos: isso é do app e do fechamento.',
+      'Nada de valores de conta, posições, mês ou fluxos: isso é do app e da ferramenta fechamento.',
       'Grave primeiro com so_validar=true e mostre ao Bruno; grave de verdade só depois do "pode gravar".',
     ],
   };

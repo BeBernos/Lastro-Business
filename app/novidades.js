@@ -2,6 +2,20 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '14.1.0': [
+    ['A meta do cartão se ajusta', 'O limite de sempre passou em todas as faturas, e meta que ninguém cumpre não ajuda. Agora o app faz a meta do mês: um degrau abaixo da sua média, contando as parcelas que já vêm. Cumpriu, a do mês seguinte desce; passou, recomeça de onde você está, até chegar ao limite saudável. Em Mais, Meta do cartão, veja os próximos degraus e mude se quiser.', 'nova'],
+    ['Retrospectiva do ano', 'Em Mais: para onde foi o dinheiro em 2026, em uma página. Quanto entrou, saiu e sobrou, cada categoria, a fatura mais alta, o que mais subiu e caiu, e a carteira no ano.', 'nova'],
+    ['Compra que outra pessoa paga', 'Ao lançar no cartão, marque "Outra pessoa paga" e escreva quem. A compra não ocupa a sua meta nem o orçamento, e o que a pessoa deve entra sozinho em "a receber" no dia em que cada fatura vence, também nas parceladas. Se a observação já diz quem paga, o app marca por você.', 'nova'],
+    ['Aviso na véspera das contas', 'Às 18h, quando há conta para o dia seguinte ou o mês vai virar, o celular avisa mesmo com o app fechado, agora também no iPhone (com o Lastro na tela de início). Não aparece nome nem valor na notificação. Ligue em menu, Configurações, Lembretes de contas.', 'nova'],
+    ['Para fazer, numa lista só', 'No Plano: as contas vencidas, os passos do plano e o que o Claude deixou anotado, sem repetir, em ordem de data. Tocou em Feito, sai da lista. O que é desta semana aparece também no Hoje.', 'nova'],
+    ['Menos repetição', 'O mesmo número aparecia em três ou quatro lugares. O Mais agora abre dizendo quanto falta (ou sobra) para o salário pagar o mês; onde cortar, o resumo do mês passado e as conferências longas abrem no toque.', 'melhoria'],
+  ],
+  '14.0.0': [
+    ['O mês vira sozinho', 'No dia 1 o app fecha o mês que acabou e abre o novo, já com salário, contas de sempre, parcelas e a fatura a pagar. Se alguma conta ficou sem marcar, o Hoje mostra "Abrir" com o nome do mês: você confere a lista de uma vez, o que não aconteceu passa para o mês novo, e pronto.', 'nova'],
+    ['O Claude só revisa', 'Ele não digita mais o mês. Quando você puder, o app leva um pedido só: ele confere o mês que fechou, corrige o que achar e escreve a análise da carteira. As três etapas do fechamento saíram.', 'melhoria'],
+    ['Dá para voltar atrás', 'Abriu e viu algo errado? Desfazer volta o mês inteiro como estava, e o app não vira de novo sem você mandar.', 'melhoria'],
+    ['Conta paga antes do dia não muda a projeção', 'Quem pagou no dia 3 uma conta do dia 10 via os meses seguintes contando com o dia 3. E conta que só começa daqui a uns meses já entrava no mês que vem. As duas foram corrigidas.', 'correcao'],
+  ],
   '13.1.0': [
     ['A projeção ficou mais baixa, e mais certa', 'O app descontava das faturas passadas as parcelas de hoje, e os próximos meses pareciam mais baratos do que vão ser. Agora cada fatura passada conta com as parcelas dela. O saldo daqui a 12 meses e o patrimônio lá na frente caem: o seu dinheiro não mudou, a conta é que estava otimista.', 'correcao'],
     ['O mês virou e o app continua inteiro', 'Entre o dia 1 e o fechamento com o Claude, dava para lançar só no cartão e as contas sumiam. Agora dá para lançar Pix, entrada e investimento, marcar o que ficou aberto e ver as contas do mês novo.', 'correcao'],

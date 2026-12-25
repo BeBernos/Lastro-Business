@@ -27,9 +27,13 @@ const { sincronizar, listaAtivos } = await import(R + 'investimentos.js');
 const { rodarMotor } = await import(R + 'motor.js');
 const { htmlAba, seletorMes, telaDoMes, mesesDoSeletor } = await import(R + 'telas.js');
 const { numerosDoTopo, htmlTopoCarvao, opcoesDoMais } = await import(R + 'v10.js');
-const { contexto, proximasContas } = await import(R + 'resumo.js');
+const { agendaDeContas, contexto, proximasContas } = await import(R + 'resumo.js');
 const { errosNovos } = await import(R + 'parcial.js');
+const { espelharDeOutros } = await import(R + 'cartao.js');
+const { tirarPendencia } = await import(R + 'fazer.js');
 const { conferirNumeros } = await import(R + 'conferencia.js');
+const { virarMes } = await import(R + 'virada.js');
+const { conciliar, categorizar } = await import(R + 'conciliar.js');
 const { cobrancasEmDobro } = await import(R + 'extrato.js');
 const { gerarDemo } = await import(R + 'demo/gerar.js');
 
@@ -47,7 +51,7 @@ const VARIANTES = {
   normal: x => x,
   // o Natal: várias compras parceladas de uma vez
   parcelas: ({ cf, cart }, hoje) => { let d = cf; for (const [v, n] of [[2400, 2], [1800, 3], [3000, 6], [1200, 10], [900, 2]]) d = comprar(d, hoje, { valor: v, descricao: `Loja ${v}`, parcelas: n, pontual: true }); return { cf: d, cart }; },
-  provisoria: ({ cf, cart }, hoje) => { let d = comprar(cf, hoje, { valor: 27.94, descricao: 'Uber PENDING', cat: 'Transportation' }); d = comprar(d, hoje, { valor: 31.4, descricao: 'Uber Uber *TRIP', cat: 'Transportation' }); return { cf: d, cart }; },
+  provisoria: ({ cf, cart }, hoje) => { let d = comprar(cf, hoje, { valor: 27.91, descricao: 'Uber PENDING', cat: 'Transportation' }); d = comprar(d, hoje, { valor: 31.4, descricao: 'Uber Uber *TRIP', cat: 'Transportation' }); return { cf: d, cart }; },
   vazio: ({ cf, cart }) => { const d = structuredClone(cf); d.receitas = d.receitas.filter(r => r.categoria === 'salario').map(r => ({ ...r, status: 'pendente' })); d.despesasFixas.forEach(f => { f.status = 'pendente'; }); d.despesasVariaveis = [{ ...cartaoDe(d), valor: 0, categorias: [], lancamentosApp: [], assinaturas: [], parcelamentos: [], composicao: { parcelas: 0, agendado: 0, gastoLivre: 0 } }]; d.mesesFechados = []; d.historicoItau = []; return { cf: d, cart }; },
   vermelho: ({ cf, cart }) => ({ cf: { ...structuredClone(cf), caixaInicial: -9000 }, cart }),
   semCarteira: ({ cf }) => ({ cf, cart: null }),
@@ -64,6 +68,7 @@ const VARIANTES = {
     d.despesasFixas.forEach(f => { f.valoresPagos = { [L.somaMeses(ym, -1)]: f.valor }; f.nota = 'nota'; });
     const it = cartaoDe(d); Object.assign(it.assinaturas[0], { foraDoMes: ym }); it.composicao.agendado = c2(it.composicao.agendado - it.assinaturas[0].valor); it.composicao.gastoLivre = c2(it.composicao.gastoLivre + it.assinaturas[0].valor);
     it.reembolsos = [{ data: hoje, descricao: 'Pai', valor: 100, status: 'pendente' }]; it.pontuaisGrandes = [{ descricao: 'Médico', valor: 250, dia: 1 }];
+    d.pendencias = ['Trocar o plano de internet até 20/12. Está caro', { texto: 'Conferir o passo 1 do plano' }, 'x'];
     for (const f of d.mesesFechados) Object.assign(f, { receitas: structuredClone(d.receitas), despesasFixas: structuredClone(d.despesasFixas), despesasVariaveis: [structuredClone(it)], obrigacoesCaixa: [], lancamentosApp: [{ data: `${f.periodo}-05`, descricao: 'Loja', valor: 10, cat: 'Others' }], changelog: [], patrimonio: {}, caixaFinal: 100 });
     d.historicoItau.forEach(x => { x.categorias = structuredClone(it.categorias); });
     return { cf: d, cart: c }; },
@@ -74,7 +79,7 @@ const VARIANTES = {
 function desenhar({ cf, cart }, hoje, onde) {
   const m = rodarMotor(L.conhecidosNaProjecao(cf)), ctx = contexto(cf, new Date()), n0 = avisos.length;
   const op = { github: true, hoje, carteira: cart, ligados: { itau: true, binance: true } };
-  for (const aba of ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais']) for (const abertos of [new Set(), new Set([`detalhes-${aba}`, 'contas-mes', 'cats-mes'])]) {
+  for (const aba of ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais']) for (const abertos of [new Set(), new Set([`detalhes-${aba}`, 'contas-mes', 'cats-mes', 'retro', 'cortar', 'resumo-mes', 'conferir', 'fazer'])]) {
     let html = '';
     try { html = htmlTopoCarvao(numerosDoTopo(aba, m, cf, cart, new Date())) + htmlAba(aba, m, cf, { ...op, abertos }); } catch (e) { confere(`a aba ${aba} desenha`, false, `${onde}: ${e.stack.split('\n').slice(0, 2).join(' ')}`); continue; }
     const ruim = html.replace(/<style[\s\S]*?<\/style>/g, '').match(RUIM);
@@ -90,6 +95,8 @@ function desenhar({ cf, cart }, hoje, onde) {
   const topo = numerosDoTopo('mes', m, cf, cart, new Date()), menor = (topo.pilulas || []).map(p => (typeof p === 'string' ? p : p.texto)).join(' ').match(/no dia (\d+)/);
   confere('"Menor saldo" nunca é de um dia que já passou', !menor || +menor[1] >= +hoje.slice(8), `${onde}: dia ${menor?.[1]}`);
   confere('"Na conta hoje" é o mesmo do Conferir com o banco', cart || Math.abs(topo.valor - L.caixaHoje(cf, hoje)) < 0.005, `${onde}: ${topo.valor}`);
+  const ag = agendaDeContas(m, cf, new Date(), { virada: true });
+  confere('os dias do lembrete são de hoje em diante', ag.every(x => x.data >= hoje && /^\d{4}-\d{2}-\d{2}$/.test(x.data)), `${onde}: ${JSON.stringify(ag.find(x => x.data < hoje))}`);
   const prox = proximasContas(m, cf, new Date(), { vencidas: true });
   confere('próxima conta é de hoje em diante; a que passou diz que venceu', prox.every(x => x.vencida ? x.data < hoje : x.data >= hoje), `${onde}: ${JSON.stringify(prox.find(x => (x.vencida ? x.data >= hoje : x.data < hoje)))}`);
   confere('os próximos dias do Hoje não têm data que passou', !(htmlAba('inicio', m, cf, op).match(/det-dia-/) && prox.some(x => !x.vencida && x.data < hoje)), onde);
@@ -126,8 +133,16 @@ function usar({ cf, cart }, hoje, onde) {
     if (a) { faz('Aporte', d => L.novoAporte(d, { ativo: a.chave, nome: a.nome, valor: 100, dia: +noMes.slice(8) }, hoje, T), -100, { carteira: true });
       faz('Resgate', d => L.novoResgate(d, { ativo: a.chave, nome: a.nome, valor: 60, dia: +noMes.slice(8) }, hoje, T), 60, { carteira: true }); }
   }
+  for (const [i, texto] of (cf.pendencias || []).entries()) faz('Feito numa anotação do Claude', d => tirarPendencia(d, { indice: i, texto: typeof texto === 'string' ? texto : texto.texto }, hoje), 0);
   if (longe) return;
 
+  // v14.1: outra pessoa paga — a entrada nasce sozinha, o saldo de hoje não muda, e receber entra na conta
+  const dela = faz('Compra que outra pessoa paga', d => espelharDeOutros(comprar(d, hoje, { valor: 60, descricao: 'Teste de outro', quemPaga: 'Pessoa Nova' })), 0);
+  if (dela) {
+    const e = dela.entradasFuturasApp.find(x => x.quemPaga === 'Pessoa Nova');
+    confere('Compra que outra pessoa paga: nasce a entrada', e?.valor === 60 && e.faturaDe === (virou ? L.somaMeses(cf.periodo, 1) : cf.periodo), `${onde}: ${JSON.stringify(e)}`);
+    if (e) faz('Recebi de quem pagou', () => espelharDeOutros(L.receberDeOutros(dela, { id: e.id, valor: 60, data: hoje }, hoje, T)), 60);
+  }
   const temMercado = cartaoDe(cf).categorias.some(c => c.cat === 'Supermarket' && c.valor > 5);
   for (const [nome, extra] of [['Compra no cartão', {}], ['Compra em 3x', { parcelas: 3 }], ['Assinatura', { recorrente: true }], ...(temMercado ? [['Estorno', { estorno: true, valor: 5 }]] : [])]) {
     const d = faz(nome, x => comprar(x, hoje, { valor: 60, descricao: 'Teste futuro', cat: 'Supermarket', ...extra }), 0);
@@ -143,6 +158,19 @@ function usar({ cf, cart }, hoje, onde) {
 
 }
 
+// ---------- v14.0: o app vira o mês sozinho (um de cada vez) e tudo continua funcionando no mês novo ----------
+function virarEUsar(d, hoje, onde) {
+  let r = d, n = 0;
+  while (r.cf.periodo < hoje.slice(0, 7)) {
+    const antes = r; r = virarMes(r.cf, r.cart, hoje); n++;
+    confere('virar o mês: o caixa continua inteiro', !errosNovos(antes.cf, r.cf, 'caixa').length, `${onde}: ${errosNovos(antes.cf, r.cf, 'caixa')[0]}`);
+    if (r.cart) confere('virar o mês: a carteira continua inteira', !errosNovos(antes.cart, r.cart, 'carteira').length, `${onde}: ${errosNovos(antes.cart, r.cart, 'carteira')[0]}`);
+  }
+  if (!n) return;
+  if (r.cart) r = { ...r, cf: categorizar(conciliar(r.cf, r.cart).cf).cf };
+  desenhar(r, hoje, `${onde}, virado pelo app`); usar(r, hoje, `${onde}, virado pelo app`);
+}
+
 // ---------- as datas: mês aberto (começo, meio, fim) e virado sem fechar ----------
 const casos = [];
 if (reais) {
@@ -156,7 +184,7 @@ for (const { dados, base, hoje } of casos.filter((_, i) => reais || i % 3 === pa
   const onde = `dados de ${base}, hoje ${hoje}, ${nome}`;
   irPara(base); const d = mudar(structuredClone(dados), base);
   irPara(hoje);
-  try { desenhar(d, hoje, onde); usar(d, hoje, onde); } catch (e) { confere('roda até o fim', false, `${onde}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
+  try { desenhar(d, hoje, onde); usar(d, hoje, onde); virarEUsar(d, hoje, onde); } catch (e) { confere('roda até o fim', false, `${onde}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
   if (nome === 'provisoria') confere('a cobrança provisória e a final são avisadas', cobrancasEmDobro(d.cf).some(x => x.pendente), onde);
 }
 

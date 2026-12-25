@@ -17,7 +17,7 @@ export function conferirNumeros(m, dados, cart, ctx) {
   tenta('fatura', 'Fatura não bate com as categorias', () => {
     const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
     const cats = soma((it?.categorias || []).map(c => c.valor));
-    return it && Math.abs(cats - it.valor) > 0.05 ? `A fatura está em ${brl(it.valor)} e as categorias somam ${brl(cats)}. Peça ao Claude para conferir no fechamento.` : '';
+    return it && Math.abs(cats - it.valor) > 0.05 ? `A fatura está em ${brl(it.valor)} e as categorias somam ${brl(cats)}. Peça ao Claude para conferir.` : '';
   });
 
   // o salário que a projeção pôs em cada mês × o que os dados dizem dele, lido direto dos campos (sem as funções da projeção)

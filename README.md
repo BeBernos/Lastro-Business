@@ -19,12 +19,12 @@
 # Lastro
 
 **Lastro is a mobile-first personal finance app (PWA) that puts a family's bank account, credit card and investment portfolio
-in one place. An AI analyst (Claude) closes the month and writes the analyses; the app does the math itself; end-to-end encryption means no server ever sees a
+in one place. The app closes each month and does the math itself; an AI analyst (Claude) reviews it and writes the analyses; end-to-end encryption means no server ever sees a
 number.**
 
 It was built for a real family and has been used every day since October 2026. The owner logs card purchases in two taps
-(or by pasting the bank's SMS), the rest of the family follows everything on their own phones, and at the end of the month
-the AI closes the books, checks the investment plan and writes the analyses.
+(or by pasting the bank's SMS), the rest of the family follows everything on their own phones, and at the turn of the month
+the app closes the books on its own, and the AI reviews them, checks the investment plan and writes the analyses.
 
 **At a glance**
 - **142 releases** with release notes, used daily since Oct 2026
@@ -68,7 +68,8 @@ the AI closes the books, checks the investment plan and writes the analyses.
 - **Summary · Details** — Month, Net worth and Plan each have a switch at the top: the summary to decide, the details to dig.
 - **More** — tools to act: a target so the salary alone pays the month (and where to cut), where to put the surplus
   according to the strategy (or where to redeem from), a "what if" that redoes the projection instantly (new job, no bonus,
-  invest more), last month's recap with a single action, and the card limit — which the ＋ also shows before each purchase.
+  invest more), last month's recap with a single action, the year in review, and a card goal that steps down month by month from your
+  real average to the healthy limit — the ＋ shows it before each purchase.
 - **Logging** — two taps from the ＋, or paste one or several bank SMS at once (installments, refunds and duplicates are
   recognised). Anything that repeats asks *from when* the change applies; everything can be undone.
 - **Two phones, one truth** — the owner publishes; the family phone gets an empty push ("3 new entries") and decrypts locally.
@@ -100,7 +101,8 @@ financial data**. Everything else follows from those two.
 - **Storage & edge** — a private GitHub repository is the database: cash flow and portfolio go out together in one commit
   through the Git Data API, batched in a 3-second queue, under a neutral title that says nothing about what changed. A Cloudflare Worker with a Durable Object watches the published
   files, sends empty push notifications, caches public market quotes and hosts the MCP server.
-- **The AI loop** — month-end closing is a guided three-step ritual (portfolio → cash flow → plan). Day to day, Claude reads
+- **The AI loop** — the month turns by itself in the app; the AI gets one request: review the closed month and write the portfolio
+  analysis. Day to day, Claude reads
   a summary or whole fields and writes analyses and plans through the MCP connector — always with a dry run first and the
   user's go-ahead.
 

@@ -23,7 +23,10 @@ import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar } from './liquidez.js';
 import { ABAS_DETALHES, assuntosDetalhes, chaveDetalhes, htmlDetalhesDaAba } from './detalhes.js';
 
-import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, livreDeVerdade, mesCurto, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
+import { pendentesDaVirada } from './virada.js';
+import { paraFazer } from './fazer.js';
+import { deOutros, limiteDoCartao, parecemDeOutros } from './cartao.js';
+import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, livreDeVerdade, mesCurto, mesARevisar, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -202,7 +205,7 @@ function contasDoMes(dados, ctx, opcoes = {}, m = null) {
     .filter(({ e, it }) => Math.abs(e.valor) >= 0.5 && !mostrados.has(it) && it?.id !== 'var-itau');
   const outros = soAgenda.length ? `<section class="cartao">
       <div class="cartao-topo"><h2>Outros itens da agenda</h2></div>
-      <p class="cartao-sub">Aparecem na agenda do mês${soAgenda.some(x => !x.it || !LISTAS_CAIXA.includes(x.e.key)) ? '. Os sem botão o app calcula sozinho: para mudar, peça ao Claude no fechamento do mês' : ''}.</p>
+      <p class="cartao-sub">Aparecem na agenda do mês${soAgenda.some(x => !x.it || !LISTAS_CAIXA.includes(x.e.key)) ? '. Os sem botão o app calcula sozinho: para mudar, peça ao Claude' : ''}.</p>
       <ul class="recorrentes contas-mes">${soAgenda.map(({ e, dia, it }) => {
         const dentro = `<span class="conta-dia"><b>${pad(dia)}</b></span><span class="rec-nome">${esc(nomeCurto(e.desc))}<small>${it && LISTAS_CAIXA.includes(e.key) ? (e.status === 'confirmado' ? 'feito' : 'previsto') : 'calculado pelo app'}</small></span><b class="${e.valor > 0 ? 'bom' : ''}">${e.valor > 0 ? '+' : ''}${brl(e.valor)}</b>`;
         return gh && it && LISTAS_CAIXA.includes(e.key) ? `<li><button type="button" class="rec-linha" data-conta="${esc(e.key)}|${esc(it.id)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
@@ -230,11 +233,7 @@ function botoesContas(ctx, gh, onde) {
 }
 
 
-// ---------- v3/v4: tudo o que os painéis mostram, em sub-abas ----------
-// Os blocos do painel de cashflow e do painel da carteira são traduzidos (traduzir.js) e
-// distribuídos pelas abas. Os gráficos SVG dos painéis são trocados pelos gráficos do app.
-// Bloco desconhecido (o agente criou um novo) cai na sub-aba padrão da seção dele — nada fica de fora.
-// As seções da carteira chegam com o prefixo "c-" (c-visao, c-aloc…).
+// ---------- as sub-abas de cada aba ----------
 export const SUBABAS = {
   mes: [['geral', 'Visão geral'], ['agenda', 'Agenda'], ['contas', 'Contas'], ['meses', '12 meses']],
   cartao: [['fatura', 'Fatura'], ['gastos', 'Gastos'], ['parcelas', 'Parcelas']],
@@ -456,9 +455,8 @@ function itensConferencia(m, dados, cart, ctx) {
 
 // v9.17: o Claude deixou o fechamento pronto pelo conector (rascunho); nada foi para a família até o Bruno aplicar.
 // Depois de aplicar, o mesmo lugar mostra "Fechamento aplicado · Desfazer" por 2 dias (`aplicado` = IDB antesDoFechamento).
-// v11.6.6: o mesmo rascunho serve para um ajuste no meio do mês (o Claude não troca de mês) — aí não é "fechamento"
-// fechamento = o caixa troca de mês, ou o resumo do Claude diz "fechado/fechamento" (a carteira fecha o mês sem trocar de mês)
-const ehFechamento = x => { const p = x?.conferencia?.periodo; return (p && p[0] !== p[1]) || /fech/i.test(x?.resumo || ''); };
+// v14.0: quem troca o mês é o app; o rascunho é quase sempre um ajuste. Só é "fechamento" se o caixa dele trocar de mês.
+const ehFechamento = x => { const p = x?.conferencia?.periodo; return !!p && p[0] !== p[1]; };
 export const soAjuste = rascunhos => !Object.values(rascunhos || {}).some(ehFechamento);
 export const nomeRascunho = rascunhos => (soAjuste(rascunhos) ? 'Mudanças do Claude prontas' : 'Fechamento pronto');
 export function fechamentoPronto(rascunhos, aplicado = null) {
@@ -477,7 +475,6 @@ export function fechamentoPronto(rascunhos, aplicado = null) {
     <div class="cartao-topo"><h2>${nomeRascunho(r)}</h2></div>
     <p class="cartao-sub">O Claude deixou ${partes.length === 2 ? 'a carteira e o caixa' : partes[0][0] === 'caixa' ? 'o caixa' : 'a carteira'} prontos. Nada foi para a família ainda.</p>
     <ul class="linhas">${partes.map(([k, nome]) => linha(`${nome} <small class="suave">${esc(det(k, r[k].conferencia))}</small>`, '')).join('')}</ul>
-    ${!r.caixa && !soAjuste(r) ? '<p class="nota">Falta o caixa: quando o Claude gravar, ele aparece aqui também.</p>' : ''}
     <button type="button" class="btn prim" data-fech-pronto>Ver e aplicar</button>
   </section>`;
 }
@@ -519,11 +516,14 @@ export function resumoSemanaHtml(m, dados, cart, ctx, opcoes = {}) {
   </section>`;
 }
 
-// O Hoje: as linhas de sempre (linhasDoHoje) mais o fechamento pronto, a hora de fechar o mês e o resumo da semana (domingo)
+// O Hoje: as linhas de sempre (linhasDoHoje) mais o fechamento pronto, o mês novo para abrir e o resumo da semana (domingo)
 function hojeV10(m, dados, cart, ctx, opcoes) {
   const extras = [];
   if (opcoes.github && opcoes.rascunhos && Object.keys(opcoes.rascunhos).length) extras.push({ tom: 'atencao', texto: `${nomeRascunho(opcoes.rascunhos)}: ver e aplicar`, attr: 'data-fech-pronto' });
-  if (opcoes.github && (ctx.mesPassou || ctx.diaHoje === ctx.dias)) extras.push({ tom: 'atencao', texto: `Hora de fechar ${MESES[ctx.mes - 1]} com o Claude`, attr: 'data-levar-claude' });
+  // v14.0: o app vira o mês (sozinho, se nada ficou aberto); o Claude revisa depois
+  const n = ctx.mesPassou ? pendentesDaVirada(dados).length : 0, revisar = ctx.mesPassou ? null : mesARevisar(dados);
+  if (opcoes.github && ctx.mesPassou) extras.push({ tom: 'atencao', texto: `Abrir ${MESES[ctx.mes % 12]}`, sub: n ? `falta conferir ${n} ${n === 1 ? 'conta' : 'contas'} de ${MESES[ctx.mes - 1]}` : `${MESES[ctx.mes - 1]} está pronto para fechar`, attr: 'data-virar-mes' });
+  if (opcoes.github && revisar) extras.push({ tom: 'atencao', texto: `Levar ${MESES[Number(revisar.periodo.slice(5)) - 1]} para o Claude revisar`, sub: 'o app fechou o mês; falta a análise', attr: 'data-levar-claude' });
   if (ehDomingo(opcoes.hoje) && !ctx.mesPassou) extras.push({ tom: 'info', texto: 'Resumo da semana', attr: 'data-semana' });
   // v11.11 (H3): o Itaú ou a Binance parados há mais de 3 dias (os automáticos ficaram 11 dias parados sem aviso)
   try { for (const a of automaticosParados(cart, opcoes.hoje || hojeBrasil(), opcoes.ligados || {})) extras.push({ tom: 'atencao', texto: a.texto, sub: a.sub, attr: opcoes.github ? 'data-investir="valores"' : 'data-aba="carteira"' }); } catch { /* sem carteira */ }
@@ -536,7 +536,7 @@ function hojeV10(m, dados, cart, ctx, opcoes) {
     let salario = null, resumoMes = null;
     try { salario = ctx.mesPassou ? null : planoSalario(m, dados); } catch { /* sem motor */ }
     try { const rm = resumoDoMes(m, dados, cart, ctx); resumoMes = mostrarResumoNoHoje(rm, dados, ctx) ? rm : null; } catch { /* sem meses fechados */ }
-    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: dados.regras?.limiteSaudavelItau || 0, ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), organizar: !!opcoes.organizar, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes });
+    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: limiteDoCartao(dados), ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), organizar: !!opcoes.organizar, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes });
   } catch (e) {
     console.warn('Hoje indisponível:', e);
     return blocoCv('<p class="cv-nota">Não deu para montar o Hoje com estes dados. O Mês, o Patrimônio e o Plano continuam abertos.</p>');
@@ -556,7 +556,7 @@ function relanceHoje(m, dados, cart, agora = new Date()) {
   };
   const faixa = [
     um('mes', 'Na conta'),
-    um('cartao', 'Cartão', () => { const proj = m?.c?.itauProjetado, lim = dados.regras?.limiteSaudavelItau || 0; return Number.isFinite(proj) && proj > 0 ? { texto: `fecha em ${brl(proj)}`, tom: lim && proj > lim ? 'ruim' : '' } : null; }),
+    um('cartao', 'Cartão', () => { const proj = m?.c?.itauProjetado, lim = limiteDoCartao(dados); return Number.isFinite(proj) && proj > 0 ? { texto: `fecha em ${brl(proj)}`, tom: lim && proj > lim ? 'ruim' : '' } : null; }),
     um('carteira', 'Investido', ps => ps.find(p => /a liquidar/.test(txt(p).texto)) || ps.find(p => / no mês/.test(txt(p).texto)) || ps[0]),
     um('analises', 'Plano', ps => ps.find(p => /Próximo/.test(txt(p).texto)) || ps[0]),
   ].filter(Boolean);
@@ -593,9 +593,9 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
     const media = custo ? fechados.reduce((s, x) => s + x.dividendos, 0) / custo : 0;
     return media >= 0.005 ? { tom: 'info', texto: `Renda passiva paga ~${pctBr(media)} das despesas (média de 3 meses)`, ir: 'carteira/renda' } : null; });
   tenta(() => { const l = cart ? progressoMetas(cart, opcoes.hoje) : []; return l.length ? { tom: 'info', texto: `Metas: ${l.map(x => `${x.nome} ${Math.round(x.pct * 100)}%`).slice(0, 2).join(' · ')}`, ir: 'analises' } : null; });
-  tenta(() => { const al = m.alertas || []; return al.length ? { tom: al.some(a => a.tom === 'ruim') ? 'ruim' : 'atencao', texto: al.length === 1 ? al[0].titulo : `${al.length} alertas: ${al[0].titulo}`, ir: 'analises/saude' } : null; });
+  tenta(() => { const al = m.alertas || []; return al.length ? { tom: al.some(a => a.tom === 'ruim') ? 'ruim' : 'atencao', texto: al.length === 1 ? al[0].titulo : `${al.length} alertas: ${al[0].titulo}`, ir: 'analises/olhar' } : null; });
   // v9.9.12: hora de rodar o Plano com o Claude antes do fechamento (o cenário mudou) — só no celular que publica
-  tenta(() => { const p = opcoes.github && opcoes.hoje && agendaClaude(dados, cart, opcoes.hoje).find(x => x.qual === 'plano'); return p?.agora && opcoes.hoje < p.proxima ? { tom: 'atencao', texto: `Rodar o Plano com o Claude: ${p.motivo}`, attr: 'data-levar-claude' } : null; });
+  tenta(() => { const p = opcoes.github && opcoes.hoje && agendaClaude(dados, cart, opcoes.hoje).find(x => x.qual === 'plano'); return p?.agora && !mesARevisar(dados) && opcoes.hoje < p.proxima ? { tom: 'atencao', texto: `Rodar o Plano com o Claude: ${p.motivo}`, attr: 'data-levar-claude' } : null; });
   // v9.13: gatilho da estratégia que disparou (dólar, CDI, salário) → hora de rever com o Claude
   tenta(() => { const g = cart && gatilhos(cart.estrategia, opcoes.gatilhos || {}).find(x => x.disparou); return g ? { tom: 'atencao', texto: `Gatilho da estratégia: ${g.texto}`, ...(opcoes.github ? { attr: 'data-levar-claude' } : { ir: 'carteira/aloc' }) } : null; });
   // o que pede ação primeiro: problema, atenção, o que dá para fazer agora (botão), o resto
@@ -714,9 +714,14 @@ function investimentosCv(m, dados, ctx, o) {
   return partes.join('');
 }
 
+// v14.1: a observação da compra diz que outra pessoa paga e ninguém marcou
+const avisoDeOutros = dados => {
+  const l = parecemDeOutros(dados), quem = [...new Set(l.map(x => x.pessoa))].join(' e ');
+  return `<button type="button" class="aviso11" data-marcar-outros><span><b>${l.length === 1 ? `${esc(nomeLoja(l[0].descricao))}: ${esc(quem)} paga?` : `${l.length} compras que ${esc(quem)} ${quem.includes(' e ') ? 'pagam' : 'paga'}?`}</b><small>pela sua observação · marcando, saem da sua meta e entram em "a receber"</small></span><em>Marcar</em></button>`;
+};
 function cartaoTelaCv(m, dados, ctx, o) {
   const gh = !!o.github, c = m.c || {};
-  const limite = dados.regras?.limiteSaudavelItau || 0;
+  const limite = limiteDoCartao(dados);
   const partes = ['<span id="v10-cartao-fatura"></span>'], modelos = [];
   const itens = composicaoFatura(dados).grupos.filter(g => g.k === 'compra' || g.k === 'fatura').flatMap(g => g.itens)
     .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
@@ -747,7 +752,14 @@ function cartaoTelaCv(m, dados, ctx, o) {
     partes.push(`<button type="button" class="aviso11" data-detalhe="det-dobro"><span><b>${dobro.length === 1 ? `${esc(nomeCurto(dobro[0].descricao))} pode estar em dobro` : `${dobro.length} compras podem estar em dobro`}</b><small>${dobro.length === 1 ? `${esc(textoDobro(dobro[0]))} — ` : ''}confira na fatura do Itaú: se foi cobrada uma vez só, apague ${dobro.every(x => x.pendente) ? 'a provisória' : 'a repetida'}</small></span><em>Ver</em></button>`);
     modelos.push(detalheCv('det-dobro', 'Pode estar em dobro', listaCv(dobro.flatMap(x => x.itens.map(i => linhaCompra(i, true))))));
   }
+  if (gh && !ctx.mesPassou && parecemDeOutros(dados).length) partes.push(avisoDeOutros(dados));
   partes.push(secao(() => htmlComposicaoV10({ c, limite })));
+  // v14.1: o que outra pessoa paga nesta fatura (cartao.js)
+  const outros = deOutros(dados), aReceber = (dados.entradasFuturasApp || []).filter(e => e.faturaDe === dados.periodo);
+  if (outros.length) partes.push(blocoCv(listaCv([...new Set(outros.map(x => x.pessoa))].map(p => {
+    const e = aReceber.find(x => x.quemPaga === p), total = outros.filter(x => x.pessoa === p).reduce((s, x) => s + x.valor, 0);
+    return linhaCv({ titulo: `${p} paga`, sub: esc(`fora da sua meta · ${e ? `${Math.abs(e.valor - total) > 0.004 ? `faltam ${brl(e.valor)}, ` : ''}a receber até ${pad(e.dia)}/${e.mes.slice(5)}` : 'já recebido'}`), valor: esc(brl(total)), attr: gh && e ? `data-entrada-futura="${esc(e.id)}"` : '' });
+  }))));
   const faturas = futuras.map((f, i) => cartaoCv({
     codigo: maiuscula(MESES[f.mes - 1]), nome: String(f.ano), valor: esc(brl(f.total)), classe: 'fatura', destaque: i === 0, attr: `data-detalhe="det-fatura-${i + 1}"`,
     rodape: `<span>já comprometido · ${f.ativas.length} ${f.ativas.length === 1 ? 'parcela' : 'parcelas'}</span>`,
@@ -799,7 +811,7 @@ function contasCv(m, dados, ctx, o) {
   partes.push(secaoCv(aEntrar ? 'Contas e entradas' : 'Contas a pagar', { id: 'v10-mes-agenda', contagem: contas.length || null, link: linkCv('O mês inteiro', 'data-extrato-abrir') }));
   const todas = o.abertos?.has('contas-mes');
   // v13.1: o mês virou: as contas não somem até o fechamento. As que ficaram abertas têm o Paguei; as do mês novo já aparecem
-  const virou = ctx.mesPassou ? `<p class="cv-nota">${esc(maiuscula(MESES[ctx.mes - 1]))} ainda não foi fechado. As contas dele que ficaram abertas continuam aqui; as do mês novo ganham o Paguei depois do fechamento com o Claude.</p>` : '';
+  const virou = ctx.mesPassou ? `<p class="cv-nota">${esc(maiuscula(MESES[ctx.mes - 1]))} ainda não foi fechado. As contas dele que ficaram abertas continuam aqui; as do mês novo ganham o Paguei quando ele abrir (Hoje).</p>` : '';
   const quando = x => (ctx.mesPassou ? ddmm(x.data) : `dia ${x.dia}`);
   partes.push(blocoCv(contas.length
       ? `${virou}<p class="cv-resumo"><b>${esc(brl(aPagar))}</b> a pagar${aEntrar ? ` · <b class="sobe">${esc(brl(aEntrar))}</b> a entrar` : ''} até o fim do mês</p>${listaCv(contas.slice(0, todas ? contas.length : 5).map(x => {
@@ -907,11 +919,11 @@ function mesCv(m, dados, ctx, o) {
     return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, tom, detalhe: `det-cat-${i}`,
       nota: !ob ? '' : ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}${comPix(ob)}` : ob.ritmo > ob.limite ? `vai passar: no ritmo fecha em ${brl(ob.ritmo)} (orçamento ${brl(ob.limite)}${comPix(ob)})` : `no ritmo · sobram ${brl(ob.sobra)}${comPix(ob)}` };
   });
-  const limite = dados.regras?.limiteSaudavelItau || 0;
+  const limite = limiteDoCartao(dados);
   const resumoCartao = blocoCv(listaCv([
     linhaCv({ titulo: 'Fatura até agora', sub: dados.calendario?.faturaCartao ? `vence dia ${dados.calendario.faturaCartao}` : '', valor: esc(brl(c.itau || 0)) }),
-    c.itauProjetado ? linhaCv({ titulo: 'No ritmo de hoje', sub: limite && c.itauProjetado > limite ? `passa ${esc(brl(c.itauProjetado - limite))} do limite de ${esc(brl(limite))}` : 'dentro do limite', valor: `<span class="${limite && c.itauProjetado > limite ? 'cai' : ''}">${esc(brl(c.itauProjetado))}</span>` }) : '',
-    limite ? linhaCv({ titulo: (c.itau || 0) > limite ? 'Passou do limite' : 'Cabe ainda', sub: c.tetoPorDia && (c.itau || 0) <= limite ? `${esc(brl(c.tetoPorDia))} por dia até o fechamento` : '', valor: esc(brl(Math.abs(limite - (c.itau || 0)))) }) : '',
+    c.itauProjetado ? linhaCv({ titulo: 'No ritmo de hoje', sub: limite && c.itauProjetado > limite ? `passa ${esc(brl(c.itauProjetado - limite))} da meta de ${esc(brl(limite))}` : 'dentro da meta', valor: `<span class="${limite && c.itauProjetado > limite ? 'cai' : ''}">${esc(brl(c.itauProjetado))}</span>` }) : '',
+    limite ? linhaCv({ titulo: (c.itau || 0) > limite ? 'Passou da meta' : 'Cabe ainda', sub: c.tetoPorDia && (c.itau || 0) <= limite ? `${esc(brl(c.tetoPorDia))} por dia até o fechamento` : '', valor: esc(brl(Math.abs(limite - (c.itau || 0)))) }) : '',
   ].filter(Boolean)));
   partes.push(`<section class="mes11-filtros"><div class="chips11" role="radiogroup" aria-label="Mostrar">${radio('mes-filtro', 'prox', 'Próximos', 'prox')}${radio('mes-filtro', 'cartao', 'Cartão', 'prox')}${cats.length ? radio('mes-filtro', 'cat', 'Categorias', 'prox') : ''}${radio('mes-filtro', 'conta', 'Conta', 'prox')}</div>
     <div class="mf11 mf11-prox">${contasCv(m, dados, ctx, o).join('')}</div>
@@ -1054,8 +1066,8 @@ function planoCv(m, dados, ctx, o) {
       poup: x => [[['Sobra projetada do mês', esc(brl(m.c.saldoProj ?? m.c.saldo))], ['Entrou no mês', esc(brl(m.c.receitas))]], 'Taxa de poupança: quanto do que entrou sobra. Consultores olham a média do ano — meses com 13º e PPR puxam para cima.'],
       pl: x => [[['Patrimônio líquido', esc(brl(x.valor))], ['Investido', esc(brl(m.c.patInvest ?? 0))], ['Na conta', esc(brl(m.c.caixa ?? 0))], x.faturas > 0 && ['Fatura do cartão a pagar', esc(brl(-x.faturas))]].filter(Boolean), 'Tudo o que vocês têm (investido e conta) menos o que devem (a fatura). Vale olhar a direção a cada fechamento.'],
       res: x => [[['Guardado', esc(brl(x.atual))], ['Meta', esc(brl(x.alvo))], x.custo && ['Custo da família por mês (média dos meses fechados)', esc(brl(x.custo))], ['Só as contas fixas por mês', esc(brl(m.c.fixas)), `${String(Math.round((x.atual / m.c.fixas) * 10) / 10).replace('.', ',')} meses`]].filter(Boolean), 'Quantos meses a família vive só com a reserva, gastando como gasta hoje (contas, cartão e o resto). O comum é de 3 a 6 meses. Fica em liquidez diária para não precisar de cheque especial.'],
-      cart: x => [[['Fatura até agora', esc(brl(m.c.itau))], ['Limite saudável', esc(brl(dados.regras?.limiteSaudavelItau || 0))]], 'Acima de 80% o mês aperta; acima de 100% a fatura come a sobra do mês que vem.'],
-      ritmo: x => [[['Gasto livre até o dia ' + x.dia, esc(brl(x.gasto))], ['O ritmo que fecha no limite', esc(brl(x.ideal))]], x.dif > 0 ? `Está ${brl0(x.dif)} acima do ritmo: o que passar disso sai da sobra.` : 'Dentro do ritmo.'],
+      cart: x => [[['Fatura até agora', esc(brl(m.c.itau))], ['Meta do mês', esc(brl(limiteDoCartao(dados)))]], 'Acima de 80% o mês aperta; acima de 100% a fatura come a sobra do mês que vem.'],
+      ritmo: x => [[['Gasto livre até o dia ' + x.dia, esc(brl(x.gasto))], ['O ritmo que fecha na meta', esc(brl(x.ideal))]], x.dif > 0 ? `Está ${brl0(x.dif)} acima do ritmo: o que passar disso sai da sobra.` : 'Dentro do ritmo.'],
     };
     partes.push(secaoCv('Como estamos', { link: '<span class="cv-nota">revisão do mês</span>' }), `<div class="sinais11">${rev.map(x => {
       const [ls, nota] = exp[x.id](x);
@@ -1085,22 +1097,28 @@ function planoCv(m, dados, ctx, o) {
   if (dl?.alvo) potes.push({ nome: 'Dólar', valor: pct1v(dl.pct), pct: dl.pct / dl.alvo, sub: `alvo ${pct1v(dl.alvo)}${cart.meta_dolarizacao?.prazo ? ` até ${mesCurto(cart.meta_dolarizacao.prazo)}` : ''}` });
   metas.forEach(mt => potes.push({ nome: mt.nome, valor: brl(mt.atual), pct: mt.pct, sub: mt.concluida ? 'meta alcançada' : mt.porMes ? `${brl0(mt.porMes)}/mês até ${mesCurto(mt.prazo)}` : `faltam ${brl0(mt.falta)}`, attr: gh ? `data-meta="${esc(mt.id)}"` : '' }));
   if (potes.length || gh) partes.push(secaoCv('Metas', { contagem: potes.length || null, link: gh ? linkCv('Nova meta', 'data-meta="nova"') : '' }), `<div class="potes11">${potes.map(p => `<${p.attr ? 'button type="button"' : 'div'} class="pote11" ${p.attr || ''}><span>${esc(p.nome)}</span><b class="num">${esc(p.valor)}</b><i class="tr11"><i style="width:${Math.max(3, Math.min(100, Math.round(p.pct * 100)))}%"></i></i><small>${esc(p.sub)}</small></${p.attr ? 'button' : 'div'}>`).join('')}${gh ? '<button type="button" class="pote11 novo" data-meta="nova">+ Nova meta<small>apê, viagem: quanto e até quando</small></button>' : ''}</div>`);
-  // 4. a linha do tempo das decisões: os passos do plano, na ordem do tempo, com Feito
-  const passos = cart?.plano_acao?.passos || [];
-  const pend = passos.filter(p => !/conclu|decidid|cancel/i.test(p.status || '')).sort((a, b) => String(a.quando || '9').localeCompare(String(b.quando || '9')));
-  const lim = new Date(Date.parse(`${hoje}T12:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
-  const grupo = (titulo, lista, urg) => (lista.length ? `<p class="gr11">${titulo}</p><div class="passos11">${lista.map(p => {
-    const q = String(p.quando || '').slice(0, 10);
-    return `<div class="passo11 ${urg ? 'urg' : ''}"><span><b>${esc(p.titulo)}</b><small>${[q ? (q < hoje ? `era ${ddmmIso(q)}` : ddmmIso(q)) : '', p.valor ? brl(Number(p.valor)) : ''].filter(Boolean).map(esc).join(' · ')}</small></span>${gh && p.n != null ? `<button type="button" class="li-acao principal" data-passo="${esc(p.n)}">Feito</button>` : ''}</div>`;
+  // 4. o que há para fazer, numa lista só (v14.1, fazer.js): contas vencidas, passos do plano e o que o Claude anotou
+  const passos = cart?.plano_acao?.passos || [], lim = new Date(Date.parse(`${hoje}T12:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
+  let itens = [];
+  try { itens = paraFazer(dados, cart, hoje, { vencidas: ctx.mesPassou && gh ? [] : proximasContas(m, dados, o.agora || new Date(), { vencidas: true }).filter(x => x.vencida) }); } catch (e) { console.warn('Para fazer:', e); }
+  const grupo = (titulo, lista, urg) => (lista.length ? `<p class="gr11">${titulo}</p><div class="passos11">${lista.map((x, i) => {
+    const det = x.nota ? `det-fazer-${titulo.length}-${i}` : '', q = x.quando;
+    if (det) modelos.push(detalheCv(det, x.titulo, `<p class="cv-texto">${esc(x.nota)}</p><p class="cv-nota">Anotação do Claude${q ? ` · ${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(0, 4)}` : ''}` : ''}</p>`));
+    const sub = [x.feito || (q ? `${q < hoje ? 'era ' : ''}${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(2, 4)}` : ''}` : ''), x.valor ? brl(x.valor) : '', x.tipo === 'pendencia' && !x.feito ? 'do Claude' : ''].filter(Boolean).map(esc).join(' · ');
+    const acao = x.tipo === 'conta' ? ['Paguei', `data-pagar="${esc(x.ref)}"`] : x.tipo === 'passo' ? (x.n != null ? ['Feito', `data-passo="${esc(x.n)}"`] : null) : [x.feito ? 'Tirar' : 'Feito', `data-pendencia="${x.indice}"`];
+    return `<div class="passo11 ${urg ? 'urg' : ''}">${det ? `<button type="button" class="passo11-txt" data-detalhe="${det}">` : ''}<span><b>${esc(x.titulo)}</b><small>${sub}</small></span>${det ? '</button>' : ''}${gh && acao ? `<button type="button" class="li-acao principal" ${acao[1]}>${acao[0]}</button>` : ''}</div>`;
   }).join('')}</div>` : '');
-  const fechar = gh && (ctx.mesPassou || ctx.diaHoje >= ctx.dias - 5) ? [{ titulo: `Fechar ${MESES[ctx.mes - 1]} com o Claude`, quando: '', n: null }] : [];
+  // v14.0: abrir o mês novo, ou levar para a revisão o que o app fechou
+  const rever = mesARevisar(dados), fechar = !gh ? null : ctx.mesPassou ? [`Abrir ${MESES[ctx.mes % 12]}`, 'o mês já acabou', 'data-virar-mes', 'Abrir'] : rever ? [`Revisar ${MESES[Number(rever.periodo.slice(5)) - 1]} com o Claude`, 'o app já fechou o mês', 'data-levar-claude', 'Levar'] : null;
   const feitos = passos.filter(p => /conclu/i.test(p.status || '')).length, totalP = passos.filter(p => !/cancel/i.test(p.status || '')).length;
-  if (pend.length || fechar.length) {
-    partes.push(secaoCv('Decisões', { id: 'v10-analises-decisoes', link: totalP ? `<span class="cv-nota">${feitos} de ${totalP} feitos</span>` : '' }), `<i class="prog11"><i style="width:${totalP ? Math.round((feitos / totalP) * 100) : 0}%"></i></i>`,
-      grupo('Agora', pend.filter(p => String(p.quando || '').slice(0, 10) && String(p.quando).slice(0, 10) < hoje), true),
-      grupo('Esta semana', pend.filter(p => { const q = String(p.quando || '').slice(0, 10); return q >= hoje && q <= lim; }), false),
-      grupo('Depois', [...pend.filter(p => { const q = String(p.quando || '').slice(0, 10); return !q || q > lim; })], false),
-      fechar.length ? `<div class="passos11"><div class="passo11"><span><b>${esc(fechar[0].titulo)}</b><small>${ctx.mesPassou ? 'o mês já acabou' : ctx.diaHoje >= ctx.dias ? 'o mês acaba hoje' : ctx.dias - ctx.diaHoje === 1 ? 'o mês acaba amanhã' : `o mês acaba em ${ctx.dias - ctx.diaHoje} dias`}</small></span><button type="button" class="li-acao principal" data-levar-claude>Levar</button></div></div>` : '');
+  if (itens.length || fechar) {
+    const vivos = itens.filter(x => !x.feito), semana = vivos.filter(x => x.quando && x.quando <= lim), depois = vivos.filter(x => !semana.includes(x));
+    const todos = !!o.abertos?.has('fazer'), cabem = todos ? depois : depois.slice(0, 4);
+    partes.push(secaoCv('Para fazer', { id: 'v10-analises-decisoes', contagem: vivos.length || null, link: totalP ? `<span class="cv-nota">plano: ${feitos} de ${totalP} feitos</span>` : '' }), `<i class="prog11"><i style="width:${totalP ? Math.round((feitos / totalP) * 100) : 0}%"></i></i>`,
+      fechar ? `<div class="passos11"><div class="passo11 urg"><span><b>${esc(fechar[0])}</b><small>${fechar[1]}</small></span><button type="button" class="li-acao principal" ${fechar[2]}>${fechar[3]}</button></div></div>` : '',
+      grupo('Agora', semana.filter(x => x.quando < hoje), true), grupo('Esta semana', semana.filter(x => x.quando >= hoje), false), grupo('Depois', cabem, false),
+      depois.length > 4 ? linkCv(todos ? 'Ver menos' : `Ver todas (${depois.length})`, `data-${todos ? 'fechar' : 'abrir'}="fazer"`) : '',
+      grupo('Parece feito', itens.filter(x => x.feito), false));
   }
   // 5. o Claude notou: o que pede decisão, com o número na frente (estratégia, caixa, orçamento, bancário, contador)
   const notas = [];
@@ -1127,7 +1145,9 @@ function planoCv(m, dados, ctx, o) {
   if (dobro.length) notas.push([brl0(dobro.reduce((t, x) => t + x.valor, 0)), dobro.length === 1 ? `${nomeCurto(dobro[0].descricao)} pode estar em dobro no cartão` : `${dobro.length} compras podem estar em dobro no cartão`, `${dobro.map(textoDobro).join('; ')}. Confira na fatura do Itaú; está em Mês › Cartão.`]);
   const cc = cart ? comeCotas(hoje, cart) : null;
   if (cc) notas.push([ddmmIso(cc.data), 'Come-cotas nos fundos de renda fixa', 'Contador: no último dia útil de maio e novembro esses fundos adiantam o IR. O líquido cai um pouco; é imposto, não perda.']);
-  if (notas.length) partes.push(secaoCv('Vale olhar', { contagem: notas.length }), `<div class="notou11">${notas.map(([n, t, s]) => `<div><b class="num">${esc(n)}</b><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`).join('')}</div>`);
+  // v14.1: os alertas do motor na mesma lista (o do cartão e o do salário são os números do Mês e do Mais)
+  for (const a of (m.alertas || []).filter(a => !/^(Cart[ãa]o projetado|Sal[áa]rio não cobre)/.test(a.titulo))) notas.push(['Alerta', a.titulo, a.texto || '']);
+  if (notas.length) partes.push(secaoCv('Vale olhar', { id: 'v10-analises-olhar', contagem: notas.length }), `<div class="notou11">${notas.map(([n, t, s]) => `<div><b class="num">${esc(n)}</b><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`).join('')}</div>`);
   // 6. o que as Análises tinham (sem a nota de saúde): análises do Claude, alertas, mercado, conferir, meses fechados, Tudo do painel
   partes.push(analisesCv(m, dados, ctx, o), ...modelos);
   return partes.join('');
@@ -1135,7 +1155,7 @@ function planoCv(m, dados, ctx, o) {
 
 function analisesCv(m, dados, ctx, o) {
   const cart = o.carteira;
-  const partes = ['<span id="v10-analises-saude"></span>'], modelos = [];
+  const partes = [], modelos = [];
   // análises do Claude: um cartão por análise, a mais nova primeiro
   const tons = { alerta: 'ruim', atencao: 'atencao', dica: 'ideia', conquista: 'bom', info: 'info' };
   const validas = (l, de) => (Array.isArray(l) ? l.filter(a => a && (a.titulo || a.texto)).map(a => ({ ...a, de })) : []);
@@ -1156,8 +1176,6 @@ function analisesCv(m, dados, ctx, o) {
         <b>${esc(a.titulo || '')}</b>${a.texto ? `<p>${esc(a.texto)}</p>` : ''}${a.acao ? `<p class="an-acao"><b>O que fazer:</b> ${esc(a.acao)}</p>` : ''}
       </article>`), 'Análises do Claude'));
   }
-  const alertas = m.alertas || []; // os mesmos que o Hoje conta
-  if (alertas.length) partes.push(secaoCv('Alertas'), blocoCv(listaCv(alertas.map(a => linhaCv({ icone: tomTile(a.tom), titulo: a.titulo, sub: a.texto || '' })))));
   // v11.29: a análise 360 — o cenário do dia (um cartão por tema; tocar abre tudo e a fonte), a carteira, o plano e o que fazer
   const am = cart?.analise_mercado || {};
   const cen = Array.isArray(am.cenario) ? am.cenario.filter(t => t && (t.titulo || t.leitura)) : [];
@@ -1203,8 +1221,8 @@ function analisesCv(m, dados, ctx, o) {
   if (cart) {
     let itens = [];
     try { itens = itensConferencia(m, dados, cart, ctx); } catch { /* sem conferência */ }
-    const pend = itens.filter(i => i.tom === 'ruim' || i.tom === 'atencao'), certos = itens.filter(i => !pend.includes(i));
-    if (itens.length) partes.push(secaoCv('Conferir caixa × carteira', { id: 'v10-analises-conferir', contagem: pend.length ? `${pend.length} a ver` : null }), blocoCv(`${listaCv(pend.map(i => linhaCv({ icone: tomTile(i.tom), titulo: i.titulo, sub: i.texto || '' })))}${certos.length ? `<p class="ok-cv">${icTom('bom')}<span><b>${certos.length} ${certos.length === 1 ? 'ponto bate' : 'pontos batem'}</b><small>${esc(certos.map(i => i.titulo).join(' · '))}</small></span></p>` : ''}`));
+    const pend = [...itens.filter(i => i.tom === 'ruim'), ...itens.filter(i => i.tom === 'atencao')], certos = itens.filter(i => !pend.includes(i));
+    if (itens.length) partes.push(secaoCv('Conferir caixa × carteira', { id: 'v10-analises-conferir', contagem: pend.length ? `${pend.length} a ver` : null }), blocoCv(`${listaCv((o.abertos?.has('conferir') ? pend : pend.slice(0, 2)).map(i => linhaCv({ icone: tomTile(i.tom), titulo: i.titulo, sub: i.texto || '' })))}${pend.length > 2 && !o.abertos?.has('conferir') ? linkCv(`Ver os ${pend.length}`, 'data-abrir="conferir"') : ''}${certos.length ? `<p class="ok-cv">${icTom('bom')}<span><b>${certos.length} ${certos.length === 1 ? 'ponto bate' : 'pontos batem'}</b><small>${esc(certos.map(i => i.titulo).join(' · '))}</small></span></p>` : ''}`));
   }
   const hist = secao(() => fechadosCv(dados));
   if (hist) partes.push(secaoCv('Meses fechados', { id: 'v10-analises-historico' }), blocoCv(hist));
@@ -1318,7 +1336,7 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
   </section>
   <section class="cartao"><div class="cartao-topo"><h2>O que entra e o que sai</h2></div>
     <p class="cartao-sub">${gh ? 'Contas que se repetem: toque para mudar o valor só deste mês.' : 'Previsto para o mês.'}</p>
-    <ul class="recorrentes lista-rec">${evs}${foraDoMotor.map(e => `<li class="rec-linha"><span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>lançada no app · entra quando o painel do Claude abrir o mês</small></span><b class="bom">+${brl(e.valor)}</b></li>`).join('')}</ul>
+    <ul class="recorrentes lista-rec">${evs}${foraDoMotor.map(e => `<li class="rec-linha"><span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>lançada no app · entra quando o mês abrir</small></span><b class="bom">+${brl(e.valor)}</b></li>`).join('')}</ul>
   </section>${cartaoDoMesFuturo(m, dados, mes, nome, gh)}`;
 }
 

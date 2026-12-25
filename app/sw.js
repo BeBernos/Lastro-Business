@@ -1,13 +1,13 @@
 // Service worker: deixa o app abrir offline, recebe arquivos do "Compartilhar" do Android,
-// mostra os lembretes de contas e o aviso de painel novo (push do worker/index.js).
+// mostra o lembrete da véspera e o aviso de painel novo (push do worker/index.js).
 //
 // Arquivos do app: devolve o que está em cache na hora e atualiza em segundo plano
 // (a versão nova do app passa a valer na próxima abertura).
 // data/ (painel publicado) nunca passa pelo cache — o app guarda a cópia dele cifrada.
 
-const CACHE = 'painel-app-v189';
+const CACHE = 'painel-app-v191';
 const ARQUIVOS = [
-  './', 'app.js', 'feedback.js', 'banco.js', 'cofre.js', 'painel.js', 'motor.js', 'arquivo.js', 'resumo.js', 'telas.js', 'graficos.js', 'formato.js', 'avisos.js', 'telaCategorias.js', 'aparelho.js', 'ajuda.js', 'ferramentas.js', 'traduzir.js', 'carteira.js', 'cotacoes.js', 'trava.js', 'protecao.js', 'lancamentos.js', 'sms.js', 'categorias.js', 'investimentos.js', 'movimento.js', 'estilo.css', 'extrato.js', 'conciliar.js', 'conferencia.js', 'binance.js', 'pluggy.js', 'xlsx.js', 'escolha.js', 'ordenar.js', 'parcial.js', 'novidades.js', 'ui.js', 'v10.js', 'v12.js', 'detalhes.js', 'hoje.js', 'padroes.js', 'carvao.js', 'integracoes.js', 'lancar.js', 'claude.js', 'ficha.js', 'modo.js', 'estrategia.js', 'indicadores.js', 'liquidez.js', 'rendafixa.js', 'projeto.txt', 'fontes/manrope.woff2', 'manifest.webmanifest',
+  './', 'app.js', 'feedback.js', 'banco.js', 'cofre.js', 'painel.js', 'motor.js', 'cartao.js', 'retro.js', 'fazer.js', 'virada.js', 'arquivo.js', 'resumo.js', 'telas.js', 'graficos.js', 'formato.js', 'avisos.js', 'telaCategorias.js', 'aparelho.js', 'ajuda.js', 'ferramentas.js', 'carteira.js', 'cotacoes.js', 'trava.js', 'protecao.js', 'lancamentos.js', 'sms.js', 'categorias.js', 'investimentos.js', 'movimento.js', 'estilo.css', 'extrato.js', 'conciliar.js', 'conferencia.js', 'binance.js', 'pluggy.js', 'xlsx.js', 'escolha.js', 'ordenar.js', 'parcial.js', 'novidades.js', 'ui.js', 'v10.js', 'v12.js', 'detalhes.js', 'hoje.js', 'padroes.js', 'carvao.js', 'integracoes.js', 'lancar.js', 'claude.js', 'ficha.js', 'modo.js', 'estrategia.js', 'indicadores.js', 'liquidez.js', 'rendafixa.js', 'projeto.txt', 'fontes/manrope.woff2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/badge-96.png', 'icons/logo.svg', 'icons/marca.svg',
 ];
 
@@ -77,8 +77,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(doCacheAtualizando(e.request));
 });
 
-// ---------- lembretes de contas ----------
-// A agenda (próximas contas) é gravada pelo app no IndexedDB toda vez que o painel abre.
+// ---------- o que o app deixou no aparelho (IndexedDB) ----------
 function kv(modo, fn) {
   return new Promise((ok, falha) => {
     const r = indexedDB.open('painel-familia', 1);
@@ -94,44 +93,6 @@ function kv(modo, fn) {
 }
 const ler = k => kv('readonly', s => s.get(k));
 const gravar = (k, v) => kv('readwrite', s => s.put(v, k));
-const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); // cópia de formato.js: o service worker não carrega módulos
-const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-// "Salário — 1ª parcela (adiantamento)" -> "Salário — 1ª parcela"
-const nome = i => i.desc.replace(/\s*\([^)]*\)/g, '').trim();
-
-async function lembrar() {
-  if (!(await ler('lembretes'))) return;
-  const agenda = (await ler('agenda')) || [];
-  const avisados = new Set((await ler('avisados')) || []);
-  const agora = new Date();
-  const dias = [[iso(agora), 'Hoje'], [iso(new Date(agora.getTime() + 86400000)), 'Amanhã']];
-  // v9.9.12: lembretes de rodar o Claude (fechamento, Plano) têm aviso próprio, só no dia
-  for (const i of agenda.filter(x => x.claude && x.data === iso(agora) && !avisados.has(`claude|${x.id}`))) {
-    await self.registration.showNotification(i.desc, { body: i.detalhe || '', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: i.id });
-    avisados.add(`claude|${i.id}`);
-  }
-  for (const [data, quando] of dias) {
-    const itens = agenda.filter(i => !i.claude && i.data === data && !avisados.has(`${quando}|${i.id}`));
-    if (!itens.length) continue;
-    const total = itens.reduce((s, i) => s - i.valor, 0);
-    const titulo = itens.length === 1 ? `${quando}: ${nome(itens[0])} · ${brl(total)}` : `${quando}: ${itens.length} contas · ${brl(total)}`;
-    await self.registration.showNotification(titulo, {
-      body: itens.map(i => `${nome(i)} — ${brl(-i.valor)}`).join('\n'),
-      icon: 'icons/icon-192.png',
-      badge: 'icons/badge-96.png',
-      tag: `contas-${data}`,
-    });
-    itens.forEach(i => avisados.add(`${quando}|${i.id}`));
-  }
-  await gravar('avisados', [...avisados].slice(-200));
-}
-
-self.addEventListener('periodicsync', e => {
-  if (e.tag === 'lembretes') e.waitUntil(lembrar());
-});
-self.addEventListener('message', e => {
-  if (e.data === 'lembrar') e.waitUntil(lembrar());
-});
 // ---------- aviso de painel novo ----------
 // O push chega vazio (o carteiro do Cloudflare não vê dados). Aqui o service worker baixa o
 // painel publicado e, com a chave guardada no aparelho (só no modo "porta" da proteção; nos outros a
@@ -175,16 +136,31 @@ function novidadesDoPainel(dados, visto) {
 // a notificação não leva valores (no modo digital o service worker nem tem a chave) — o resumo abre no app.
 async function motivoDoPush() {
   try {
-    const m = await (await fetch(`push/motivo?t=${Date.now()}`, { cache: 'no-store' })).json();
-    return m?.tipo === 'semana' && Date.now() - m.em < 3 * 3600e3 ? 'semana' : 'painel';
+    return await (await fetch(`push/motivo?t=${Date.now()}`, { cache: 'no-store' })).json();
   } catch {
-    return 'painel';
+    return {};
   }
+}
+
+// v14.1: na véspera, às 18h, o servidor acorda os aparelhos com conta no dia seguinte. A hora vem à parte do outro motivo, para
+// um painel publicado no mesmo minuto não esconder o lembrete. Sem nome nem valor: quem vê a tela bloqueada não fica sabendo.
+const diaDeBrasilia = (mais = 0) => new Date(Date.now() - 3 * 3600e3 + mais * 86400e3).toISOString().slice(0, 10);
+async function lembreteDaVespera(em) {
+  if (!em || Date.now() - em > 6 * 3600e3 || !(await ler('lembretes')) || (await ler('lembreteVisto')) === em) return null;
+  const agenda = await ler('agenda'), amanha = (Array.isArray(agenda) ? agenda : []).filter(i => i.data === diaDeBrasilia(1));
+  const contas = amanha.filter(i => i.tipo === 'conta').length, virada = amanha.some(i => i.tipo === 'virada');
+  if (!amanha.length) return null;
+  await gravar('lembreteVisto', em);
+  const titulo = contas === 1 ? 'Há conta vencendo amanhã' : contas ? `${contas} contas vencem amanhã` : virada ? 'Amanhã o mês vira no Lastro' : 'Amanhã é dia do aporte planejado';
+  return [titulo, { body: `${contas && virada ? 'E o mês vira no Lastro. ' : ''}Toque para ver.`, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'lembrete' }];
 }
 
 self.addEventListener('push', e => {
   e.waitUntil((async () => {
-    if ((await motivoDoPush()) === 'semana') {
+    const motivo = await motivoDoPush();
+    const lembrete = await lembreteDaVespera(motivo.contas).catch(() => null);
+    if (lembrete) return self.registration.showNotification(...lembrete);
+    if (motivo.tipo === 'semana' && Date.now() - motivo.em < 3 * 3600e3) {
       return self.registration.showNotification('Resumo da semana', {
         body: 'Quanto saiu nos últimos 7 dias, o ritmo do mês e o que vence na semana que vem. Toque para ver.',
         icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'resumo-semana', data: { semana: true },

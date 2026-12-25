@@ -19,12 +19,12 @@
 # Lastro
 
 **O Lastro é um app de finanças pessoais (PWA, feito para o celular) que junta num lugar só a conta, o cartão de crédito
-e a carteira de investimentos de uma família. Um analista de IA (o Claude) fecha o mês e escreve as análises; as contas
-quem faz é o próprio app; a criptografia de ponta a ponta garante que nenhum servidor veja um número.**
+e a carteira de investimentos de uma família. O próprio app fecha o mês e faz as contas; um analista de IA (o
+Claude) revisa e escreve as análises; a criptografia de ponta a ponta garante que nenhum servidor veja um número.**
 
 Foi feito para uma família de verdade e é usado todo dia desde outubro de 2026. Quem cuida das contas lança as compras do
-cartão em dois toques (ou colando o SMS do banco), o resto da família acompanha tudo no próprio celular e, no fim do mês, a
-IA fecha as contas, confere o plano de investimentos e escreve as análises.
+cartão em dois toques (ou colando o SMS do banco), o resto da família acompanha tudo no próprio celular e, na virada do mês,
+o app fecha as contas sozinho, e a IA revisa, confere o plano de investimentos e escreve as análises.
 
 **Em números**
 - **142 versões** com notas de lançamento, uso diário desde out/2026
@@ -69,7 +69,8 @@ IA fecha as contas, confere o plano de investimentos e escreve as análises.
 - **Resumo · Detalhes** — Mês, Patrimônio e Plano têm uma chave no topo: o resumo para decidir, os detalhes para entender.
 - **Mais** — as ferramentas para agir: a meta para o salário pagar o mês sozinho (com onde cortar), onde pôr a sobra
   pela estratégia (ou de onde resgatar), um "e se" que refaz a projeção na hora (trocar de emprego, sem bônus, aportar a
-  mais), o resumo do mês que acabou com uma ação só e o limite do cartão — que o ＋ também mostra antes de cada compra.
+  mais), o resumo do mês que acabou com uma ação só, a retrospectiva do ano e a meta do cartão, que desce um degrau por mês
+  da sua média até o limite saudável — o ＋ mostra antes de cada compra.
 - **Lançar** — dois toques no ＋, ou cole um ou vários SMS do banco de uma vez (parcelado, estorno e repetido são
   reconhecidos). O que se repete pergunta *de quando vale* a mudança; tudo tem desfazer.
 - **Dois celulares, uma verdade** — quem cuida publica; o celular da família recebe um aviso vazio ("3 lançamentos novos") e
@@ -102,7 +103,7 @@ pode ver dado financeiro**. Todo o resto sai dessas duas.
 - **Armazenamento e borda** — um repositório privado no GitHub é o banco de dados: caixa e carteira saem juntos num commit
   só pela API Git Data, numa fila de 3 segundos, com um título neutro que não diz o que mudou. Um Worker do Cloudflare com um Durable Object observa os arquivos
   publicados, manda os avisos vazios, guarda as cotações públicas e hospeda o servidor MCP.
-- **O ciclo com a IA** — o fechamento do mês é um ritual guiado em três etapas (carteira → caixa → plano). No dia a dia, o
+- **O ciclo com a IA** — o mês vira sozinho no app; a IA recebe um pedido só: revisar o mês que fechou e escrever a análise da carteira. No dia a dia, o
   Claude lê um resumo ou campos inteiros e grava análises e planos pelo conector MCP — sempre com um ensaio antes e o ok de
   quem usa.
 

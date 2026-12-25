@@ -1,5 +1,5 @@
 // Armazenamento local do app (IndexedDB, banco "painel-familia", tabela "kv").
-// O service worker lê as mesmas chaves (agenda, lembretes) para os lembretes de contas.
+// O service worker lê as mesmas chaves (agenda, lembretes) para o lembrete da véspera.
 //
 // cofre    -> proteção do aparelho (v5, protecao.js): { v: 2, modo: 'digital' | 'porta' | 'senha', sal, iteracoes, … }
 //             no modo digital a chave, a senha e o token do GitHub ficam cifrados pela digital (PRF).
@@ -8,8 +8,8 @@
 // origem   -> 'remoto' | 'local' (importado aqui, ainda não publicado) | 'publicado'
 // github   -> { token, repo, branch, caminho } — só no aparelho de quem publica (token: null no modo digital: fica no cofre)
 // inicio   -> (até a v2) tela em que o app abria; não é mais lida
-// agenda   -> próximas contas [{ id, data, desc, valor }], refeita a cada abertura do painel
-// lembretes-> true quando os lembretes de contas estão ligados; avisados -> ids já notificados
+// agenda   -> dias com aviso na véspera [{ data, tipo: 'conta' | 'aporte' | 'virada' }], sem nome nem valor; agendaEnviada -> as datas que o servidor tem
+// lembretes-> true quando os lembretes de contas estão ligados; lembreteVisto -> hora do último mostrado; lembretesPerguntado -> já perguntou
 // trava    -> (até a v4) id da digital do bloqueio opcional; apagada na migração
 // avisos   -> true/false (push de painel novo); avisosChave -> chave VAPID usada; avisosPerguntado -> já perguntou
 // carteiraEnvelope / carteiraOrigem -> painel da carteira cifrado e de onde veio (como envelope/origem)

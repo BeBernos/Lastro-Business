@@ -64,6 +64,8 @@ the asset (quantity, average price) in the portfolio.
   fix (expired token) show a fixed notice with **Fix**.
 - A cron in the Worker checks the published files every minute; on change it sends an **empty Web Push** to subscribed
   phones. The receiving phone downloads, decrypts and writes "Marina logged 3 entries" locally.
+- The day-before bill reminder uses the same empty push: the phone tells the Worker only **which days** have a bill, never the
+  name or the amount, and writes the text itself.
 
 ## Live estimate
 
@@ -73,8 +75,8 @@ Durable Object (15 min during trading hours). The app sends only tickers and the
 
 ## The AI loop
 
-- **Monthly closing**: the app guides three steps (portfolio → cash flow → plan), each one *copy prompt → let the AI write through the
-  connector → apply*, locked in order.
+- **Monthly closing**: on the 1st the app closes the month and opens the next one by itself (`app/virada.js`, a pure function, one undo).
+  If something was left open, it asks once, with the list. The AI then reviews the closed month and drafts corrections the owner applies.
 - **Day to day**: with the **MCP connector** on, Claude reads a summary or whole fields (`ler_resumo`, `ler_dados`) and
   writes analyses, plan and allocation targets (`gravar`, with a dry run first). The Worker decrypts, merges with the same
   partial-merge code the app uses (`app/parcial.js`), re-encrypts and commits. Anything else it wants to change (a value, a

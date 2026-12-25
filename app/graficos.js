@@ -51,71 +51,6 @@ function coluna(x, w, yBase, yTopo) {
   return `M${n(x)},${n(yBase)}V${n(yTopo - r)}Q${n(x)},${n(yTopo)} ${n(x + r)},${n(yTopo)}H${n(x + w - r)}Q${n(x + w)},${n(yTopo)} ${n(x + w)},${n(yTopo - r)}V${n(yBase)}Z`;
 }
 
-let seq = 0;
-const novoId = p => `${p}${++seq}`;
-
-// Linha do saldo ao longo do tempo. Acima de zero na cor de destaque, abaixo de zero em
-// vermelho (polaridade), com uma lavagem de 10% sob a linha. Marca "hoje" e o ponto mínimo.
-// pontos: [{ x (número), y, rotuloX, dica }]
-// incluirZero: false para séries sempre positivas e grandes (patrimônio), para a linha não ficar achatada no topo
-export function linhaSaldo(pontos, { altura = 180, hojeX = null, destaqueMin = true, rotulosX = [], rotuloFim = false, formatoY = compacto, incluirZero = true } = {}) {
-  if (!pontos.length) return '';
-  const W = 340, H = altura, L = 44, R = 14, T = 16, B = 26;
-  const xs = pontos.map(p => p.x), ys = pontos.map(p => p.y);
-  const xMin = Math.min(...xs), xMax = Math.max(...xs);
-  const ticks = incluirZero ? marcas(Math.min(0, ...ys), Math.max(0, ...ys)) : marcas(Math.min(...ys), Math.max(...ys));
-  const yMin = ticks[0], yMax = ticks[ticks.length - 1];
-  const X = x => L + ((x - xMin) / (xMax - xMin || 1)) * (W - L - R);
-  const Y = y => T + (1 - (y - yMin) / (yMax - yMin || 1)) * (H - T - B);
-  const y0 = Y(incluirZero ? 0 : yMin);
-  const caminho = pontos.map((p, i) => `${i ? 'L' : 'M'}${n(X(p.x))},${n(Y(p.y))}`).join('');
-  const area = `${caminho}L${n(X(xMax))},${n(y0)}L${n(X(xMin))},${n(y0)}Z`;
-  const cima = novoId('c'), baixo = novoId('b');
-  const grade = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${n(Y(t))}" y2="${n(Y(t))}" class="${t === 0 ? 'g-zero' : 'g-grade'}"/>
-    <text x="${L - 8}" y="${n(Y(t) + 4)}" class="g-eixo" text-anchor="end">${esc(formatoY(t))}</text>`).join('');
-  const rotX = rotulosX.map(r => `<text x="${n(X(r.x))}" y="${H - 6}" class="g-eixo" text-anchor="middle">${esc(r.texto)}</text>`).join('');
-  let extras = '';
-  if (hojeX !== null && hojeX >= xMin && hojeX <= xMax) {
-    const p = pontos.reduce((a, b) => (Math.abs(b.x - hojeX) < Math.abs(a.x - hojeX) ? b : a));
-    extras += `<line x1="${n(X(hojeX))}" x2="${n(X(hojeX))}" y1="${T}" y2="${H - B}" class="g-hoje"/>
-      <circle cx="${n(X(p.x))}" cy="${n(Y(p.y))}" r="5" class="g-ponto-hoje"/>`;
-  }
-  if (destaqueMin) {
-    const m = pontos.reduce((a, b) => (b.y < a.y ? b : a));
-    if (m.y < 0) {
-      const xm = X(m.x), ym = Y(m.y);
-      const cabeEmbaixo = ym + 20 <= H - B;
-      const lado = xm > W - 90 ? -1 : 1;
-      const tx = cabeEmbaixo ? xm : xm + lado * 10;
-      const ty = cabeEmbaixo ? ym + 18 : ym - 8;
-      const anc = cabeEmbaixo ? (xm > W - 80 ? 'end' : xm < L + 40 ? 'start' : 'middle') : lado < 0 ? 'end' : 'start';
-      extras += `<circle cx="${n(xm)}" cy="${n(ym)}" r="4.5" class="g-ponto-min"/>
-        <text x="${n(tx)}" y="${n(ty)}" class="g-rotulo com-fundo" text-anchor="${anc}">${esc(brl0(m.y))}</text>`;
-    }
-  }
-  if (rotuloFim) {
-    const f = pontos[pontos.length - 1];
-    extras += `<circle cx="${n(X(f.x))}" cy="${n(Y(f.y))}" r="4.5" class="g-ponto-fim"/>`;
-  }
-  // áreas tocáveis: uma faixa vertical por ponto
-  const larg = (W - L - R) / Math.max(1, pontos.length - 1);
-  const toques = pontos.map(p => `<rect x="${n(X(p.x) - larg / 2)}" y="${T}" width="${n(larg)}" height="${H - T - B}" class="g-toque" data-dica="${esc(p.dica || '')}" data-x="${n(X(p.x))}" data-y="${n(Y(p.y))}"/>`).join('');
-  // v8.7: cursor que segue o dedo ao arrastar (linha vertical + ponto no saldo do dia; ligarDicas move os dois)
-  const cursor = `<g class="g-cursor" aria-hidden="true"><line x1="0" x2="0" y1="${T}" y2="${H - B}"/><circle cx="0" cy="0" r="5"/></g>`;
-  const ult = pontos[pontos.length - 1];
-  return `<svg viewBox="0 0 ${W} ${H}" class="grafico arrastavel" role="img" aria-label="Saldo dia a dia: de ${esc(brl0(pontos[0].y))} a ${esc(brl0(ult.y))}; menor ${esc(brl0(Math.min(...ys)))}. Toque ou arraste para ver cada dia.">
-    <defs>
-      <clipPath id="${cima}"><rect x="0" y="0" width="${W}" height="${n(y0)}"/></clipPath>
-      <clipPath id="${baixo}"><rect x="0" y="${n(y0)}" width="${W}" height="${n(H - y0)}"/></clipPath>
-    </defs>
-    ${grade}${rotX}
-    <path d="${area}" class="g-area" clip-path="url(#${cima})"/>
-    <path d="${area}" class="g-area neg" clip-path="url(#${baixo})"/>
-    <path d="${caminho}" class="g-linha" clip-path="url(#${cima})"/>
-    <path d="${caminho}" class="g-linha neg" clip-path="url(#${baixo})"/>
-    ${extras}${cursor}${toques}
-  </svg>`;
-}
 
 // Colunas a partir de uma linha de base (aceita negativos).
 // itens: [{ rotulo, valor, classe ('pos'|'neg'|'suave'|'destaque'), dica, marcador (bool) }]
@@ -145,31 +80,6 @@ export function colunas(itens, { altura = 170, rotularValores = [], formatoY = c
   // linha de referência sem texto dentro do gráfico (o nome vai na legenda, para não colidir com rótulos)
   const ref = referencia ? `<line x1="${L}" x2="${W - R}" y1="${n(Y(referencia.valor))}" y2="${n(Y(referencia.valor))}" class="g-ref"/>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" class="grafico" role="img">${grade}${cols}${ref}</svg>`;
-}
-
-// Colunas agrupadas (ex.: receitas × despesas por mês), séries s1/s2 lado a lado no mesmo eixo.
-// grupos: [{ rotulo, valores: [{ nome, valor }] }]. Sempre acompanhado de legenda.
-export function colunasDuplas(grupos, { altura = 170, formatoY = compacto } = {}) {
-  if (!grupos.length) return '';
-  const W = 340, H = altura, L = 44, R = 8, T = 14, B = 26;
-  const todos = grupos.flatMap(g => g.valores.map(v => v.valor));
-  const ticks = marcas(Math.min(0, ...todos), Math.max(0, ...todos));
-  const yMin = ticks[0], yMax = ticks[ticks.length - 1];
-  const Y = y => T + (1 - (y - yMin) / (yMax - yMin || 1)) * (H - T - B);
-  const banda = (W - L - R) / grupos.length;
-  const qtd = Math.max(...grupos.map(g => g.valores.length));
-  const w = Math.min(16, (banda * 0.7 - (qtd - 1) * 2) / qtd);
-  const grade = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${n(Y(t))}" y2="${n(Y(t))}" class="${t === 0 ? 'g-zero' : 'g-grade'}"/>
-    <text x="${L - 8}" y="${n(Y(t) + 4)}" class="g-eixo" text-anchor="end">${esc(formatoY(t))}</text>`).join('');
-  const cols = grupos.map((g, i) => {
-    const larguraGrupo = qtd * w + (qtd - 1) * 2;
-    const x0 = L + i * banda + (banda - larguraGrupo) / 2;
-    const barras = g.valores.map((v, j) => `<path d="${coluna(x0 + j * (w + 2), w, Y(0), Y(v.valor))}" class="g-col s${j + 1}"/>`).join('');
-    const dica = `${g.rotulo}: ${g.valores.map(v => `${v.nome} ${brl0(v.valor)}`).join(' · ')}`;
-    return `${barras}<text x="${n(L + i * banda + banda / 2)}" y="${H - 7}" class="g-eixo" text-anchor="middle">${esc(g.rotulo)}</text>
-      <rect x="${n(L + i * banda)}" y="${T}" width="${n(banda)}" height="${H - T - B}" class="g-toque" data-dica="${esc(dica)}" data-x="${n(L + i * banda + banda / 2)}"/>`;
-  }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" class="grafico" role="img">${grade}${cols}</svg>`;
 }
 
 // Várias linhas no mesmo eixo (mesma unidade). series: [{ nome, classe: 's1'|'s2', valores: [] }]

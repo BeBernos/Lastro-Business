@@ -1,0 +1,203 @@
+// O mês vira sozinho (v14.0): fecha o mês que acabou e abre o seguinte, no caixa e na carteira. Funções puras.
+//
+// Até a v13.1 quem fazia isso era o Claude, numa conversa; o app só esperava. As regras são as que ele seguia (projeto.txt):
+// o que se repete volta ao valor e ao dia de sempre, o que não se repete não passa, a fatura que fechou vira conta a pagar
+// e a nova já nasce com as parcelas e as recorrentes. O mês que abre é o que a projeção já mostrava (teste-v140 confere).
+// O Claude revisa depois (`fechadoApp` no mês fechado): análises, ajustes e a 360 da carteira.
+import { acharItem, anotar, caixaHoje, conhecidosNaProjecao, conhecidosQueValem, concluirPassosPagos, LISTAS_CAIXA, mediaDasContas, seRepete, somaMeses, tickerDividendo } from './lancamentos.js';
+import { copiarPatrimonio, mesAberto, resultadoDoMes, sincronizar } from './investimentos.js';
+import { adivinharCategoria, categoriasAtivas, listaDoPainel, mesmaCategoria } from './categorias.js';
+import { entradasDoMes, faturaCartao, irDoMes } from './motor.js';
+import { valorParcela } from './extrato.js';
+import { diaPagamento } from './conciliar.js';
+import { brlTexto as brl } from './formato.js';
+import { deOutros, espelharDeOutros, metasDoCartao, totalDeOutros } from './cartao.js';
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const centavos = v => Math.round(v * 100) / 100;
+const pad = n => String(n).padStart(2, '0');
+const soma = (l, f = x => x.valor) => centavos((l || []).reduce((s, x) => s + (Number(f(x)) || 0), 0));
+const nomeDo = ym => MESES[Number(ym.slice(5)) - 1];
+const diasDo = ym => { const [a, m] = ym.split('-').map(Number); return new Date(a, m, 0).getDate(); };
+const mesesEntre = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5)) - Number(a.slice(5));
+const confirmado = x => x.status === 'confirmado';
+const cartao = d => (d.despesasVariaveis || []).find(x => x.id === 'var-itau');
+const semCampos = (o, campos) => Object.fromEntries(Object.entries(o).filter(([k]) => !campos.includes(k)));
+// o que o app marca num item e só vale para o mês em que foi marcado
+const SO_DO_MES = ['statusAntesApp', 'confirmadoApp', 'editadoApp', 'valorBase', 'valorProximos', 'diaBase', 'diaProximos', 'diaAntesApp', 'puladoApp', 'encerradoApp', 'agendadoApp', 'comecaEm', 'feitoEm'];
+
+// O que ficou sem confirmar no mês que acabou. `foi` = o palpite: venceu nos últimos 5 dias, deve ter acontecido no dia; o
+// que está vencido há mais tempo e ninguém marcou continua a pagar (ou a receber), para não sumir uma dívida.
+export function pendentesDaVirada(d) {
+  const fim = diasDo(d.periodo);
+  return LISTAS_CAIXA.flatMap(lista => (d[lista] || []).filter(x => x.id !== 'var-itau' && !confirmado(x) && Math.abs(x.valor) >= 0.005)
+    .map(x => ({ lista, id: x.id, descricao: x.descricao, valor: Math.abs(x.valor), entra: ['receitas', 'resgates'].includes(lista) || (lista === 'ajustesCaixa' && x.valor > 0), dia: x.dia ?? null, foi: (x.dia ?? fim) > fim - 5 })))
+    .sort((a, b) => (a.dia ?? 99) - (b.dia ?? 99));
+}
+
+function fecharMes(d, hoje) {
+  const it = cartao(d), feitos = k => (d[k] || []).filter(confirmado), fat = faturaCartao(d);
+  const meta = metasDoCartao(d)[0]?.meta; // v14.1: a de cada mês fica com ele
+  const outros = totalDeOutros(d), livres = soma(deOutros(d).filter(x => x.livre)); // v14.1: o que outra pessoa paga
+  const resumo = l => l.map(x => ({ ...(x.id ? { id: x.id } : {}), ...(x.categoria ? { categoria: x.categoria } : {}), descricao: x.descricao, dia: x.dia, valor: x.valor, ...(x.nota ? { nota: x.nota } : {}) }));
+  const aportes = feitos('ajustesCaixa').filter(a => a.ativo && a.valor < 0), ajustes = feitos('ajustesCaixa').filter(a => !aportes.includes(a));
+  const variaveis = feitos('despesasVariaveis').filter(x => x.id !== 'var-itau'), receitas = [...feitos('receitas'), ...ajustes];
+  const salario = soma(receitas.filter(r => r.categoria === 'salario')), total = soma(receitas), fixas = soma(feitos('despesasFixas')), vars = centavos(soma(variaveis) + fat.valor);
+  const mes = {
+    periodo: d.periodo, periodoLabel: d.periodoLabel, fechadoEm: hoje, fechadoApp: hoje, caixaInicial: d.caixaInicial, caixaFinal: caixaHoje(semCampos(d, ['entradasFuturasApp', 'parcelamentosExternos']), `${somaMeses(d.periodo, 1)}-01`),
+    receitas: resumo(receitas), despesasFixas: resumo(feitos('despesasFixas')),
+    despesasVariaveis: [...(it ? [{ descricao: it.descricao, valor: fat.valor, categorias: it.categorias || [], composicao: { parcelas: fat.parcelas, agendado: fat.agendado, gastoLivre: fat.gastoLivre } }] : []), ...resumo(variaveis)],
+    obrigacoesCaixa: resumo(feitos('obrigacoesCaixa')),
+    aportes: soma(aportes, a => -a.valor), aportesDetalhe: aportes.map(a => ({ ativo: a.ativo, dia: a.dia, valor: -a.valor })),
+    resgates: soma(feitos('resgates')), resgatesCaixa: soma(feitos('resgates').filter(r => (r.motivo || 'necessidade_caixa') === 'necessidade_caixa')),
+    resgatesDetalhe: feitos('resgates').map(r => ({ ativo: r.ativo, dia: r.dia, motivo: r.motivo, valor: r.valor })),
+    itau: fat.valor, ...(meta ? { metaCartao: meta } : {}), ...(outros ? { deOutros: outros } : {}), lancamentosApp: (it?.lancamentosApp || []).filter(r => !r.proximaFatura), ...(it?.compras?.length ? { compras: it.compras } : {}),
+    patrimonio: d.patrimonio, patrimonioFechamento: soma(Object.values(d.patrimonio || {}), v => v),
+    resultado: { receitaSalario: salario, receitaExtraordinaria: centavos(total - salario), receitaTotal: total, fixasTotal: fixas, variaveisTotal: vars, saldo: centavos(total - fixas - vars), saldoSalario: centavos(salario - fixas - vars + totalDeOutros(d)) },
+    notas: `Fechado pelo app em ${hoje.split('-').reverse().join('/')}.`,
+  };
+  // a fatura entra no histórico do cartão (um registro aberto deste mês, se houver, é trocado)
+  const nome = MESES[Number(d.periodo.slice(5)) - 1], hist = d.historicoItau || [], ult = hist.at(-1);
+  const novo = { mes: nome[0].toUpperCase() + nome.slice(1), valor: fat.valor, status: 'fechado', categorias: it?.categorias || [], composicao: { parcelas: centavos(fat.parcelas), agendado: centavos(fat.agendado), ...(livres ? { outros: livres } : {}) }, ...(meta ? { meta } : {}), ...(outros ? { deOutros: outros } : {}) };
+  const aberto = ult && String(ult.mes || '').toLowerCase().startsWith(nome) && ult.status !== 'fechado';
+  return { mes, historicoItau: it ? [...(aberto ? hist.slice(0, -1) : hist), novo] : hist };
+}
+
+// conta ou salário que se repete, no mês novo: o valor já conhecido daquele mês; senão, o de sempre
+function repetir(it, ym, conhecido) {
+  const base = it.valorProximos ?? it.valorBase ?? it.valorBaseFuturo ?? Math.abs(it.valor);
+  const pula = (it.pularMeses || []).includes(ym) || it.comecaEm > ym, valor = pula ? 0 : conhecido ?? base;
+  if (!(base > 0) && !(valor > 0)) return null; // encerrada
+  const dia = it.diaProximos ?? it.diaBase ?? it.dia, cabe = dia == null ? dia : Math.min(dia, diasDo(ym));
+  const pagos = confirmado(it) && it.valor > 0 && it.valoresPagos ? { valoresPagos: Object.fromEntries(Object.entries({ ...it.valoresPagos, [somaMeses(ym, -1)]: it.valor }).sort().slice(-6)) } : {};
+  return { ...semCampos(it, [...SO_DO_MES, 'valorBaseFuturo']), ...pagos, valor: centavos(valor), dia: cabe, status: 'pendente',
+    ...(Math.abs(valor - base) > 0.004 ? { valorBase: centavos(base) } : {}), ...(cabe !== dia ? { diaBase: dia } : {}), ...(pula ? { puladoApp: ym } : {}), ...(it.comecaEm > ym ? { comecaEm: it.comecaEm } : {}) };
+}
+
+function faturaNova(d, ym) {
+  const it = cartao(d), lista = listaDoPainel(d) || categoriasAtivas();
+  const naoLancada = (d.faturaProximoCiclo?.ciclo === ym ? d.faturaProximoCiclo.comprasNovas : []) || [];
+  const parcelamentos = (it.parcelamentos || []).filter(p => !p.saiDaFaturaA_partir_de || ym < p.saiDaFaturaA_partir_de).map(p => {
+    const [k, n] = String(p.atual || '').split('/').map(Number);
+    return n ? { ...p, atual: `${p.ultimaParcela ? Math.max(1, n - mesesEntre(ym, p.ultimaParcela)) : Math.min(n, k + 1)}/${n}` } : p;
+  });
+  const assinaturas = (it.assinaturas || []).map(a => (a.foraDoMes && a.foraDoMes < ym ? semCampos(a, ['foraDoMes']) : a));
+  const cobradas = assinaturas.filter(a => a.foraDoMes !== ym);
+  const lancamentosApp = (it.lancamentosApp || []).filter(r => r.proximaFatura === ym).map(r => semCampos(r, ['proximaFatura']));
+  // compra que só está em comprasNovas (o Claude lançou): vira compra da fatura nova também
+  const livres = [...lancamentosApp];
+  for (const c of naoLancada) {
+    const i = livres.findIndex(r => r.descricao === c.descricao && r.valor === c.valor && r.data === c.data);
+    if (i >= 0) livres.splice(i, 1);
+    else lancamentosApp.push({ data: c.data, descricao: c.descricao, valor: c.valor, cat: c.cat, origem: c.origem || 'app' });
+  }
+  // a 1ª parcela de compra nova é gasto do mês; as outras são compromisso antigo. O que está na fatura sem estar na lista
+  // de parcelamentos continua contando, como na projeção
+  const semLista = Math.max(0, centavos(faturaCartao(d).parcelas - soma(it.parcelamentos, valorParcela)));
+  const antigas = parcelamentos.filter(p => !/^1\//.test(p.atual || '')), categorias = [];
+  const por = (cat, valor) => {
+    if (!valor) return;
+    const c = categorias.find(x => mesmaCategoria(x.cat, cat, lista));
+    if (c) c.valor = centavos(c.valor + valor); else categorias.push({ cat, valor: centavos(valor) });
+  };
+  for (const p of parcelamentos) por(p.cat || adivinharCategoria(String(p.item || '').split(/ \(| — /)[0]) || 'Others', valorParcela(p));
+  for (const a of cobradas) por(a.cat || adivinharCategoria(a.nome) || 'Others', a.valor);
+  for (const c of naoLancada) por(c.cat || 'Others', c.valor);
+  por('Others', semLista);
+  const valor = soma(categorias), parcelas = centavos(soma(antigas, valorParcela) + semLista), agendado = soma(cobradas);
+  return { ...semCampos(it, ['compras', 'composicaoNota', 'categoriasDesatualizadas', 'nota']), descricao: `Cartão Itaú — ciclo de ${nomeDo(ym)}`, dia: null, status: 'parcial', cicloSeguinte: true, atualizadoDia: 1,
+    assinaturas, parcelamentos, lancamentosApp, pontuaisGrandes: [], reembolsos: [], categorias, valor, composicao: { parcelas, agendado, gastoLivre: centavos(valor - parcelas - agendado) } };
+}
+
+// Vira um mês. `foram` = os pendentes que aconteceram ("lista|id"); os outros passam para o mês novo como estão: a pagar.
+function virarUm(dados, carteira, hoje, foram) {
+  const antes = structuredClone(dados), old = espelharDeOutros(structuredClone(dados)), ym = somaMeses(old.periodo, 1), nomeAntigo = nomeDo(old.periodo);
+  const atrasados = [];
+  for (const p of pendentesDaVirada(old)) {
+    const it = acharItem(old, p.lista, p.id);
+    if (foram.has(`${p.lista}|${p.id}`)) { Object.assign(it, { status: 'confirmado', confirmadoApp: hoje }); it.dia ??= diasDo(old.periodo); }
+    else atrasados.push({ lista: p.lista, it });
+  }
+  // o que acabou de ser confirmado conclui o passo do plano e, se for dividendo ou aporte, entra na carteira do mês que acabou
+  let cart = concluirPassosPagos(antes, old, carteira, hoje);
+  if (cart) cart = sincronizar(antes, old, cart, hoje).cart;
+
+  const { mes, historicoItau } = fecharMes(old, hoje), proj = conhecidosNaProjecao(old), conhecidos = conhecidosQueValem(old).filter(v => v.mes === ym);
+  const conhecido = (lista, id) => conhecidos.find(v => v.lista === lista && v.id === id)?.valor;
+  const d = structuredClone(old), novoItem = (id, descricao, categoria, valor, dia, x = {}) => ({ id, descricao, categoria, valor: centavos(valor), dia: dia == null ? dia : Math.min(dia, diasDo(ym)), status: 'pendente', origem: 'app', ...x });
+  Object.assign(d, { periodo: ym, periodoLabel: `${nomeDo(ym).toUpperCase()}/${ym.slice(0, 4)}`, ultimaAtualizacao: `${ym}-01`, caixaInicial: mes.caixaFinal,
+    caixaInicialNota: `Saldo do fim de ${nomeAntigo}, calculado pelo app na virada do mês.`, historicoItau, mesesFechados: [...(old.mesesFechados || []), mes], resgates: [], ajustesCaixa: [] });
+
+  // entradas: o salário (e o que mais se repete), o que foi agendado, 13º e PPR, e o bônus estimado
+  d.receitas = (old.receitas || []).filter(r => seRepete('receitas', r)).map(r => repetir(r, ym, conhecido('receitas', r.id))).filter(Boolean);
+  for (const e of (old.entradasFuturasApp || []).filter(x => x.mes === ym)) d.receitas.push(novoItem(e.id, e.descricao, e.categoria || 'extraordinaria', e.valor, e.dia, { ...(e.feitoEm ? { status: 'confirmado', confirmadoApp: e.feitoEm } : {}), ...(e.faturaDe ? { quemPaga: e.quemPaga, faturaDe: e.faturaDe } : {}) }));
+  entradasDoMes(old, ym).forEach((e, i) => d.receitas.push(novoItem(`rec-previsto-${ym}-${i}`, e.desc, /b[ôo]nus/i.test(e.desc) ? 'bonus' : 'extraordinaria', e.valor, e.dia, { nota: 'Estimado: confirme o valor quando cair.' })));
+
+  // contas: as fixas; Pix e boletos parcelados, contas agendadas e gastos grandes de uma meta; IR; a fatura que fechou
+  d.despesasFixas = (old.despesasFixas || []).map(x => repetir(x, ym, conhecido('despesasFixas', x.id))).filter(Boolean);
+  d.despesasVariaveis = cartao(old) ? [faturaNova(old, ym)] : [];
+  const doMes = e => e.primeiraParcela <= ym && ym <= e.ultimaParcela;
+  (proj.parcelamentosExternos || []).filter(doMes).forEach((e, i) => {
+    const [k, n] = String(e.atual || '').split('/').map(Number), id = `var-ext-${ym}-${i}`, pix = { pix: 'Pix — ', debito: 'Débito — ' }[e.metodo] || '';
+    d.despesasVariaveis.push(novoItem(id, `${pix}${e.descricao}${n > 1 ? ` (${k}/${n})` : ''}`, e.categoria || 'Others', e.valor, e.dia, { ...(e.metodo ? { metodo: e.metodo } : {}), ...(n > 1 ? { parcelas: `${k}/${n} de ${brl(e.valor * n)}` } : {}), ...(e.feitoEm && ym === e.primeiraParcela ? { status: 'confirmado', confirmadoApp: e.feitoEm } : {}) }));
+    const real = (d.parcelamentosExternos || []).find(x => x.item === e.item && x.descricao === e.descricao && x.primeiraParcela === e.primeiraParcela && x.valor === e.valor && !x.passou);
+    if (real) Object.assign(semFeito(real), { passou: true, primeiraParcela: somaMeses(ym, 1), idCaixa: id, ...(n > 1 ? { atual: `${k + 1}/${n}` } : {}) });
+  });
+  if (d.parcelamentosExternos) d.parcelamentosExternos = d.parcelamentosExternos.map(x => semCampos(x, ['passou'])).filter(x => x.primeiraParcela <= x.ultimaParcela);
+  const ir = irDoMes(old, ym);
+  if (ir) d.despesasVariaveis.push(novoItem(`var-ir-${ym}`, 'IR — parcela', 'impostos', ir, diasDo(ym)));
+  const paga = (old.obrigacoesCaixa || []).find(x => /fatura/i.test(x.descricao || '')), fatura = conhecidos.find(v => v.lista === 'obrigacoesCaixa' && v.id === paga?.id)?.valor ?? mes.itau;
+  d.obrigacoesCaixa = fatura > 0 ? [novoItem(`pag-fatura-itau-${old.periodo}`, `Pagamento fatura Itaú — ciclo de ${nomeAntigo}`, 'cartao', fatura, old.calendario?.faturaCartao || 7, { nota: 'Total lançado no app: confira com a fatura do banco antes de pagar.' })] : [];
+
+  // o que ficou sem acontecer passa como atrasado: não se repete e não some
+  for (const { lista, it } of atrasados) {
+    const destino = lista === 'despesasFixas' ? 'despesasVariaveis' : lista;
+    const nome = tickerDividendo(it.descricao) ? `De ${nomeAntigo}: ${it.descricao[0].toLowerCase()}${it.descricao.slice(1)}` : `${it.descricao} (de ${nomeAntigo})`;
+    (d[destino] ||= []).push({ ...semCampos(it, [...SO_DO_MES, 'valorBaseFuturo', 'valoresPagos', 'recorrenteApp']), id: `${it.id}-de-${old.periodo}`, descricao: / \(de [a-zç]+\)$/.test(it.descricao) ? it.descricao : nome, dia: 1, status: 'pendente', ...(lista === 'receitas' ? { categoria: 'extraordinaria' } : {}) });
+  }
+
+  d.entradasFuturasApp = (old.entradasFuturasApp || []).filter(x => x.mes > ym);
+  d.valoresConhecidos = (old.valoresConhecidos || []).filter(v => v.mes > ym && (v.lista === 'obrigacoesCaixa' || acharItem(d, v.lista, v.id)));
+  if (cartao(old)) d.faturaProximoCiclo = old.faturaProximoCiclo?.ciclo > ym ? old.faturaProximoCiclo : { ciclo: somaMeses(ym, 1), comprasNovas: [] };
+  const l = cartao(d);
+  if (l) l.lancamentosApp.push(...(cartao(old).lancamentosApp || []).filter(r => r.proximaFatura > ym));
+
+  // contas de consumo: a média dos 3 últimos meses pagos, agora com o que fechou; é ela o previsto deste mês
+  const cf = mediaDasContas(old, d);
+  for (const it of cf.despesasFixas) if (it.valorBaseFuturo !== undefined && conhecido('despesasFixas', it.id) === undefined && !it.puladoApp) it.valor = it.valorBaseFuturo;
+  const sobrou = mes.resultado.saldo;
+  anotar(cf, hoje, `[app] ${nomeAntigo[0].toUpperCase()}${nomeAntigo.slice(1)} fechado e ${nomeDo(ym)} aberto pelo app: ${sobrou < 0 ? `faltaram ${brl(-sobrou)}` : `sobraram ${brl(sobrou)}`} no mês, ${brl(mes.caixaFinal)} na conta${atrasados.length ? `, ${atrasados.length} a acertar de ${nomeAntigo}` : ''}.`);
+  return { cf, cart: cart && virarCarteira(cart, old.periodo, hoje) };
+}
+const semFeito = o => { delete o.feitoEm; return o; };
+
+// A carteira: fecha o mês com o que ela já tem (o Claude faz a 360 depois), abre o seguinte e repete a previsão de
+// dividendos do mês que fechou, até o Claude trazer os comunicados dos fundos (a conciliação põe no caixa sozinha).
+function virarCarteira(carteira, periodo, hoje) {
+  const h = carteira.historico_mensal?.[periodo], ym = somaMeses(periodo, 1);
+  if (!h || Object.keys(carteira.historico_mensal).some(k => k > periodo)) return carteira;
+  const c = structuredClone(carteira), mes = c.historico_mensal[periodo];
+  if (mes.status === 'em_andamento') Object.assign(mes, { status: 'fechado', fechado_app: hoje, resultado_mercado: resultadoDoMes(c).mercado == null ? null : centavos(resultadoDoMes(c).mercado) });
+  mesAberto(c, `${ym}-${pad(ym === hoje.slice(0, 7) ? Number(hoje.slice(8)) : diasDo(ym))}`);
+  const pj = c.projecao_dividendos, ult = pj?.[periodo]?.ativos;
+  if (ult && !pj[ym]) {
+    const ativos = {};
+    for (const [t, p] of Object.entries(ult)) {
+      const cotas = c.custo_medio?.ativos?.[t]?.qtd ?? p.cotas, total = centavos(p.valor_cota && cotas ? p.valor_cota * cotas : p.total);
+      if (total > 0) ativos[t] = { ...(cotas ? { cotas } : {}), ...(p.valor_cota ? { valor_cota: p.valor_cota } : {}), total, confirmado: false, pago: false, pagamento: `${pad(Math.min(diaPagamento(p.pagamento, periodo) || 15, 28))}/${ym.slice(5)}/${ym.slice(0, 4)}`, fonte: `estimado pelo app: repete ${nomeDo(periodo)}` };
+    }
+    pj[ym] = { status: 'previsto', atualizado_em: hoje, nota: `Estimado pelo app na virada do mês: repete ${nomeDo(periodo)}.`, ativos, total_projetado: soma(Object.values(ativos), a => a.total) };
+  }
+  return c;
+}
+
+// Vira um mês. Se passou mais de um, cada um tem a sua vez, porque cada um pode ter ficado com contas a conferir.
+export function virarMes(dados, carteira, hoje, foram = pendentesDaVirada(dados).filter(p => p.foi).map(p => `${p.lista}|${p.id}`)) {
+  if (!(hoje.slice(0, 7) > dados.periodo)) throw new Error('O mês já virou.');
+  const r = virarUm(dados, carteira, hoje, new Set(foram)), it = cartao(r.cf);
+  const ate = hoje.startsWith(r.cf.periodo) ? hoje : `${r.cf.periodo}-${diasDo(r.cf.periodo)}`;
+  r.cf.ultimaAtualizacao = ate;
+  if (it) it.atualizadoDia = Number(ate.slice(8));
+  if (r.cart) copiarPatrimonio(r.cf, r.cart, hoje);
+  return r;
+}

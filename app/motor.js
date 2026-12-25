@@ -5,6 +5,7 @@
 // Funções puras: entra o JSON do caixa, já com o que o app conhece dos próximos meses (conhecidosNaProjecao,
 // lancamentos.js), e sai { c, tl, p12, plp, cf, alertas }. "Hoje" é a data dos dados (ultimaAtualizacao).
 import { brlTexto } from './formato.js';
+import { foraDoRitmo, limiteDoCartao, totalDeOutros } from './cartao.js';
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const MESES_LONGOS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -82,10 +83,10 @@ export function faturasFechadas(d) {
     const n = Array.from({ length: 12 }, (_, i) => k - 1 - i).find(x => nome.startsWith(MESES_LONGOS[mesDepois(d, x).mes - 1].toLowerCase()));
     k = n ?? k - 1;
     const { ym } = mesDepois(d, k), comp = h.composicao || (d.mesesFechados || []).find(m => m.periodo === ym)?.despesasVariaveis?.find?.(x => x.composicao)?.composicao;
-    const fixo = comp ? (comp.parcelas || 0) + (comp.agendado || 0)
+    const fixo = comp ? (comp.parcelas || 0) + (comp.agendado || 0) + (comp.outros || 0)
       : semCatalogo + soma(lista.filter(p => (!p.inicio || p.inicio < ym) && (!p.ultimaParcela || ym <= p.ultimaParcela)), p => p.valor) // a 1ª parcela é gasto do mês da compra
         + (assin.length ? soma(assin.filter(a => !(a.desde > ym)), a => a.valor) : atual.recorrentes);
-    return { ym, valor: h.valor, livre: Math.max(0, h.valor - fixo) };
+    return { ym, valor: h.valor, meta: h.meta, casa: cent(h.valor - (h.deOutros || 0)), livre: Math.max(0, h.valor - fixo) };
   }).reverse();
 }
 
@@ -96,13 +97,13 @@ function gastoLivreReferencia(d) {
 }
 
 // O que já está comprometido nas próximas faturas: parcelas ativas, assinaturas e as compras já lançadas no ciclo.
-function compromissosFuturos(d, quantos) {
+export function compromissosFuturos(d, quantos) {
   const parcelas = parcelamentos(d), fpc = d.faturaProximoCiclo;
   const recorrentes = (itau(d)?.assinaturas || []).map(a => ({ cat: a.nome, media: a.valor, dia: a.dia }));
   return { recorrentes, meses: Array.from({ length: quantos }, (_, i) => {
     const { ano, mes, ym } = mesDepois(d, i + 1), ativas = ativasEm(parcelas, ym);
     const lancado = fpc?.ciclo === ym ? soma(fpc.comprasNovas, x => x.valor) : 0;
-    return { ano, mes, chave: ym, ativas, queEncerraram: parcelas.filter(p => p.ultimaParcela === ym), total: soma(ativas, p => p.valor) + soma(recorrentes, r => r.media) + lancado };
+    return { ano, mes, chave: ym, lancado, ativas, queEncerraram: parcelas.filter(p => p.ultimaParcela === ym), total: soma(ativas, p => p.valor) + soma(recorrentes, r => r.media) + lancado };
   }) };
 }
 
@@ -122,13 +123,13 @@ export function calc(d) {
   const itauDia = it?.atualizadoDia || hoje, desde = Math.max(itauDia, hoje);
   const fimCiclo = d.cartaoFechaDia ? Math.min(dias, d.cartaoFechaDia - 1) : dias; // v12.8: o cartão fecha antes do fim do mês
   const diasRest = Math.max(0, fimCiclo - desde);
-  // reembolso e compra pontual grande não são ritmo que se repete; com poucos dias de dado, vale o ritmo do mês passado
-  const livreDoRitmo = Math.max(0, Math.max(0, gastoLivre - soma(it?.reembolsos, r => r.valor)) - soma(it?.pontuaisGrandes, p => p.valor));
+  // compra de outra pessoa e compra pontual grande não são ritmo que se repete; com poucos dias de dado, vale o ritmo do mês passado
+  const livreDoRitmo = Math.max(0, gastoLivre - foraDoRitmo(d)), limite = limiteDoCartao(d) || NaN; // sem limite cadastrado, nada a comparar
   const taxaAtualLivre = itauDia >= (regras.diasMinimosRitmo || 5) ? livreDoRitmo / itauDia : 0;
   const taxaPassada = (faturasFechadas(d).at(-1)?.livre || 0) / dias;
   const itauProjetado = Math.max(fatura + taxaAtualLivre * diasRest, fatura + taxaPassada * diasRest); // o maior dos dois ritmos
-  const acimaProj = Math.max(0, itauProjetado - regras.limiteSaudavelItau);
-  const margemAteLimite = regras.limiteSaudavelItau - fatura, limiteJaRompido = margemAteLimite <= 0;
+  const acimaProj = Math.max(0, itauProjetado - limite);
+  const margemAteLimite = limite - fatura, limiteJaRompido = margemAteLimite <= 0;
   const tetoPorDia = diasRest > 0 && !limiteJaRompido ? margemAteLimite / diasRest : 0;
   const cruza = taxaAtualLivre > 0 ? desde + Math.ceil(margemAteLimite / taxaAtualLivre) : Infinity;
   const diaEstouro = limiteJaRompido ? itauDia : cruza <= fimCiclo ? cruza : null;
@@ -136,7 +137,7 @@ export function calc(d) {
   const variaveisProj = variaveis - fatura + itauProjetado;
   const saldoProj = receitas - fixas - variaveisProj;
   const patInvest = soma(Object.values(d.patrimonio || {}), v => v);
-  return { caixa, receitas, fixas, variaveis, variaveisProj, salario, saldo: receitas - fixas - variaveis, saldoProj, saldoSalProj: salario - fixas - variaveisProj,
+  return { caixa, receitas, fixas, variaveis, variaveisProj, salario, saldo: receitas - fixas - variaveis, saldoProj, saldoSalProj: salario - fixas - variaveisProj + totalDeOutros(d),
     itau: fatura, itauDia, itauProjetado, acimaProj, tetoPorDia, limiteJaRompido, diasRest, taxaAtualLivre, margemAteLimite, diaEstouro,
     parcelas, agendado, gastoLivre, comprometido, patInvest, patTotal: patInvest + caixa,
     resgatado: soma((d.resgates || []).filter(confirmado)), metaAporte: regras.metaSalario + daCategoria('bonus') + daCategoria('extraordinaria') };
@@ -169,10 +170,11 @@ export function timeline(d) {
 
 // ---------- os próximos meses ----------
 const valorNoMes = (x, ym) => x.valoresPorMes?.[ym] ?? x.valorBaseFuturo ?? x.valor; // o valor já conhecido daquele mês; senão, o mais novo
+const diaNoMes = x => x.diaBaseFuturo ?? x.dia; // o dia de sempre, quando neste mês foi outro (conhecidosNaProjecao)
 const contaNoMes = ym => x => !(x.pularMeses || []).includes(ym);
 const valeNoMes = ym => v => !v.aPartirDe || ym >= v.aPartirDe;
 const externoNoMes = ym => e => ym >= e.primeiraParcela && ym <= e.ultimaParcela;
-const irDoMes = (d, ym) => { const c = d.projecaoConfig || {}; return !c.irUltimoMes || ym > c.irUltimoMes ? 0 : c.irParcelas?.[ym] ?? (c.irValor || 0); };
+export const irDoMes = (d, ym) => { const c = d.projecaoConfig || {}; return !c.irUltimoMes || ym > c.irUltimoMes ? 0 : c.irParcelas?.[ym] ?? (c.irValor || 0); };
 const bonusLiquido = d => cent((d.projecaoConfig?.bonusBrutoMensal || 0) * (1 - (d.folha?.aliquotaIRRF || 0.275))); // no teto do INSS só paga IR
 // v11.24: 13º e PPR todo ano, no mesmo mês, com os valores de hoje
 function extrasDoMes(d, ym) {
@@ -181,6 +183,11 @@ function extrasDoMes(d, ym) {
     .filter(([p]) => p?.dia && ym >= p.dia.slice(0, 7) && p.dia.slice(5, 7) === ym.slice(5, 7))
     .map(([p, desc, k]) => ({ desc, valor: p[k] || 0, dia: Number(p.dia.slice(8, 10)) }));
 }
+// o que entra naquele mês sem ser salário: o bônus estimado (no dia do último salário), o 13º e o PPR
+export function entradasDoMes(d, ym) {
+  const bonus = bonusLiquido(d), dias = (d.receitas || []).filter(r => r.categoria === 'salario').map(diaNoMes);
+  return [...(bonus > 0 ? [{ desc: 'Bônus (estimado)', valor: bonus, dia: dias.length ? Math.max(...dias) : 31 }] : []), ...extrasDoMes(d, ym)];
+}
 // parcela que está na fatura sem estar catalogada continua contando (melhor sobrar do que sumir)
 const parcelasNoMes = (d, lista, ym) => Math.max(0, faturaCartao(d).parcelas - soma(lista, p => p.valor)) + soma(ativasEm(lista, ym), p => p.valor);
 
@@ -188,18 +195,17 @@ const parcelasNoMes = (d, lista, ym) => Math.max(0, faturaCartao(d).parcelas - s
 // mês é paga no mês seguinte.
 export function projecao12(d, c, tl, quantos = 12) {
   const lista = parcelamentos(d), { recorrentes } = faturaCartao(d), livre = gastoLivreReferencia(d), fpc = d.faturaProximoCiclo;
-  const salarios = (d.receitas || []).filter(r => r.categoria === 'salario'), bonus = bonusLiquido(d);
+  const salarios = (d.receitas || []).filter(r => r.categoria === 'salario');
   const faturaDoCiclo = ym => cent(parcelasNoMes(d, lista, ym) + recorrentes + (fpc?.ciclo === ym ? Math.max(livre, soma(fpc.comprasNovas, x => x.valor)) : livre));
   let abertura = tl.final, faturaAPagar = c.itauProjetado;
   return { meses: Array.from({ length: quantos }, (_, i) => {
     const { ano, mes, ym } = mesDepois(d, i + 1), ultimo = new Date(ano, mes, 0).getDate();
     const evs = [];
     const add = (desc, valor, dia, tipo, metodo, est, feito) => evs.push({ dia: ajustaDia(d, ano, mes, dia, tipo, feito ? 'confirmado' : 'pendente', metodo), valor, desc, est: !!est, ...(feito ? { status: 'confirmado' } : {}) });
-    for (const r of salarios) { const v = valorNoMes(r, ym); if (v) add(r.descricao, v, r.dia, 'receita'); }
+    for (const r of salarios) { const v = valorNoMes(r, ym); if (v) add(r.descricao, v, diaNoMes(r), 'receita'); }
     for (const e of (d.entradasFuturasApp || []).filter(x => x.mes === ym)) add(e.descricao, e.valor, e.dia, 'receita', null, false, e.feitoEm);
-    if (bonus > 0) add('Bônus (estimado)', bonus, salarios.length ? Math.max(...salarios.map(r => r.dia)) : 31, 'receita', null, true);
-    for (const e of extrasDoMes(d, ym)) add(e.desc, e.valor, e.dia, 'receita', null, true);
-    for (const x of (d.despesasFixas || []).filter(contaNoMes(ym))) add(x.descricao, -valorNoMes(x, ym), x.dia, 'despesa', x.metodo);
+    for (const e of entradasDoMes(d, ym)) add(e.desc, e.valor, e.dia, 'receita', null, true);
+    for (const x of (d.despesasFixas || []).filter(contaNoMes(ym))) add(x.descricao, -valorNoMes(x, ym), diaNoMes(x), 'despesa', x.metodo);
     for (const e of (d.parcelamentosExternos || []).filter(externoNoMes(ym))) add(e.descricao, -e.valor, e.dia, 'despesa', e.metodo, false, e.feitoEm && ym === e.primeiraParcela);
     // gasto que se repete fora do cartão (ex.: metrô por Pix), dividido nos dias informados
     for (const v of (d.projecaoConfig?.variaveisForaCartao || []).filter(valeNoMes(ym))) {
@@ -262,7 +268,7 @@ function alertas(d, c, { porDia, hoje }) {
       alerta('atencao', `Caixa negativo por mais ${dias(vermelho.length)}`, `Mínima de ${brlTexto(pior.saldo)}, volta ao positivo no dia ${volta.dia} com o adiantamento. ${semJuros ? 'Dentro da carência — não exige resgate, só não gastar no débito/Pix até lá.' : 'Atenção: passa da carência de juros do banco — mesmo recuperando sozinho, juros de limite tendem a ser cobrados.'}`);
     } else alerta('ruim', `Caixa negativo por ${dias(vermelho.length)}`, `Mínima de ${brlTexto(pior.saldo)} no dia ${pior.dia}, sem recuperação prevista. Sem resgate adicional, vira juros de limite.`);
   }
-  if (c.acimaProj > 0) alerta('ruim', 'Cartão projetado acima do limite', `${brlTexto(c.itauProjetado)} contra limite de ${brlTexto(d.regras.limiteSaudavelItau)}.`);
+  if (c.acimaProj > 0) alerta('ruim', 'Cartão projetado acima da meta', `${brlTexto(c.itauProjetado)} contra a meta de ${brlTexto(limiteDoCartao(d))}.`);
   if (c.saldoSalProj < 0) alerta('atencao', 'Salário não cobre o mês projetado', `Faltam ${brlTexto(-c.saldoSalProj)} considerando salário e bônus contra a despesa projetada.`);
   if (c.resgatado > 0) alerta('atencao', 'Patrimônio consumido', `${brlTexto(c.resgatado)} resgatados este mês.`);
   const meta = c.metaAporte ? (Math.max(0, c.saldoProj) / c.metaAporte) * 100 : 100; // sem meta combinada, nada a cobrar

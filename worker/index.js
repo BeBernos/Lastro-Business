@@ -5,7 +5,7 @@
 // - A cada minuto (cron) ele lê o data/painel.enc e o data/carteira.enc que estão no ar. Se o "publicadoEm" de um deles mudou,
 //   manda um Web Push vazio para os celulares inscritos; o service worker do app busca o
 //   painel e mostra a notificação. Nenhum dado financeiro passa por aqui: o push não leva
-//   conteúdo e o painel continua cifrado.
+//   conteúdo e o painel continua cifrado. Para o lembrete da véspera, o aparelho conta só os DIAS com conta (sem nome nem valor).
 // - Inscrições, chaves VAPID e o último aviso ficam num Durable Object (grátis, SQLite).
 
 import { DurableObject } from 'cloudflare:workers';
@@ -18,6 +18,7 @@ const MAX_INSCRICOES = 20;
 // v9.16.1: resumo da semana — domingo a partir das 19h de Brasília (22h UTC; sem horário de verão). Vai pelo cron de minuto:
 // a conta grátis do Cloudflare aceita só 5 crons e os 5 Workers da família já usam um cada (um 6º derrubou a montagem).
 const ehHoraDaSemana = d => d.getUTCDay() === 0 && d.getUTCHours() >= 22;
+const ehHoraDasContas = d => d.getUTCHours() === 21; // v14.1: 18h de Brasília
 // Só serviços de push conhecidos (evita usar o Worker para chamar URLs arbitrárias).
 const SERVICOS_PUSH = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com)\//;
 
@@ -108,11 +109,12 @@ export class Avisos extends DurableObject {
     return (await this.vapid()).publica;
   }
 
-  async inscrever(endpoint) {
+  // v14.1: `painel` = quer saber de painel novo; `datas` = dias com conta (só a data; o servidor não sabe qual nem quanto)
+  async inscrever(endpoint, { painel = true, datas = [] } = {}) {
     const id = `inscricao:${await idDe(endpoint)}`;
     const atuais = await this.ctx.storage.list({ prefix: 'inscricao:' });
     if (!atuais.has(id) && atuais.size >= MAX_INSCRICOES) throw new Error('limite de aparelhos inscritos');
-    await this.ctx.storage.put(id, { endpoint, inscritoEm: new Date().toISOString() });
+    await this.ctx.storage.put(id, { endpoint, inscritoEm: new Date().toISOString(), painel, datas });
   }
 
   async cancelar(endpoint) {
@@ -133,22 +135,22 @@ export class Avisos extends DurableObject {
   }
 
   // Push sem conteúdo: só "acorda" o service worker do app.
-  async enviar(endpoint) {
+  async enviar(endpoint, ttl = 24 * 3600) {
     const { jwt, publica } = await this.jwt(new URL(endpoint).origin);
     const r = await fetch(endpoint, {
       method: 'POST',
-      headers: { TTL: String(24 * 3600), Urgency: 'normal', Authorization: `vapid t=${jwt}, k=${publica}`, 'Content-Length': '0' },
+      headers: { TTL: String(ttl), Urgency: 'normal', Authorization: `vapid t=${jwt}, k=${publica}`, 'Content-Length': '0' },
     });
     if (r.status === 404 || r.status === 410) await this.cancelar(endpoint); // aparelho desinstalou ou trocou a inscrição
     return r.status;
   }
 
-  async enviarParaTodos() {
+  async enviarPara(quais, ttl) {
     const inscricoes = await this.ctx.storage.list({ prefix: 'inscricao:' });
     const resultados = [];
-    for (const { endpoint } of inscricoes.values()) {
+    for (const { endpoint } of [...inscricoes.values()].filter(quais)) {
       try {
-        resultados.push(await this.enviar(endpoint));
+        resultados.push(await this.enviar(endpoint, ttl));
       } catch (e) {
         resultados.push(String(e.message || e));
       }
@@ -166,7 +168,7 @@ export class Avisos extends DurableObject {
     await this.ctx.storage.put(chave, publicadoEm);
     if (!ultimo) return { avisou: false, primeiraVez: true }; // não avisa o painel que já existia
     await this.ctx.storage.put('motivo', { tipo: 'painel', em: Date.now() });
-    return { avisou: true, resultados: await this.enviarParaTodos() };
+    return { avisou: true, resultados: await this.enviarPara(querPainel) };
   }
 
   // v9.16: domingo às 19h. O push continua vazio; o service worker pergunta o motivo em /push/motivo. Uma vez por domingo.
@@ -174,22 +176,31 @@ export class Avisos extends DurableObject {
     if ((await this.ctx.storage.get('semanaAvisada')) === dia) return null;
     await this.ctx.storage.put('semanaAvisada', dia);
     await this.ctx.storage.put('motivo', { tipo: 'semana', em: Date.now() });
-    return this.enviarParaTodos();
+    return this.enviarPara(querPainel);
+  }
+
+  // v14.1: às 18h, quem tem conta amanhã. Uma vez por dia; o push vence em 5 h (à meia-noite "amanhã" já seria mentira)
+  async avisarContas(hoje, amanha) {
+    if ((await this.ctx.storage.get('contasAvisadas')) === hoje) return null;
+    await this.ctx.storage.put('contasAvisadas', hoje);
+    await this.ctx.storage.put('motivoContas', Date.now());
+    return this.enviarPara(i => i.datas?.includes(amanha), 5 * 3600);
   }
 
   async motivo() {
-    return (await this.ctx.storage.get('motivo')) || null;
+    return { tipo: 'painel', em: 0, ...(await this.ctx.storage.get('motivo')), contas: (await this.ctx.storage.get('motivoContas')) || 0 };
   }
 }
 
+const querPainel = i => i.painel !== false; // inscrição de antes da 14.1 não tem o campo
 const caixa = env => env.AVISOS.get(env.AVISOS.idFromName('familia'));
 
 async function lerInscricao(request) {
   const texto = await request.text();
   if (texto.length > 4096) throw new Error('inscrição grande demais');
-  const { endpoint } = JSON.parse(texto);
+  const { endpoint, painel, datas } = JSON.parse(texto);
   if (typeof endpoint !== 'string' || !SERVICOS_PUSH.test(endpoint)) throw new Error('serviço de push não reconhecido');
-  return endpoint;
+  return { endpoint, painel: painel !== false, datas: (Array.isArray(datas) ? datas : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 60) };
 }
 
 const BINANCE_LIBERADO = new Set(['/api/v3/account', '/api/v3/ticker/price', '/sapi/v1/simple-earn/flexible/position']);
@@ -241,15 +252,16 @@ export default {
         return json({ chave: await caixa(env).chavePublica() });
       }
       if (pathname === '/push/inscrever' && request.method === 'POST') {
-        await caixa(env).inscrever(await lerInscricao(request));
+        const { endpoint, painel, datas } = await lerInscricao(request);
+        await caixa(env).inscrever(endpoint, { painel, datas });
         return json({ ok: true });
       }
-      // v9.16: por que o último push saiu (painel novo × resumo da semana) — sem dado nenhum, só o tipo e a hora
+      // v9.16: por que o último push saiu (painel novo, resumo da semana ou conta amanhã) — sem dado nenhum, só o tipo e a hora
       if (pathname === '/push/motivo' && request.method === 'GET') {
-        return json((await caixa(env).motivo()) || { tipo: 'painel', em: 0 });
+        return json(await caixa(env).motivo());
       }
       if (pathname === '/push/cancelar' && request.method === 'POST') {
-        await caixa(env).cancelar(await lerInscricao(request));
+        await caixa(env).cancelar((await lerInscricao(request)).endpoint);
         return json({ ok: true });
       }
       // Cotações para a estimativa "Hoje" da carteira (ver cotacoes.js)
@@ -269,7 +281,7 @@ export default {
       if (mcp) return await servidorMcp(mcp[1], request, caixa(env));
       // Teste pelo menu do app: manda um push só para o próprio aparelho, se ele estiver inscrito.
       if (pathname === '/push/testar' && request.method === 'POST') {
-        const endpoint = await lerInscricao(request);
+        const { endpoint } = await lerInscricao(request);
         const c = caixa(env);
         if (!(await c.inscrito(endpoint))) return json({ erro: 'aparelho não inscrito' }, 404);
         return json({ status: await c.enviar(endpoint) });
@@ -284,6 +296,7 @@ export default {
     ctx.waitUntil((async () => {
       const agora = new Date(evento?.scheduledTime || Date.now());
       if (ehHoraDaSemana(agora)) await caixa(env).avisarSemana(agora.toISOString().slice(0, 10)).catch(() => {}); // não atrapalha o aviso de painel
+      if (ehHoraDasContas(agora)) await caixa(env).avisarContas(agora.toISOString().slice(0, 10), new Date(agora.getTime() + 86400000).toISOString().slice(0, 10)).catch(() => {});
       for (const arquivo of ['painel', 'carteira']) {
         const r = await env.ASSETS.fetch(new Request(`https://app.local/data/${arquivo}.enc`));
         if (!r.ok) continue;

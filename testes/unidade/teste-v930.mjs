@@ -60,11 +60,11 @@ confere('data depois de hoje: recusa', /depois de hoje/.test(erro));
 // 5. Hoje: passou do limite mostra quanto; valores exatos com centavos (v11.5: o topo da Meia-noite, o "Livre de verdade")
 const c = { saldo: 100, diasRest: 10, itau: 6123.45, caixa: 4247.97 };
 const tHoje = numerosDoTopo('inicio', { c }, { periodo: '2026-11', regras: { limiteSaudavelItau: 5600 }, calendario: { faturaCartao: 7 }, receitas: [] }, null, new Date('2026-11-18T12:00:00-03:00'));
-confere('passou do limite: quanto, não "cabe R$ 0"', tHoje.eyebrow === 'O cartão passou do limite' && tHoje.valor === -523.45, JSON.stringify(tHoje));
+confere('passou do limite: quanto, não "cabe R$ 0"', tHoje.eyebrow === 'O cartão passou da meta' && tHoje.valor === -523.45, JSON.stringify(tHoje));
 confere('valores exatos no topo', nb(htmlTopoCarvao(tHoje)).includes('−R$ 523<span class="cent">,45</span>') || nb(htmlTopoCarvao(tHoje)).includes('-R$ 523<span class="cent">,45</span>'), nb(htmlTopoCarvao(tHoje)).match(/topo-num[^<]*<[^<]*<[^<]*/)?.[0]);
 const { cf, cart } = gerarDemo('2026-11-18');
 const topoC = JSON.parse(nb(JSON.stringify(numerosDoTopo('cartao', { c: { ...c, itau: 6000 } }, { ...cf, regras: { ...cf.regras, limiteSaudavelItau: 5600 } }, cart, new Date('2026-11-18T12:00:00-03:00')))));
-confere('topo do cartão: "acima do limite" em vez de "cabem"', topoC.pilulas.some(x => x.texto === 'R$ 400,00 acima do limite' && x.tom === 'ruim'), JSON.stringify(topoC.pilulas));
+confere('topo do cartão: "acima do limite" em vez de "cabem"', topoC.pilulas.some(x => x.texto === 'R$ 400,00 acima da meta' && x.tom === 'ruim'), JSON.stringify(topoC.pilulas));
 
 // 6. Itaú e Binance embaixo do total da carteira
 const f = valorPorFonte(cart);

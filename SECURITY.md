@@ -14,7 +14,7 @@ data in the clear** — with a single, opt-in, revocable exception described at 
 | Storage provider (GitHub) or host (Cloudflare) is breached or curious | Only ciphertext is stored or served. The encryption key never leaves the phones. |
 | A phone is lost or picked up unlocked | The app always opens locked and locks again after 1 minute in the background; locking wipes decrypted data, iframes and the key from memory. |
 | Someone reads the phone's storage | On the owner's phone the key is sealed by the fingerprint (WebAuthn PRF), so nothing readable is stored on the device. |
-| Push notifications leak data | Pushes are empty. The phone downloads the encrypted file and writes the notification text locally. |
+| Push notifications leak data | Pushes are empty. The phone downloads the encrypted file and writes the notification text locally. For bill reminders the server knows only the days that have a bill, never names or amounts. |
 | Quote lookups leak the portfolio | The app asks only for tickers and a date — never quantities or values — and does the math on the device. |
 | Metadata tells what the ciphertext hides | Every commit has the same neutral title, from the app and from the AI connector: no store, amount or name. |
 | Bad data gets in (a corrupted file, an AI mistake) | One validator for every entrance; it refuses what would break the numbers and says why. |

@@ -7,6 +7,7 @@ import { resultadoDoMes, valorPorFonte } from './investimentos.js';
 import { emTransito } from './liquidez.js';
 import { contexto, mesDeHoje } from './resumo.js';
 import { livreDeVerdade, metaDoCartao } from './indicadores.js';
+import { limiteDoCartao } from './cartao.js';
 import { caixaHoje, hojeBrasil } from './lancamentos.js';
 import { planoSalario } from './v12.js';
 
@@ -37,14 +38,14 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
   // e os passos atrasados são os de hoje — o mesmo dia das telas e do Conferir com o banco
   const hoje = hojeBrasil(agora);
   const c = m?.c || {};
-  const sub = `${MESES[ctx.mes - 1].slice(0, 3)} · ${ctx.mesPassou ? 'falta fechar' : `${ctx.dias - ctx.diaHoje} dias`}`;
+  const sub = `${MESES[ctx.mes - 1].slice(0, 3)} · ${ctx.mesPassou ? 'falta fechar' : (n => (n > 1 ? `faltam ${n} dias` : n ? 'falta 1 dia' : 'último dia'))(ctx.dias - ctx.diaHoje)}`;
   const base = { titulo: saudacao(agora), sub, eyebrow: '', valor: null, pilulas: [] };
   if (aba === 'inicio') {
     if (ctx.mesPassou) return { ...base, eyebrow: `Falta fechar ${MESES[ctx.mes - 1]}` };
     // v11.0: o "Livre de verdade" — a sobra do mês já tem dono (os aportes do plano); livre é o que cabe no cartão
     if (m?.c) {
       const l = livreDeVerdade(m, dados, cart, ctx), mt = metaDoCartao(c, dados);
-      if (l.cartao) return { ...base, eyebrow: l.cartao.passou ? 'O cartão passou do limite' : 'Livre para gastar até a fatura fechar', valor: l.cartao.passou ? -l.cartao.passou : l.valor, detalhe: 'det-livre',
+      if (l.cartao) return { ...base, eyebrow: l.cartao.passou ? 'O cartão passou da meta' : 'Livre para gastar até a fatura fechar', valor: l.cartao.passou ? -l.cartao.passou : l.valor, detalhe: 'det-livre',
         pilulas: [...(l.cartao.passou ? (mt ? [`Até ${brl0(mt.porDia)} por dia fecha em ${brl0(mt.alvo)}`] : []) : [`${brl(l.cartao.porDia)} por dia`]), l.planoPassa ? { texto: `Faltam ${brl(l.planoPassa)} para os aportes do plano caberem`, tom: 'ruim' } : 'O resto do mês já tem destino'] };
       return { ...base, eyebrow: 'Livre para gastar', valor: l.valor, detalhe: 'det-livre', pilulas: l.aportes ? ['Já sem os aportes do plano'] : [] };
     }
@@ -67,11 +68,11 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
       pilulas: [...(s.estado ? [{ texto: { Saudável: 'Carteira saudável', Atenção: 'Carteira pede atenção' }[s.estado] || s.estado, tom }] : []), { texto: `${brl(Math.abs(mercado))} no mês`, seta: mercado < 0 ? 'cai' : 'sobe' }, ...(s.fiel != null ? [`${s.fiel}% fiel ao alvo`] : []), ...(liq.aporte ? [`${brl(liq.aporte)} a liquidar`] : [])] }; // v11.6.2: rótulos que dizem de quê
   }
   if (aba === 'cartao') {
-    const limite = dados.regras?.limiteSaudavelItau || 0;
+    const limite = limiteDoCartao(dados);
     const dia = dados.calendario?.faturaCartao;
     const prox = ctx.mes === 12 ? 1 : ctx.mes + 1;
     return { ...base, titulo: 'Cartão', eyebrow: `Fatura de ${MESES[ctx.mes - 1]} até agora`, valor: c.itau,
-      pilulas: [limite && c.itau > limite ? { texto: `${brl(c.itau - limite)} acima do limite`, tom: 'ruim' } : `Cabem ${brl(Math.max(0, limite - c.itau))}`, ...(dia ? [`Vence ${pad(dia)}/${pad(prox)}`] : [])] };
+      pilulas: [limite && c.itau > limite ? { texto: `${brl(c.itau - limite)} acima da meta`, tom: 'ruim' } : `Cabem ${brl(Math.max(0, limite - c.itau))}`, ...(dia ? [`Vence ${pad(dia)}/${pad(prox)}`] : [])] };
   }
   if (aba === 'mes' && Array.isArray(m?.tl?.porDia) && m.tl.porDia.length && Number.isFinite(c.caixa)) {
     // v9.25: o Caixa também responde no topo — o saldo de hoje, o pior ponto daqui em diante e como o mês fecha
@@ -102,7 +103,9 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     // v12.0: o Mais responde no topo se o salário paga o mês (a meta de lá)
     let ps = null;
     try { ps = ctx.mesPassou ? null : planoSalario(m, dados); } catch { /* sem motor */ }
-    return { ...base, titulo: 'Mais', eyebrow: 'Para agir no mês', pilulas: ps ? [ps.fecha ? { texto: 'No ritmo, o salário paga o mês', tom: 'bom' } : { texto: `Salário: faltam ${brl(ps.falta)} no ritmo`, tom: 'ruim' }, `Meta: ${brl(ps.teto)} em variáveis`] : [] };
+    // v14.1: um número no topo, como nas outras abas
+    return ps ? { ...base, titulo: 'Mais', eyebrow: ps.fecha ? 'Sobra só com o salário, no ritmo' : 'Falta para o salário pagar o mês', valor: ps.fecha ? ps.saldo : ps.falta,
+      pilulas: [{ texto: `${brl(ps.proj)} em variáveis no ritmo`, tom: ps.fecha ? 'bom' : 'ruim' }, `Meta: até ${brl(ps.teto)}`] } : { ...base, titulo: 'Mais', eyebrow: 'Para agir no mês', pilulas: [] };
   }
   const nomes = { mes: 'Mês' };
   return { ...base, titulo: nomes[aba] || base.titulo, sub: '' };
@@ -209,23 +212,18 @@ export function htmlNavV10(aba, { lancar = false } = {}) {
   return `<nav class="abas v10-nav${lancar ? ' com-lancar' : ''}" aria-label="Seções"><span class="v10-gota" aria-hidden="true"></span>${lancar ? '<span class="v10-dica" aria-hidden="true"></span>' : ''}${DESTINOS.map(botao).join('')}${meio}</nav>`;
 }
 
-// ---------- v9.20 (etapa 3): o Cartão — composição da fatura e o ritmo até o limite saudável ----------
-// Junta o que eram o destaque da Fatura (barra) e o cartão "Até o limite saudável" (o topo já mostra o valor da fatura).
+// ---------- v9.20 (etapa 3): o Cartão — composição da fatura até a meta do mês ----------
+// Junta o que eram o destaque da Fatura (barra) e o cartão "Até o limite" (o topo já mostra o valor da fatura).
 export function htmlComposicaoV10({ c = {}, limite = 0 }) {
   const itau = c.itau || 0, total = Math.max(limite, itau);
   if (!total) return '';
   const livre = Math.max(0, limite - itau);
   const pct = v => +((Math.max(0, v) / total) * 100).toFixed(1);
   const partes = [['p1', 'Parcelas', c.parcelas || 0], ['p2', 'Fixos', c.agendado || 0], ['p3', 'Gastos do mês', c.gastoLivre || 0]];
-  const acima = limite && itau > limite;
-  // v9.28: "Ainda cabe" saiu da legenda (o topo já diz "Cabem R$ X"); só o estouro aparece aqui
-  const fim = acima ? `<li class="cai"><i class="estouro"></i>Acima do limite<b>${esc(brl(itau - limite))}</b></li>` : '';
-  const proj = c.itauProjetado, estoura = limite && proj > limite;
-  const ritmo = limite && Number.isFinite(proj) ? `<p class="ritmo-v10${estoura ? ' cai' : ''}">No ritmo atual fecha em ${esc(brl(proj))}${estoura && c.diaEstouro && !c.limiteJaRompido ? ` — passa do limite por volta do dia ${c.diaEstouro}` : ''}${!acima && c.diasRest > 0 && c.tetoPorDia > 0 ? `<small>Cabem ${esc(brl(c.tetoPorDia))} por dia até o fim do mês</small>` : ''}</p>` : '';
+  const acima = limite && itau > limite; // v14.1: quanto passou e o ritmo estão nas linhas de cima; aqui, só do que é feita
   return `<section class="comp-v10">
     <div class="comp-barra-v10" role="img" aria-label="Composição da fatura">${partes.map(([k, , v]) => `<i class="${k}" style="width:${pct(v)}%"></i>`).join('')}${livre > 0 ? `<i class="livre" style="width:${pct(livre)}%"></i>` : ''}${acima ? `<b class="marca-v10" style="left:${pct(limite)}%"></b>` : ''}</div>
-    <ul class="comp-legenda-v10">${partes.map(([k, n, v]) => `<li><i class="${k}"></i>${n}<b>${esc(brl(v))}</b></li>`).join('')}${fim}</ul>
-    ${ritmo}
+    <ul class="comp-legenda-v10">${partes.map(([k, n, v]) => `<li><i class="${k}"></i>${n}<b>${esc(brl(v))}</b></li>`).join('')}</ul>
   </section>`;
 }
 

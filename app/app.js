@@ -3,23 +3,25 @@ import { banco } from './banco.js';
 import { aplicarDados, extrairDados, lerArquivo, mesBonito, resumo } from './painel.js';
 import { desdeUltimaVez, fotoDaVisita } from './hoje.js';
 import { ligarOrdenar } from './ordenar.js';
-import { aplicarCarteira, carteiraParaOPainel, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
-import { contexto, proximasContas } from './resumo.js';
+import { aplicarCarteira, ehCarteira, ehDadosCarteira, extrairCarteira, lerArquivoCarteira, posicao, resumoCarteira } from './carteira.js';
+import { agendaDeContas, contexto } from './resumo.js';
 import { rodarMotor } from './motor.js';
 import { itensDoHistorico, juntarHistorico, semOGuardado } from './arquivo.js';
 import { htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
 import { dataDaCompra, extratoDoMes, filtrarExtrato, TIPOS } from './extrato.js';
-import { agendaClaude, aportePlanejado, livreDeVerdade } from './indicadores.js';
+import { aportePlanejado, livreDeVerdade } from './indicadores.js';
 import { icTom, ligarDicas } from './graficos.js';
-import { juntarParcial, lerParcial } from './conciliar.js';
+import { paraFazer, tirarPendencia } from './fazer.js';
+import { deOutros, espelharDeOutros, limiteDoCartao, metasDoCartao, mudarMetaDoCartao, parecemDeOutros, pessoasQuePagam, quemPagaDaNota } from './cartao.js';
+import { conciliar, juntarParcial, lerParcial } from './conciliar.js';
 import { alertasPlano, rendimentoRendaFixa, textoEstrategia, textoPesquisa } from './estrategia.js';
 import { conferirNumeros } from './conferencia.js';
 import { creditoResgate, emTransito, linhasFicha, prazoResgate, textoFichas } from './liquidez.js';
 import { cdiAnualDe, simularTroca } from './rendafixa.js';
-import { traduzirFragmento } from './traduzir.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
-import { concluirPassosPagos, contaDoPasso, espelharGastos, dataQueFecha, diaQueFecha, feriasNoSalario, conhecidosNaProjecao, guardarComposicao, levarFeitos, mediaDasContas, editarMesFechado, excluirEntradaFutura, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, sugerirDescricoes, validar } from './lancamentos.js';
+import { concluirPassosPagos, contaDoPasso, espelharGastos, dataQueFecha, diaQueFecha, feriasNoSalario, conhecidosNaProjecao, guardarComposicao, levarFeitos, mediaDasContas, editarMesFechado, excluirEntradaFutura, marcarQuemPaga, receberDeOutros, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, gravarOrdem, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, somaMeses, sugerirDescricoes, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
+import { pendentesDaVirada, virarMes } from './virada.js';
 import { chaveLoja, marcaSms, separarSms } from './sms.js';
 import { adivinharCategoria, definirCategorias, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, nomeLoja } from './categorias.js';
 import { digitalDisponivel } from './trava.js';
@@ -32,17 +34,17 @@ import { dicaDoMais, htmlAberturaV10, htmlNavV10, htmlTopoCarvao, numerosDoTopo,
 import { ligarCarrosseis, encaixarColunas } from './carvao.js';
 import { anteciparParcelas, custoNoPlano, descontoGuardado, impactoNoLimite, ligarV12, limparESe, textoCusto, textoImpacto } from './v12.js';
 import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, erroNaFolha, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
-import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, mesSeguinte, etapaAberta, marcarEtapa, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
+import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
 import { atalhosCategoria, abrirCategorias, abrirGerenciarCategorias, configurarTelaCategorias } from './telaCategorias.js';
-import { abrirLembretes, ligarLembretes, desligarLembretes, suportaAvisos, ligarAvisos, desligarAvisos, prepararAvisos, abrirAvisos, configurarAvisos } from './avisos.js';
+import { abrirLembretes, enviarAgenda, ligarLembretes, desligarLembretes, suportaAvisos, ligarAvisos, desligarAvisos, prepararAvisos, abrirAvisos, configurarAvisos } from './avisos.js';
 import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarAparelho } from './aparelho.js';
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '13.1.0';
+const VERSAO_APP = '14.1.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -69,7 +71,7 @@ const estado = {
   digital: false, // o aparelho tem digital/rosto/PIN para o bloqueio
   diagnostico: null, // última falha do motor ou das telas (Diagnóstico)
   // painel da carteira (opcional), num arquivo cifrado próprio; o iframe só serve o documento de atualização
-  cart: { envelope: null, origem: null, conteudo: null, frame: null, dados: null, pendente: false },
+  cart: { envelope: null, origem: null, conteudo: null, dados: null, pendente: false },
   cot: undefined, // últimas cotações { em, url, dados } (só preços públicos; undefined = ainda não lidas do aparelho)
 };
 const VALIDADE_COTACOES = 15 * 60 * 1000;
@@ -437,7 +439,7 @@ async function abrirDiagnostico() {
 // ---------- App com abas ----------
 function montarResumo() {
   try {
-    estado.dados = extrairDados(estado.conteudo.html);
+    estado.dados = espelharDeOutros(extrairDados(estado.conteudo.html));
     // v11.6.5: o valor de um mês que vem informado no app entra na projeção (só no cálculo; os dados não mudam)
     estado.motor = feriasNoSalario(rodarMotor(conhecidosNaProjecao(estado.dados)), estado.dados);
     sincronizarCategorias();
@@ -477,23 +479,16 @@ function montarResumo() {
   gravarAgenda();
 }
 
-// agenda dos lembretes (o service worker lê daqui): próximas contas e, no celular que publica, o dia do aporte planejado
+// v14.1: os dias com aviso na véspera (o service worker lê daqui; só data e tipo). No celular que publica entram o aporte
+// planejado e a virada do mês
 function gravarAgenda() {
   if (!estado.motor || !estado.dados) return;
-  const agenda = proximasContas(estado.motor, estado.dados).filter(i => i.valor < 0);
+  const agenda = agendaDeContas(estado.motor, estado.dados, new Date(), { virada: !!estado.github });
   try {
     const a = estado.github && aportePlanejado(estado.motor, estado.dados, estado.cart.dados, contexto(estado.dados));
-    if (a?.dia) agenda.push({ id: `aporte|${estado.dados.periodo}|${a.valor}`, data: `${estado.dados.periodo}-${String(a.dia).padStart(2, '0')}`, dia: a.dia, desc: `Aporte planejado — ${a.itens.map(i => i.nome).join(', ')}` /* o sw tira o que está entre parênteses */, valor: -a.valor });
+    if (a?.dia) agenda.push({ data: `${estado.dados.periodo}-${String(a.dia).padStart(2, '0')}`, tipo: 'aporte' });
   } catch { /* sem carteira ou sem plano */ }
-  // v9.9.12: lembrete de rodar o Claude — o fechamento no último dia do mês e o Plano quando o cenário muda
-  try {
-    if (estado.github) {
-      const hoje = hojeBrasil(), ag = agendaClaude(estado.dados, estado.cart.dados, hoje), plano = ag.find(x => x.qual === 'plano');
-      agenda.push({ id: `claude|fechamento|${estado.dados.periodo}`, data: plano.proxima, claude: true, desc: 'Fechamento do mês com o Claude', detalhe: 'Carteira, depois Caixa, depois Plano — menu, Levar para o Claude.', valor: 0 });
-      if (plano.agora && hoje < plano.proxima) agenda.push({ id: `claude|plano|${plano.motivo}`, data: hoje, claude: true, desc: 'Rodar o Plano com o Claude', detalhe: plano.motivo, valor: 0 });
-    }
-  } catch { /* sem carteira */ }
-  banco.gravar('agenda', agenda).catch(() => {});
+  banco.gravar('agenda', agenda).then(enviarAgenda).catch(() => {});
 }
 
 // v8.9: "Investir" do cartão Aporte do mês — abre o aporte já com o primeiro ativo do plano que falta
@@ -667,10 +662,14 @@ function ligarApp(r) {
     if (el.dataset.novaConta) return abrirNovaConta(el.dataset.novaConta, el.dataset.novaData ? { data: el.dataset.novaData } : {});
     if (el.dataset.investir) return el.dataset.investir === 'valores' ? abrirValores() : abrirInvestir(el.dataset.investir);
     if (el.hasAttribute('data-levar-claude')) return abrirLevarClaude();
+    if (el.hasAttribute('data-virar-mes')) return abrirVirada();
+    if (el.hasAttribute('data-marcar-outros')) return abrirMarcarOutros();
+    if (el.hasAttribute('data-meta-cartao')) return abrirMetaDoCartao();
     if (el.hasAttribute('data-fech-pronto')) return abrirFechamentoPronto();
     if (el.hasAttribute('data-semana')) return abrirResumoSemana(); // v9.19: faixa do Hoje novo aos domingos
     if (el.hasAttribute('data-fech-desfazer')) return desfazerFechamento();
     if (el.hasAttribute('data-planilha-fatura')) return exportarPlanilhaFatura();
+    if (el.dataset.pendencia) return pendenciaFeita(Number(el.dataset.pendencia));
     if (el.hasAttribute('data-passo')) return marcarPasso(el.dataset.passo, el.dataset.como);
     if (el.hasAttribute('data-igualar-patrimonio')) return igualarPatrimonio();
     if (el.dataset.fechar) { // v9.27: o "Ver menos" do que o "Ver todos" abriu
@@ -693,7 +692,6 @@ function ligarApp(r) {
       if (sub) { estado.sub[aba] = sub; estado.irSecao = `${aba}-${sub}`; }
       return irParaAba(aba);
     }
-    if (el.dataset.modelo) return abrirModeloCarteira(el.dataset.modelo === 'fechamento');
     if (el.dataset.importarCarteira !== undefined) return escolherArquivo();
     if (el.hasAttribute('data-copiar')) return exportarTexto(el, false);
     if (el.hasAttribute('data-baixar')) return exportarTexto(el, true);
@@ -833,7 +831,7 @@ async function importar(arquivo) {
   { let quebrou; try { quebrou = errosNovos(estado.dados, extrairDados(html), 'caixa'); } catch { quebrou = ['o arquivo não tem os dados do caixa (cashflow-data)']; }
     if (quebrou.length) return aviso({ titulo: 'Arquivo não importado', detalhe: `${textoRecusa(quebrou)} Peça ao Claude o arquivo de novo.` }, { erro: true, fixo: true }); }
   // v11.6.5: chegou o mês seguinte — o pago de cada conta que varia entra no histórico e os próximos meses usam a média de 3
-  if (estado.dados) { try { const novo = extrairDados(html), d2 = levarFeitos(estado.dados, guardarComposicao(estado.dados, mediaDasContas(estado.dados, novo))); if (d2 !== novo) html = aplicarDados(d2); } catch { /* fica o arquivo como veio */ } }
+  if (estado.dados) { try { const novo = extrairDados(html), d2 = espelharDeOutros(levarFeitos(estado.dados, guardarComposicao(estado.dados, mediaDasContas(estado.dados, novo)))); if (d2 !== novo) html = aplicarDados(d2); } catch { /* fica o arquivo como veio */ } }
   const conteudo = { html: estado.cofre ? patrimonioDaCarteira(html) : html, arquivo: arquivo.name || null, importadoEm: new Date().toISOString() };
   if (!estado.cofre) {
     if (estado.remoto === undefined) await consultarRemoto();
@@ -846,8 +844,6 @@ async function importar(arquivo) {
       && !(await confirmar({ titulo: 'Arquivo mais antigo', texto: `Este arquivo tem dados de ${dataCurta(novo.ultimaAtualizacao)}, mais antigos que os do painel atual (${dataCurta(atual.ultimaAtualizacao)}). Importar mesmo assim?`, sim: 'Importar mesmo assim' }))) return;
   }
   await guardarLocal(conteudo);
-  // v8.10: no fechamento, o caixa conta como feito quando o painel importado já é do mês seguinte
-  if (etapaAberta('caixa') && resumo(html).periodo > estado.fechamento.mes) marcarEtapa('caixa');
   // no aparelho que publica, importar já manda para a família
   if (estado.github) await publicar();
   else avisoImportado();
@@ -1231,7 +1227,6 @@ async function importarParcial(parcial) {
     const { mudou, ignorados } = juntarParcial(qual === 'carteira' ? estado.cart.dados : estado.dados, parcial);
     const rotulo = `Do Claude: ${mudou.map(k => NOME_CAMPO[k] || k).join(', ')}${qual === 'carteira' ? ' na carteira' : ' no caixa'}`;
     await aplicarLancamento((cf, cart) => (qual === 'carteira' ? { cf, cart: juntarParcial(cart, parcial).dados } : juntarParcial(cf, parcial).dados), rotulo);
-    if (qual === 'carteira' && mudou.includes('plano_aportes') && etapaAberta('plano')) marcarEtapa('plano');
     if (ignorados.length) aviso(`Importado. O app ignorou o que não sabe juntar: ${ignorados.join(', ')}.`, { duracao: 10000 });
   } catch (e) {
     aviso(e.message, { erro: true, fixo: true });
@@ -1258,15 +1253,12 @@ async function importarCarteira(texto, nome) {
         && (await confirmar({ titulo: 'Carteira mais antiga, com plano', texto: `Esta carteira tem posição de ${dataCurta(novo.data)}, mais antiga que a atual (${dataCurta(atual.data)}): o Claude provavelmente partiu do arquivo do Drive. Ela traz o plano de aportes e a meta de dólar. O app copia só isso para a carteira atual, sem perder nada do que já está aqui.`, sim: 'Copiar só o plano (recomendado)', nao: 'Outras opções', manter: true }))) {
         const plano = { ...(nc.meta_dolarizacao ? { meta_dolarizacao: nc.meta_dolarizacao } : {}), ...(nc.plano_aportes ? { plano_aportes: nc.plano_aportes } : {}) };
         return aplicarLancamento((cf, cart) => ({ cf, cart: { ...cart, ...plano } }), 'Plano de aportes e meta de dólar copiados da carteira do Claude')
-          .then(() => etapaAberta('plano') && marcarEtapa('plano')).catch(e => aviso(e.message, { erro: true, fixo: true }));
+          .catch(e => aviso(e.message, { erro: true, fixo: true }));
       }
       if (!(await confirmar({ titulo: 'Substituir pela carteira mais antiga?', texto: `A carteira atual (posição de ${dataCurta(atual.data)}) será trocada por esta, de ${dataCurta(novo.data)}. O que foi registrado depois disso some.`, sim: 'Substituir mesmo assim', perigo: true }))) return;
     }
   }
   await guardarCarteira({ html, arquivo: nome || null, importadoEm: new Date().toISOString() });
-  // v8.10: no fechamento, a carteira importada fecha a etapa aberta (o plano, se ele já começou; senão a carteira)
-  if (etapaAberta('plano')) marcarEtapa('plano');
-  else if (etapaAberta('carteira')) marcarEtapa('carteira');
   const caixa = estado.conteudo && patrimonioDaCarteira(estado.conteudo.html, extrairCarteira(html));
   if (estado.github && caixa && caixa !== estado.conteudo.html) {
     await guardarLocal({ ...estado.conteudo, html: caixa, arquivo: 'patrimônio copiado da carteira', importadoEm: new Date().toISOString() }, { suave: true });
@@ -1275,7 +1267,6 @@ async function importarCarteira(texto, nome) {
   else aviso(`Carteira (posição de ${dataCurta(novo.data)}) salva neste aparelho.`, { acao: { rotulo: 'Publicar', fn: publicarCarteira }, duracao: 10000 });
 }
 
-// O painel da carteira roda escondido só para montar o documento de atualização (abrirModeloCarteira).
 function mostrarCarteira(conteudo) {
   estado.cart.conteudo = conteudo;
   if (estado.travado || document.hidden) {
@@ -1283,23 +1274,21 @@ function mostrarCarteira(conteudo) {
     return;
   }
   estado.cart.pendente = false;
-  const frame = document.createElement('iframe');
-  frame.title = 'Painel da carteira';
-  frame.addEventListener('load', () => {
-    try {
-      estado.cart.dados = extrairCarteira(conteudo.html);
-      // v8.8: metas guardadas no aparelho voltam se a carteira chegou sem elas
-      if (estado.cart.dados.metas) { estado.metasCopia = estado.cart.dados.metas; banco.gravar('metasCopia', estado.metasCopia).catch(() => {}); }
-      else if (estado.metasCopia?.length) estado.cart.dados.metas = estado.metasCopia;
-      // v9.7: as fichas dos ativos também voltam se uma carteira nova chegar sem elas
-      if (estado.cart.dados.fichas_ativos) { estado.fichasCopia = estado.cart.dados.fichas_ativos; banco.gravar('fichasCopia', estado.fichasCopia).catch(() => {}); }
-      else if (estado.fichasCopia) estado.cart.dados.fichas_ativos = estado.fichasCopia;
-      estado.cart.frame = frame;
-    } catch (e) {
-      console.warn('Carteira indisponível:', e);
-      estado.cart.frame = null;
-      return;
-    }
+  try {
+    const d = extrairCarteira(conteudo.html);
+    // v8.8: metas guardadas no aparelho voltam se a carteira chegou sem elas; v9.7: as fichas dos ativos também
+    if (d.metas) { estado.metasCopia = d.metas; banco.gravar('metasCopia', estado.metasCopia).catch(() => {}); }
+    else if (estado.metasCopia?.length) d.metas = estado.metasCopia;
+    if (d.fichas_ativos) { estado.fichasCopia = d.fichas_ativos; banco.gravar('fichasCopia', estado.fichasCopia).catch(() => {}); }
+    else if (estado.fichasCopia) d.fichas_ativos = estado.fichasCopia;
+    estado.cart.dados = d;
+  } catch (e) {
+    console.warn('Carteira indisponível:', e);
+    return;
+  }
+  // depois de quem chamou terminar: num lançamento, o caixa novo ainda está sendo guardado
+  setTimeout(() => {
+    if (estado.cart.conteudo !== conteudo) return;
     if (estado.resumoOk) { avisarContas(); renderizarApp(estado.aba, { remendo: true }); }
     gravarAgenda();
     if (estado.resumoOk) setTimeout(conciliarAgora, 1200); // v9.0
@@ -1307,9 +1296,7 @@ function mostrarCarteira(conteudo) {
     if (estado.resumoOk) setTimeout(() => atualizarCriptoBinance().then(depoisDoAviso).then(() => atualizarItau()), 2500); // v9.3 / v9.9
     atualizarCotacoes();
     atualizarCdiHist(); // v9.6
-  }, { once: true });
-  frame.srcdoc = carteiraParaOPainel(conteudo.html);
-  $('moldura-carteira').replaceChildren(frame);
+  }, 50);
 }
 
 // ---------- cotações ao vivo (estimativa "Hoje" da carteira) ----------
@@ -1405,50 +1392,6 @@ async function buscarCarteira({ silencioso = true } = {}) {
     mostrarCarteira(conteudo);
     if (tinha && !silencioso) aviso('Carteira atualizada.');
   } catch { /* senha diferente: o cashflow já pede a senha nova */ }
-}
-
-// "Atualização parcial" / "Fechamento do mês": o painel da carteira monta o documento para
-// colar na conversa da carteira no Claude. O app abre o mesmo documento numa folha.
-let timerModelo;
-function abrirModeloCarteira(fechamento) {
-  const doc = estado.cart.frame?.contentDocument;
-  const botao = doc?.getElementById(fechamento ? 'btn-tpl-fech' : 'btn-tpl-parcial');
-  const original = doc?.getElementById('tpl-texto');
-  if (!botao || !original) return aviso('Esta versão do painel da carteira não tem o documento de atualização.');
-  botao.click();
-  const titulo = doc.getElementById('tpl-titulo')?.textContent || 'Atualizar a carteira';
-  const folha = abrirFolha(`
-    <h2>${esc(titulo)}</h2>
-    <p class="meta">Já vem preenchido com o que a carteira sabe. Complete os campos em branco (ou escreva "segue print"), depois cole o documento inteiro na conversa da carteira no Claude.</p>
-    <textarea class="pn-exp modelo" id="modeloTexto" spellcheck="false">${esc(original.value)}</textarea>
-    <div class="modelo-check" id="modeloCheck"></div>
-    <button type="button" class="btn prim" id="modeloCopiar">Copiar e abrir o Claude</button>
-    <button type="button" class="btn" id="modeloSo">Só copiar</button>`);
-  const area = folha.querySelector('#modeloTexto');
-  const conferir = () => {
-    original.value = area.value;
-    original.dispatchEvent(new Event('input', { bubbles: true }));
-    const check = doc.getElementById('tpl-check');
-    folha.querySelector('#modeloCheck').innerHTML = check ? traduzirFragmento(check) : '';
-  };
-  area.addEventListener('input', () => {
-    clearTimeout(timerModelo);
-    timerModelo = setTimeout(conferir, 300);
-  });
-  conferir();
-  const copiar = async abrir => {
-    try {
-      await navigator.clipboard.writeText(area.value);
-      aviso('Documento copiado. Cole na conversa da carteira no Claude.');
-    } catch {
-      area.select();
-      aviso('Não deu para copiar sozinho: o texto ficou selecionado, use "Copiar".');
-      return;
-    }
-    if (abrir) window.open('https://claude.ai/', '_blank');
-  };
-  folha.querySelector('#modeloCopiar').onclick = () => copiar(true);
-  folha.querySelector('#modeloSo').onclick = () => copiar(false);
 }
 
 async function abrirConfigGithub(publicarDepois = false) {
@@ -1559,7 +1502,7 @@ async function configHtml() {
     <h2>Configurações</h2>
     <p class="grupo">Neste celular</p>
     ${suportaAvisos() && !DEMO ? itemChave('avisos', 'avisos', 'Avisos de atualização', 'Notifica quando sai painel novo', !!estado.avisos) : ''}
-    ${itemChave('lembretes', 'sino', 'Lembretes de contas', 'Na véspera e no dia de cada conta', !!estado.lembretes)}
+    ${DEMO || !suportaAvisos() ? '' : itemChave('lembretes', 'sino', 'Lembretes de contas', 'Na véspera, às 18h, mesmo com o app fechado', !!estado.lembretes)}
     ${itemMenu('protecao', 'cadeado', 'Proteção do app', estado.salvo?.modo === 'senha' ? 'Senha da família a cada abertura' : 'Digital a cada abertura · trancar agora')}
     ${itemMenu('senha', 'chave', 'Senha da família', estado.cofre?.senha ? 'Ver, copiar ou enviar para o outro celular' : 'Criar uma nova senha')}
     ${DEMO ? '' : estado.github || estado.pluggy || estado.binance ? itemMenu('levar', 'enviar', 'Levar para outro aparelho', 'Publicação, Itaú e Binance, com um código') : ''}
@@ -1570,8 +1513,6 @@ async function configHtml() {
     ${itemMenu('diagnostico', 'lupa', 'Diagnóstico', estado.diagnostico ? 'Houve um problema nas contas do caixa' : estado.naoBate?.length ? 'Uma conta do app não bateu' : 'Versão, publicação e erros — mande quando algo não funcionar')}
     ${itemMenu('importar', 'importar', 'Importar arquivo', `Caixa ou carteira (.html ou .json)${estado.github ? ' — e já publica' : ''}`)}
     ${estado.github ? itemMenu('publicar', 'publicar', 'Publicar de novo', 'Reenvia a versão atual para a família') : ''}
-    ${estado.github && estado.cart.dados ? itemMenu('modeloParcial', 'documento', 'Documento da carteira (parcial)', 'Só sem o conector: para colar na conversa do Claude') : ''}
-    ${estado.github && estado.cart.dados ? itemMenu('modeloFechamento', 'documento', 'Documento da carteira (fechamento)', 'Só sem o conector: para colar na conversa do Claude') : ''}
     ${estado.conteudo ? itemMenu('paineisTeste', 'enviar', 'Baixar os painéis para testes', 'Os dois painéis vão para Downloads, para o Claude Code testar') : ''}
     <div class="zona-perigo"><p class="grupo">Zona de perigo</p>
     ${DEMO ? itemMenu('recomecar', 'atualizar', 'Recomeçar a demonstração', 'Volta tudo ao começo, com os dados de hoje') : itemMenu('sair', 'sair', 'Apagar dados deste aparelho', 'Pede a senha da família de novo', 'perigo')}</div>
@@ -1598,8 +1539,6 @@ function ligarMenu(folha) {
     novidades: () => abrirNovidades('todas'),
     atualizar: () => { fecharFolha(); buscarAtualizacao(); buscarCarteira({ silencioso: false }); atualizarCotacoes({ forcar: true }); },
     importar: () => { fecharFolha(); escolherArquivo(); },
-    modeloParcial: () => abrirModeloCarteira(false), // v12.6: do tempo dos arquivos, saiu do Patrimônio para o Suporte
-    modeloFechamento: () => abrirModeloCarteira(true),
     orcamento: () => abrirOrcamento(),
     metas: () => abrirMeta('nova'),
     publicar,
@@ -1621,6 +1560,8 @@ function ligarMenu(folha) {
     senha: abrirSenhaFamilia,
     sair: async () => {
       if (!(await confirmar({ titulo: 'Apagar os dados deste aparelho?', texto: 'O painel e a senha saem deste celular. A versão publicada continua intacta.', sim: 'Apagar deste aparelho', perigo: true }))) return;
+      estado.lembretes = false;
+      if (suportaAvisos()) await Promise.race([desligarAvisos(), new Promise(r => setTimeout(r, 4000))]).catch(() => {}); // v14.1: o servidor esquece este aparelho
       await banco.limpar();
       location.reload();
     },
@@ -1803,12 +1744,11 @@ function apagarDaMemoria() {
   limparESe(); // v12.0: o "e se" digitado não fica na memória
   fecharFolha();
   $('aviso').hidden = true;
-  $('moldura-carteira').replaceChildren();
   $('resumo').replaceChildren();
   $('tela').hidden = true;
   $('tela').replaceChildren();
   Object.assign(estado, { conteudo: null, motor: null, dados: null, resumoOk: false, painelPendente: false, historicoVisto: false });
-  Object.assign(estado.cart, { conteudo: null, frame: null, dados: null, pendente: false });
+  Object.assign(estado.cart, { conteudo: null, dados: null, pendente: false });
   estado.cofre?.bruta?.fill(0);
   estado.cofre = null;
   esquecerSessao();
@@ -2021,6 +1961,14 @@ function marcarPasso(n, como = 'feito') {
   }, `Plano: passo ${n} ${cancelar ? 'não vou fazer' : 'feito'}`);
 }
 
+// v14.1: o que o Claude anotou (pendencias) e já foi feito sai da lista, com Desfazer
+function pendenciaFeita(indice) {
+  if (!podeLancar()) return;
+  const x = paraFazer(estado.dados, estado.cart.dados, hojeBrasil()).find(i => i.indice === indice);
+  if (!x) return aviso('Essa anotação não está mais na lista — busque a atualização.', { erro: true });
+  return aplicarLancamento(d => tirarPendencia(d, x, hojeBrasil()), `Feito: ${x.titulo}`).catch(e => aviso(e.message, { erro: true, fixo: true }));
+}
+
 // quieto (v11.26.1, a ordem arrastada): sem os avisos de "Salvando…/Salvo" e sem fechar a folha nem a tela em que se está
 // outra (v11.28): função que abre o formulário de novo, vazio — vira o botão "Lançar outra" no aviso de salvo
 function aplicarLancamento(alterar, rotulo, { quieto = false, outra = null } = {}) {
@@ -2045,9 +1993,10 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
     let r = alterar(dados0, cart0); // lança erro de validação sem mudar nada
     if (!r?.cf) r = { cf: r, cart: cart0 };
     // v12.9: conta paga conclui o passo dela no plano; o que as metas tiram da conta vai para a projeção do caixa
-    r = { ...r, cart: concluirPassosPagos(dados0, r.cf, r.cart, hoje) };
-    r.cf = espelharGastos(r.cf, r.cart);
-    sinc = sincronizar(dados0, r.cf, r.cart, hoje);
+    // v14.0: a virada do mês já faz os dois lados; comparar os aportes do mês velho com os do novo os desfaria
+    if (!r.virada) r = { ...r, cart: concluirPassosPagos(dados0, r.cf, r.cart, hoje) };
+    r.cf = espelharDeOutros(espelharGastos(r.cf, r.cart)); // v14.1: e o que outra pessoa paga no cartão vira entrada a receber
+    sinc = r.virada ? { cart: r.cart } : sincronizar(dados0, r.cf, r.cart, hoje);
     const cartNovo = sinc.cart;
     const cartMudou = !!cartNovo && cartNovo !== cart0;
     if (cartMudou) copiarPatrimonio(r.cf, cartNovo, hoje);
@@ -2239,8 +2188,105 @@ async function abrirEntradaFutura(id) {
   if (!podeLancar()) return;
   const e = (estado.dados.entradasFuturasApp || []).find(x => x.id === id);
   if (!e) return aviso('Essa entrada não está mais no painel — busque a atualização.', { erro: true });
+  if (e.faturaDe) return abrirReceberDeOutros(e);
   if (!(await confirmar({ titulo: `Tirar ${e.descricao}?`, texto: `${brlTexto(e.valor)} em ${mesCurto(e.mes)}. Dá para desfazer.`, sim: 'Tirar', perigo: true }))) return;
   try { await aplicarLancamento(x => excluirEntradaFutura(x, { id }, hojeBrasil()), `Entrada agendada tirada: ${e.descricao}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
+}
+
+// ---------- v14.1: compra que outra pessoa paga (cartao.js) ----------
+const campoQuemPaga = quem => `<label for="lQuem">Quem paga</label>
+  <input class="campo" id="lQuem" autocomplete="off" list="lQuemLista" placeholder="Ex.: Pai" value="${esc(quem || '')}">
+  <datalist id="lQuemLista">${[...new Set([...pessoasQuePagam(estado.dados), 'Pai', 'Mãe'])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+function abrirQuemPaga(loja, quem, alvo, parcelada) {
+  const folha = abrirFolha(`
+    <h2>Quem paga ${esc(loja)}?</h2>
+    <p class="meta">${parcelada ? 'Vale para todas as parcelas. ' : ''}A fatura continua com o valor inteiro, mas a compra sai da sua meta e do orçamento, e o que a pessoa deve entra em "a receber" no dia em que cada fatura vence.</p>
+    <form id="formLanc">${campoQuemPaga(quem)}
+      <p class="erro" id="lErro"></p>
+      <button class="btn prim" id="lOk">Salvar e publicar</button>
+    </form>
+    ${quem ? '<button type="button" class="btn" id="qEu">Sou eu que pago</button>' : ''}`);
+  const salvar = pessoa => [x => marcarQuemPaga(x, alvo(pessoa), hojeBrasil()), pessoa ? `${loja}: ${pessoa} paga` : `${loja}: eu pago`];
+  ligarFormLanc(folha, () => {
+    const pessoa = folha.querySelector('#lQuem').value.trim();
+    if (!pessoa) throw new Error('Escreva quem paga.');
+    return salvar(pessoa);
+  });
+  folha.querySelector('#qEu')?.addEventListener('click', async () => {
+    try { await aplicarLancamento(...salvar('')); } catch (err) { erroNaFolha(folha.querySelector('#lErro'), err.message); }
+  });
+}
+// as compras em que a observação já diz quem paga: confere e marca todas de uma vez
+function abrirMarcarOutros() {
+  if (!podeLancar({ cartao: true })) return;
+  const l = parecemDeOutros(estado.dados);
+  if (!l.length) return aviso('Nenhuma compra para marcar.');
+  const folha = abrirFolha(`
+    <h2>Outra pessoa paga?</h2>
+    <p class="meta">Pela observação que você escreveu. O que for de outra pessoa sai da sua meta e entra em "a receber", parcela por parcela.</p>
+    <form id="formLanc">
+      ${l.map((r, k) => `<label class="marcar"><input type="checkbox" data-outro="${k}" checked> <span>${esc(nomeLoja(r.descricao))} · ${esc(brlTexto(r.valor))} <small>${esc(r.pessoa)} paga${r.parcelas ? ` · parcela ${esc(r.parcelas)}` : ''}</small></span></label>`).join('')}
+      <p class="erro" id="lErro"></p>
+      <button class="btn prim" id="lOk">Salvar e publicar</button>
+    </form>`);
+  ligarFormLanc(folha, () => {
+    const compras = l.map((r, k) => ({ indice: r.indice, descricao: r.descricao, valor: r.valor, pessoa: folha.querySelector(`[data-outro="${k}"]`).checked ? r.pessoa : '' }));
+    return [x => marcarQuemPaga(x, { compras }, hojeBrasil()), `Quem paga: ${compras.filter(x => x.pessoa).length} de outra pessoa`];
+  });
+}
+function abrirReceberDeOutros(e) {
+  const hoje = hojeBrasil(), itens = deOutros(estado.dados, e.faturaDe).filter(x => x.pessoa === e.quemPaga);
+  const folha = abrirFolha(`
+    <h2>${esc(e.descricao)}</h2>
+    <p class="meta">${esc(brlTexto(e.valor))} da fatura de ${MESES_LONGOS[Number(e.faturaDe.slice(5)) - 1]}, previsto para ${String(e.dia).padStart(2, '0')}/${e.mes.slice(5)}: ${esc(itens.map(x => `${nomeLoja(x.descricao)} ${brlTexto(x.valor)}`).join(', '))}.</p>
+    <form id="formLanc">
+      <label for="lValor">Já recebi (R$)</label>
+      <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" value="${esc(virgula(e.valor.toFixed(2)))}" required>
+      ${campoData(hoje)}
+      <p class="nota">Se veio só uma parte, digite o que veio: o resto continua a receber.</p>
+      <p class="erro" id="lErro"></p>
+      <button class="btn prim" id="lOk">Recebi</button>
+    </form>`);
+  ligarFormLanc(folha, () => {
+    const v = lerValor(folha.querySelector('#lValor').value), data = folha.querySelector('#lData').value;
+    return [x => receberDeOutros(x, { id: e.id, valor: v, data }, hojeBrasil()), `${e.quemPaga}: recebido ${brlTexto(v)}`];
+  });
+}
+
+// v14.1: a meta do cartão — a automática (um degrau por mês) ou a que ele quiser, e o limite saudável, que é aonde chegar
+function abrirMetaDoCartao() {
+  if (!podeLancar({ cartao: true })) return;
+  const m = metasDoCartao(estado.dados)[0];
+  if (!m) return aviso('O caixa ainda não tem um limite saudável para o cartão.');
+  const mes = MESES_LONGOS[Number(m.ym.slice(5)) - 1];
+  const folha = abrirFolha(`
+    <h2>Meta do cartão</h2>
+    <p class="meta">${m.fixa ? 'Hoje vale a meta que você fixou.' : 'O app faz a meta sozinho: um degrau por mês, da sua média até o limite saudável.'} Mudando a meta, o app pergunta até quando ela vale.</p>
+    <form id="formLanc">
+      <label for="mcValor">Meta de ${mes} (R$)</label>
+      <input class="campo" id="mcValor" inputmode="decimal" autocomplete="off" value="${esc(virgula(m.meta.toFixed(2)))}" required>
+      <label for="mcDestino">Limite saudável, aonde chegar (R$)</label>
+      <input class="campo" id="mcDestino" inputmode="decimal" autocomplete="off" value="${esc(virgula(m.destino.toFixed(2)))}" required>
+      <p class="erro" id="lErro"></p>
+      <button class="btn prim" id="lOk">Salvar e publicar</button>
+    </form>
+    ${m.fixa ? '<button type="button" class="btn" id="mcAuto">Voltar para a meta automática</button>' : ''}`);
+  const salvar = async (mudanca, texto) => aplicarLancamento(x => mudarMetaDoCartao(x, mudanca, hojeBrasil()), texto);
+  folha.querySelector('#formLanc').onsubmit = async ev => {
+    ev.preventDefault();
+    const erro = folha.querySelector('#lErro'), valor = lerValor(folha.querySelector('#mcValor').value), destino = lerValor(folha.querySelector('#mcDestino').value);
+    if (!(valor > 0 && destino > 0)) return erroNaFolha(erro, 'Digite os valores em reais.');
+    const mudou = Math.abs(valor - m.meta) > 0.004;
+    let alcance = m.fixa && estado.dados.regras.metaCartao.mes ? 'mes' : 'todos';
+    if (mudou) {
+      alcance = await escolherAlcance({ titulo: `Meta de ${brlTexto(valor)} até quando?`, opcoes: ['mes', 'todos'], rotulos: ALCANCES_EDITAR, detalhes: { mes: 'No mês que vem o app volta a fazer a meta sozinho.', todos: 'Vale até você mudar ou voltar para a automática.' } });
+      if (!alcance) return;
+    }
+    try { await salvar({ valor: mudou || m.fixa ? valor : undefined, alcance, destino }, 'Meta do cartão mudada'); } catch (err) { erroNaFolha(erro, err.message); }
+  };
+  folha.querySelector('#mcAuto')?.addEventListener('click', async () => {
+    try { await salvar({}, 'Meta do cartão automática'); } catch (err) { erroNaFolha(folha.querySelector('#lErro'), err.message); }
+  });
 }
 
 // v9.8.4 (controle total): corrigir um mês já fechado — com aviso, nunca travado
@@ -2253,7 +2299,7 @@ function abrirMesFechado(periodo, rascunho = null) {
   const f0 = rascunho || { rec: v(r.receitaTotal), fix: v(r.fixasTotal), var: v(r.variaveisTotal), itau: v(m.itau), notas: m.notas || '' };
   const folha = abrirFolha(`
     <h2>${esc(mesBonito(m.periodoLabel) || mesCurto(periodo))}</h2>
-    <p class="nota">${icTom('atencao')} Mês já fechado: mudar aqui muda o histórico (médias, gráficos e comparações). O Claude vê a correção no próximo fechamento.</p>
+    <p class="nota">${icTom('atencao')} Mês já fechado: mudar aqui muda o histórico (médias, gráficos e comparações). O Claude vê a correção na próxima análise.</p>
     <form id="formLanc">
       <div class="sim-campos">
         <div><label for="mRec">Receitas (R$)</label><input class="campo" id="mRec" inputmode="decimal" value="${esc(f0.rec)}"></div>
@@ -2286,10 +2332,10 @@ const quandoSai = data => {
 };
 function notaAgendamento(data, hoje, entrada = false) {
   const mes = String(data || '').slice(0, 7);
-  if (data && data <= hoje && mes > estado.dados.periodo) return `Já conta no saldo de hoje. ${mesCurto(estado.dados.periodo)} ainda não foi fechado: no fechamento o Claude leva este lançamento para ${mesCurto(mes)}.`;
+  if (data && data <= hoje && mes > estado.dados.periodo) return `Já conta no saldo de hoje. ${mesCurto(estado.dados.periodo)} ainda não foi fechado: ao abrir ${mesCurto(mes)}, este lançamento já entra nele.`;
   if (!data || data <= hoje) return '';
   if (mes === estado.dados.periodo) return `Agendado: entra como a pagar no dia ${data.slice(8, 10)} e aparece nas Próximas contas.`;
-  if (entrada) return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: já conta na projeção, e o Claude inclui quando o mês abrir.`;
+  if (entrada) return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: já conta na projeção e entra sozinha quando o mês abrir.`;
   return `Fica para ${MESES_LONGOS[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: nada sai neste mês. Aparece no Mês, ao escolher o mês dela, e na projeção.`;
 }
 
@@ -2367,7 +2413,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
       ${sms.preAutorizacao ? `<p class="sms-repetido">${IC_ATENCAO}É só uma reserva no cartão: a cobrança de verdade chega em outro SMS. Lance só se ela não vier.</p>` : ''}
       ${repetido ? `<p class="sms-repetido">${IC_ATENCAO}${esc(repetido)} Confira antes de lançar.</p>` : ''}</div>` : ''}
     ${estorno || editar ? '' : abasLancar(tipo, { temCartao })}
-    ${mesNovo ? `<p class="nota">O painel ainda é de ${esc(mesBonito(d.periodoLabel) || d.periodo)}: ${tipo === 'cartao' ? `compras de agora vão para a fatura de ${proxNome}` : 'o que é do mês novo já conta no saldo e na projeção, e o Claude leva para o mês dele no fechamento'}.</p>` : ''}
+    ${mesNovo ? `<p class="nota">O painel ainda é de ${esc(mesBonito(d.periodoLabel) || d.periodo)}: ${tipo === 'cartao' ? `compras de agora vão para a fatura de ${proxNome}` : 'o que é do mês novo já conta no saldo e na projeção, e entra no mês dele quando ele abrir'}.</p>` : ''}
     <form id="formLanc">
       <label for="lValor">${tipo === 'cartao' && !estorno ? 'Valor total (R$)' : 'Valor (R$)'}</label>
       <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(preenchido.valor || '')}" required>
@@ -2393,6 +2439,8 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
       ${tipo === 'cartao' && !estorno ? `<label class="marcar" id="lPontualBox" hidden><input type="checkbox" id="lPontual"> <span>Compra pontual, não se repete <small>(fica fora do ritmo diário do cartão)</small></span></label>` : ''}
       <label for="lNota">Observação <small class="opcional">(opcional)</small></label>
       <textarea class="campo area-nota" id="lNota" rows="2" placeholder="Ex.: presente de aniversário do Rafael">${esc(preenchido.nota || '')}</textarea>
+      ${tipo === 'cartao' && !estorno ? `<label class="marcar" id="lOutroBox"><input type="checkbox" id="lOutro"${preenchido.quemPaga ? ' checked' : ''}> <span>Outra pessoa paga <small>(não ocupa a sua meta, e o que ela deve entra em "a receber")</small></span></label>
+      <div id="lQuemBox" hidden>${campoQuemPaga(preenchido.quemPaga)}</div>` : ''}
       <p class="erro" id="lErro"></p>
       <button class="btn prim" id="lOk">${editar ? 'Salvar e publicar' : estorno ? 'Lançar estorno e publicar' : 'Lançar e publicar'}</button>
       ${tipo === 'cartao' && !sms && !editar ? '<button type="button" class="link" id="lColar">Colar SMS do Itaú</button>' : ''}
@@ -2412,6 +2460,8 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
   const pontual = $f('#lPontualBox');
   const recBox = $f('#lRecBox');
   const proxBox = $f('#lProxBox');
+  const outro = $f('#lOutro'); // v14.1: a observação já diz? ("meu pai que vai pagar") o app marca sozinho, até alguém mexer
+  let mexeu = preenchido.quemPaga !== undefined;
   let forma = metodo;
   // o que já foi digitado, para redesenhar a folha (trocar de aba ou escolher a categoria)
   const estadoForm = () => ({
@@ -2427,6 +2477,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
     recorrente: !!$f('#lRec')?.checked,
     proxima: proxBox && !proxBox.hidden ? $f('#lProx').checked : undefined,
     nota: $f('#lNota').value,
+    quemPaga: outro && !outro.disabled ? (outro.checked ? $f('#lQuem').value.trim() || 'Outra pessoa' : quemPagaDaNota($f('#lNota').value) || preenchido.quemPaga ? '' : undefined) : undefined,
   });
   $f('.cat-rapidas')?.addEventListener('click', e => {
     const b = e.target.closest('[data-cat-rapida]');
@@ -2463,8 +2514,8 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
     if (nLim) {
       const pi = v > 0 ? parcelasItau(v, n) : null;
       const dt = dataEl.value, proxFat = prox || (dt && dt.slice(0, 7) > d.periodo);
-      const imp = pi && !editar && !mesNovo ? impactoNoLimite(estado.motor?.c, d.regras?.limiteSaudavelItau || 0, { nesta: n > 1 ? pi.primeira : v, proxima: proxFat, fechamento }) : null; // as outras parcelas a nota de cima já conta
-      nLim.textContent = imp ? textoImpacto(imp, { proxNome }) + textoCusto(custoNoPlano(estado.motor, livre, d, { valor: n > 1 ? pi.primeira : v, parcelas: n, parcela: pi.parcela, proxima: proxFat })) : '';
+      const imp = pi && !editar && !mesNovo ? impactoNoLimite(estado.motor?.c, limiteDoCartao(d), { nesta: n > 1 ? pi.primeira : v, proxima: proxFat, fechamento }) : null; // as outras parcelas a nota de cima já conta
+      nLim.textContent = imp && outro?.checked ? `Não ocupa a sua meta: ${$f('#lQuem').value.trim() || 'outra pessoa'} paga.` : imp ? textoImpacto(imp, { proxNome }) + textoCusto(custoNoPlano(estado.motor, livre, d, { valor: n > 1 ? pi.primeira : v, parcelas: n, parcela: pi.parcela, proxima: proxFat })) : '';
       nLim.hidden = !nLim.textContent;
       nLim.classList.toggle('passa', !!(imp && !imp.proxima && imp.passa > 0));
     }
@@ -2473,6 +2524,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
       if (recBox.hidden) $f('#lRec').checked = false;
     }
     const rec = !!$f('#lRec')?.checked;
+    if (outro) { $f('#lOutroBox').hidden = outro.disabled = rec; $f('#lQuemBox').hidden = rec || !outro.checked; }
     if (pontual) {
       const antes = pontual.hidden;
       pontual.hidden = rec || prox || !(v >= piso || n > 1);
@@ -2495,6 +2547,14 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
   };
   valor.oninput = atualizar;
   if (parc) parc.onchange = atualizar;
+  if (outro) {
+    outro.onchange = () => { mexeu = true; atualizar(); };
+    $f('#lQuem').oninput = () => { mexeu = true; atualizar(); };
+    $f('#lNota').addEventListener('input', () => {
+      const quem = !mexeu && quemPagaDaNota($f('#lNota').value);
+      if (quem) { outro.checked = true; $f('#lQuem').value = quem; atualizar(); }
+    });
+  }
   $f('#lRec')?.addEventListener('change', atualizar);
   $f('#lProx')?.addEventListener('change', atualizar);
   dataEl.addEventListener('change', atualizarData);
@@ -2519,7 +2579,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
       const n = estorno ? 1 : f.parcelas;
       const prox = !!f.proxima || f.data.slice(0, 7) > d.periodo;
       if (f.proxima && f.data < fimDoMes && !(fechouEm && fechouEm <= f.data)) lembrarFechamento(d.periodo, f.data);
-      if (mesNovo && f.data === ultimoDiaDe(hoje.slice(0, 7)) && horaBrasil() >= 18) throw new Error('Essa compra já é da fatura do mês que vem: feche o mês com o Claude antes de lançar.');
+      if (mesNovo && f.data === ultimoDiaDe(hoje.slice(0, 7)) && horaBrasil() >= 18) throw new Error('Essa compra já é da fatura do mês que vem: abra o mês novo no Hoje antes de lançar.');
       const rec = !estorno && f.recorrente;
       const p = !estorno && !rec && !!f.pontual;
       // depois de lançar: lembra a categoria da loja e marca o SMS como lançado
@@ -2539,7 +2599,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
         : `Cartão${prox ? ` (fatura de ${proxNome})` : ''}: ${nome} ${n > 1 ? `${n}x de ${brlTexto(Math.round((v / n) * 100) / 100)}` : brlTexto(v)}${rec ? ' · recorrente' : ''}`;
       const origem = editar ? preenchido.origem || 'app' : sms ? 'sms' : 'app';
       const base = x => (editar ? excluirCompra(comNova(x), editar, hojeBrasil()) : comNova(x));
-      return [x => lancarCartao(base(x), { valor: v, descricao: desc, cat: categoria, data: f.data, pontual: p, parcelas: n, estorno, recorrente: rec, proximaFatura: prox, nota: f.nota, origem }, hojeBrasil()), editar ? `Compra corrigida: ${nome} ${brlTexto(v)}` : rotulo, editar ? null : depois];
+      return [x => lancarCartao(base(x), { valor: v, descricao: desc, cat: categoria, data: f.data, pontual: p, parcelas: n, estorno, recorrente: rec, proximaFatura: prox, nota: f.nota, origem, quemPaga: f.quemPaga }, hojeBrasil()), editar ? `Compra corrigida: ${nome} ${brlTexto(v)}` : rotulo, editar ? null : depois];
     }
     const n = f.parcelas;
     return [x => lancarPix(comNova(x), { valor: v, descricao: desc, categoria, data: f.data, metodo: forma, nota: f.nota, parcelas: n, recorrente: f.recorrente }, hojeBrasil()),
@@ -2566,7 +2626,49 @@ async function conferirServidor() {
     } catch { /* sem rede: fica o que o aparelho já sabia */ }
   }
   if (!DEMO && estado.github && semPedir) guardarHistorico();
-  return buscarRascunhos();
+  await buscarRascunhos();
+  if (!DEMO && estado.github && semPedir) await virarSozinho();
+}
+
+// ---------- v14.0: o mês vira no app (virada.js) ----------
+// Nada ficou aberto no mês que acabou: vira sozinho ao abrir o app. Ficou (quase sempre o salário do dia 31): o Hoje mostra
+// "Abrir janeiro" e a folha confere tudo de uma vez. Rascunho do Claude esperando entra antes; mês desfeito não vira de novo.
+async function virarSozinho() {
+  const d = estado.dados;
+  if (!d || !(hojeBrasil().slice(0, 7) > d.periodo) || estado.rascunhos || pendentesDaVirada(d).length) return;
+  if ((await banco.ler('viradaDesfeita').catch(() => null)) === d.periodo) return;
+  await virar([]).catch(e => console.warn('Virada do mês:', e));
+}
+async function virar(foram) {
+  const hoje = hojeBrasil(), nome = ym => MESES_LONGOS[Number(ym.slice(5)) - 1], de = estado.dados.periodo;
+  await aplicarLancamento((cf, cart) => {
+    if (cf.periodo !== de) throw new Error(`${maiuscula(nome(cf.periodo))} já está aberto: outro aparelho virou o mês.`);
+    const r = virarMes(cf, cart, hoje, foram);
+    return { ...r, cf: conciliar(r.cf, r.cart).cf, virada: true }; // os dividendos previstos já entram, no mesmo Desfazer
+  }, `${maiuscula(nome(de))} fechado, ${nome(somaMeses(de, 1))} aberto`);
+}
+const maiuscula = t => t[0].toUpperCase() + t.slice(1);
+async function abrirVirada() {
+  if (!podeLancar()) return;
+  if (estado.rascunhos) { aviso('O Claude deixou mudanças prontas: aplique ou descarte antes de abrir o mês novo.'); return abrirFechamentoPronto(); }
+  const d = estado.dados, hoje = hojeBrasil(), de = MESES_LONGOS[Number(d.periodo.slice(5)) - 1], para = MESES_LONGOS[Number(d.periodo.slice(5)) % 12];
+  if (!(hoje.slice(0, 7) > d.periodo)) return;
+  const itens = pendentesDaVirada(d), base = caixaHoje({ ...d, entradasFuturasApp: [], parcelamentosExternos: [] }, hoje);
+  const folha = abrirFolha(`
+    <h2>Abrir ${esc(para)}</h2>
+    <p class="meta">${esc(maiuscula(de))} acabou${itens.length ? '. Falta conferir o que ainda estava aberto: o que ficar marcado conta como feito no dia; o que você desmarcar passa para o mês novo, ainda por acertar.' : ' e tudo já foi conferido.'}</p>
+    ${itens.length ? `<div class="meta-ativos">${itens.map((x, i) => `<label class="marcar"><input type="checkbox" data-virada="${i}"${x.foi ? ' checked' : ''}><span>${esc(x.descricao)}<small>${x.entra ? 'entra' : 'sai'} ${esc(brlTexto(x.valor))}${x.dia ? ` · dia ${x.dia}` : ''}</small></span></label>`).join('')}</div>` : ''}
+    <p class="nota">Na conta no fim de ${esc(de)}: <b id="viradaSaldo"></b>. Confira com o banco.</p>
+    <button type="button" class="btn prim" id="viradaOk">Fechar ${esc(de)} e abrir ${esc(para)}</button>
+    <p class="nota">O app monta ${esc(para)} com o salário, as contas de sempre, as parcelas e a fatura a pagar. Dá para desfazer.</p>`);
+  const marcados = () => itens.filter((_, i) => folha.querySelector(`[data-virada="${i}"]`).checked);
+  const saldo = () => { folha.querySelector('#viradaSaldo').textContent = brlTexto(marcados().reduce((s, x) => s + (x.entra ? x.valor : -x.valor), base)); };
+  folha.querySelectorAll('[data-virada]').forEach(c => { c.onchange = saldo; });
+  saldo();
+  folha.querySelector('#viradaOk').onclick = async e => {
+    e.currentTarget.disabled = true;
+    try { await virar(marcados().map(x => `${x.lista}|${x.id}`)); fecharFolha(); } catch (err) { fecharFolha(); aviso(err.message, { erro: true, fixo: true }); }
+  };
 }
 
 async function buscarRascunhos({ forcar = false } = {}) {
@@ -2602,6 +2704,14 @@ async function abrirFechamentoPronto() {
     const lancado = () => { const ja = new Set((base?.atualizacoes || []).map(a => JSON.stringify(a))); return (local?.atualizacoes || []).filter(a => !ja.has(JSON.stringify(a))).map(a => String(a.acao || '').replace(/^\[app\]\s*/, '')).filter(Boolean); };
     if (!depois || !base || !local || (k === 'caixa' && base.periodo !== dados.periodo)) { prep[k] = { dados, perde: depois ? (base && local ? lancado() : []) : null }; continue; }
     prep[k] = { dados: juntarTres(base, local, dados, k).dados, juntou: true };
+  }
+  // v14.0: o mês virou no app depois que o Claude preparou: aplicar voltaria o caixa para o mês que já fechou
+  if (prep.caixa && prep.caixa.dados.periodo < estado.dados.periodo) {
+    if (await confirmar({ titulo: 'Estas mudanças são do mês passado', texto: 'O Claude preparou antes de o mês virar no app, então aplicar desfaria o mês novo. Descarte e peça de novo a ele.', sim: 'Descartar', perigo: true })) {
+      for (const k of partes) await conectorPedido('rascunho', { acao: 'apagar', arquivo: k }).catch(() => {});
+      await buscarRascunhos({ forcar: true });
+    }
+    return;
   }
   const bloco = k => {
     const x = r[k], c = x.conferencia || {};
@@ -2784,7 +2894,7 @@ function explicarCalculado(nome) {
   abrirFolha(`
     <h2>${esc(nome || 'Item da agenda')}</h2>
     <p class="texto">Esse valor o app calcula sozinho — não é uma conta guardada, por isso não dá para editar nem excluir aqui.</p>
-    <p class="texto">Para mudar ou tirar, peça ao Claude no próximo fechamento do mês (menu → Levar para o Claude).</p>`);
+    <p class="texto">Para mudar ou tirar, peça ao Claude (menu → Levar para o Claude).</p>`);
 }
 
 // v11.8: o que está na conta como o banco mostra — o caixa do app mais o aporte que o banco ainda não tirou
@@ -2812,7 +2922,7 @@ function abrirConferirBanco() {
     const v = lerValor(campo.value);
     const d = Number.isFinite(v) ? Math.round((v - app) * 100) / 100 : NaN;
     ok.disabled = !(Math.abs(d) >= 0.05);
-    dif.textContent = !Number.isFinite(d) ? '' : Math.abs(d) < 0.05 ? 'Bate com o app. Nada a ajustar.' : `Diferença: ${d > 0 ? 'entrada' : 'saída'} de ${brlTexto(Math.abs(d))} hoje. No fechamento, o Claude acha a origem.`;
+    dif.textContent = !Number.isFinite(d) ? '' : Math.abs(d) < 0.05 ? 'Bate com o app. Nada a ajustar.' : `Diferença: ${d > 0 ? 'entrada' : 'saída'} de ${brlTexto(Math.abs(d))} hoje. Na revisão do mês, o Claude acha a origem.`;
   });
   ligarFormLanc(folha, () => {
     const saldo = lerValor(campo.value);
@@ -2915,16 +3025,18 @@ function abrirCompra(indice) {
   const alvo = { indice, descricao: r.descricao, valor: r.valor };
   const folha = abrirFolha(`
     <h2>${esc(r.descricao)}</h2>
-    <p class="meta">${esc([dataCurta(r.data), nomeCategoria(r.cat), n > 1 ? `${n}x de ${brlTexto(r.valor)} (total ${brlTexto(total)})` : brlTexto(Math.abs(r.valor)), r.valor < 0 ? 'estorno' : '', r.recorrente ? 'cobrança recorrente' : '', r.proximaFatura ? 'fatura seguinte' : '', r.origem === 'sms' ? 'lançada pelo SMS' : ''].filter(Boolean).join(' · '))}</p>
+    <p class="meta">${esc([dataCurta(r.data), nomeCategoria(r.cat), n > 1 ? `${n}x de ${brlTexto(r.valor)} (total ${brlTexto(total)})` : brlTexto(Math.abs(r.valor)), r.valor < 0 ? 'estorno' : '', r.recorrente ? 'cobrança recorrente' : '', r.proximaFatura ? 'fatura seguinte' : '', r.quemPaga ? `${r.quemPaga} paga` : '', r.origem === 'sms' ? 'lançada pelo SMS' : ''].filter(Boolean).join(' · '))}</p>
     ${r.nota ? `<p class="meta">Obs.: ${esc(r.nota)}</p>` : ''}
     ${r.valor < 0 ? '' : '<button type="button" class="btn prim" id="cEditar">Editar</button>'}
     ${n > 1 && r.valor > 0 ? '<button type="button" class="btn" id="cParcela">Mudar o valor de uma parcela</button>' : ''}
+    ${r.valor > 0 && !r.recorrente ? `<button type="button" class="btn" id="cQuem">${r.quemPaga ? `Quem paga: ${esc(r.quemPaga)}` : 'Outra pessoa paga'}</button>` : ''}
     <button type="button" class="btn perigo" id="cExcluir">Excluir esta compra</button>
     <p class="erro" id="cErro"></p>`);
   folha.querySelector('#cEditar')?.addEventListener('click', () => abrirLancar('cartao', {
     editar: alvo, origem: r.origem, valor: virgula(total.toFixed(2)), desc: r.descricao, cat: r.cat, data: r.data, parcelas: n,
-    recorrente: !!r.recorrente, proxima: !!r.proximaFatura, pontual: undefined, nota: r.nota || '',
+    recorrente: !!r.recorrente, proxima: !!r.proximaFatura, pontual: undefined, nota: r.nota || '', quemPaga: r.quemPaga ?? (quemPagaDaNota(r.nota) || undefined),
   }));
+  folha.querySelector('#cQuem')?.addEventListener('click', () => abrirQuemPaga(r.descricao, r.quemPaga ?? quemPagaDaNota(r.nota), pessoa => ({ compras: [{ ...alvo, pessoa }] }), n > 1));
   folha.querySelector('#cParcela')?.addEventListener('click', () => abrirParcelaCompra(r, alvo, n));
   folha.querySelector('#cExcluir').onclick = async e => {
     const botao = e.currentTarget;
@@ -3108,7 +3220,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '13.1.0';
+const VERSAO_PROJETO = '14.1.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
@@ -3184,14 +3296,14 @@ async function abrirConector() {
     </ol>`;
   folha.innerHTML = `<div class="alca"></div><h2 id="folhaTitulo">Claude direto (conector)</h2>
     ${st.erro ? `<p class="erro">${esc(st.erro)}</p>` : st.ligado ? `
-      <p class="meta"><b>Ligado</b> desde ${esc(dataCurta(st.em.slice(0, 10)))}. O Claude lê o caixa e a carteira por aqui e grava plano, análises, fichas, estratégia, meta de alocação, análise de mercado, orçamentos e valores conhecidos. Valores, posições e o mês continuam só no app e no fechamento.</p>
+      <p class="meta"><b>Ligado</b> desde ${esc(dataCurta(st.em.slice(0, 10)))}. O Claude lê o caixa e a carteira por aqui e grava plano, análises, fichas, estratégia, meta de alocação, análise de mercado, orçamentos e valores conhecidos. O mês quem vira é o app; ajuste de valor ou posição chega como rascunho, para você aplicar.</p>
       <button type="button" class="btn prim" id="cnCopiar">Copiar o endereço do conector</button>
       <details class="dobra"><summary><span>Como pôr no claude.ai</span></summary>${passos}</details>
       <p class="nota">O endereço é a senha do conector: quem tiver o link lê os dados. Não mande para ninguém.</p>
       <button type="button" class="btn" id="cnLigar">Ligar de novo (token do GitHub novo)</button>
       <button type="button" class="btn" id="cnNovoLink">Trocar o endereço (se o link vazou)</button>
       <button type="button" class="btn perigo" id="cnDesligar">Desligar o Claude</button>` : `
-      <p class="meta">Com o conector, o Claude lê o caixa e a carteira direto do Lastro e grava plano, análises e fichas sem você baixar, anexar ou importar nada. O fechamento do mês continua com os arquivos.</p>
+      <p class="meta">Com o conector, o Claude lê o caixa e a carteira direto do Lastro e grava plano, análises e fichas sem você baixar, anexar ou importar nada.</p>
       <p class="nota"><b>O que muda na segurança:</b> para o Claude ler, a chave da família fica guardada no servidor do Lastro (hoje ela só existe nos celulares). "Desligar o Claude" apaga a chave de lá na hora.</p>
       <button type="button" class="btn prim" id="cnLigar">Ligar o Claude</button>`}`;
   const copiar = async url => {
@@ -3409,8 +3521,10 @@ function abrirParcelamento(i, rascunho = null) {
       <button class="btn prim" id="lOk">Salvar e publicar</button>
     </form>
     ${p.ultimaParcela > estado.dados.periodo ? '<button type="button" class="btn" id="pAntecipar">Antecipei no app do banco</button>' : ''}
+    <button type="button" class="btn" id="pQuem">${p.quemPaga ? `Quem paga: ${esc(p.quemPaga)}` : 'Outra pessoa paga'}</button>
     <button type="button" class="btn perigo" id="pExcluir">Já quitei / não existe mais</button>`);
   const $p = s2 => folha.querySelector(s2);
+  $p('#pQuem').onclick = () => abrirQuemPaga(lojaP, p.quemPaga, pessoa => ({ parcelamento: { indice: i, itemAntes: p.item, pessoa } }), true);
   if ($p('#pAntecipar')) $p('#pAntecipar').onclick = () => abrirAntecipei(i);
   const fim = () => {
     const a = Number($p('#pAtual').value), tt = Number($p('#pTotal').value);
@@ -3653,6 +3767,7 @@ async function desfazerUltimo() {
   } catch {
     return aviso('Não dá para desfazer: a senha da família mudou depois desse lançamento.', { erro: true, fixo: true });
   }
+  try { const p = extrairDados(conteudo.html).periodo; if (p < estado.dados.periodo) await banco.gravar('viradaDesfeita', p); } catch { /* sem dados */ }
   fecharFolha();
   aviso({ titulo: `Desfazendo: ${reg.rotulo}`, detalhe: 'Salvando…' }, { tom: 'carregando', barra: true });
   if (conteudoCart) await guardarCarteira(conteudoCart);
@@ -3783,7 +3898,7 @@ async function iniciar() {
     banco.ler('lembretes'), digitalDisponivel(), banco.ler('avisos'), banco.ler('categoriasApp'),
   ]);
   estado.publicacao = await banco.ler('publicacao').catch(() => null);
-  [estado.orcamentosCopia, estado.metasCopia, estado.fechamento, estado.descricoes, estado.fechamentoCartao, estado.binance, estado.fichasCopia] = await Promise.all(['orcamentosCopia', 'metasCopia', 'fechamento', 'descricoes', 'fechamentoCartao', 'binance', 'fichasCopia'].map(k => banco.ler(k).catch(() => null)));
+  [estado.orcamentosCopia, estado.metasCopia, estado.descricoes, estado.fechamentoCartao, estado.binance, estado.fichasCopia] = await Promise.all(['orcamentosCopia', 'metasCopia', 'descricoes', 'fechamentoCartao', 'binance', 'fichasCopia'].map(k => banco.ler(k).catch(() => null)));
   estado.binance = !!estado.binance;
   estado.pluggy = !!(await banco.ler('pluggy').catch(() => null));
   estado.github = !!github;
@@ -3863,7 +3978,7 @@ configurarTelaCategorias({ estado, aplicarLancamento }); // app/telaCategorias.j
 configurarAparelho({ erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGithub, renderizarApp, VERSAO_APP }); // app/aparelho.js: o que ele usa do app.js
 configurarAjuda({ estado, irDaFolha, abrirExtrato, abrirItemExtrato, abrirConfigGithub, VERSAO_APP }); // app/ajuda.js: o que ele usa do app.js
 configurarFerramentas({ podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, trazerMaisNova, esperarPainel, ultimoDiaDe, mesAnterior }); // app/ferramentas.js: o que ele usa do app.js
-configurarLancar({ ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms, mesSeguinte }); // app/lancar.js: o que ele usa do app.js
-configurarClaude({ estado, escolherArquivo, ultimoDiaDe, MESES_LONGOS, abrirLancar, buscarRascunhos, alertasDoPlano, desfazerUltimo }); // app/claude.js: o que ele usa do app.js
+configurarLancar({ ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms }); // app/lancar.js: o que ele usa do app.js
+configurarClaude({ estado, escolherArquivo, MESES_LONGOS, abrirLancar, alertasDoPlano, desfazerUltimo, aplicarLancamento }); // app/claude.js: o que ele usa do app.js
 ligarEscolhas();
 iniciar();

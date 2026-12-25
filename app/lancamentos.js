@@ -23,6 +23,7 @@ export function parcelasItau(valor, n) {
 }
 import { brlTexto as brl } from './formato.js';
 import { faturaCartao } from './motor.js';
+import { espelharDeOutros } from './cartao.js';
 const ddmm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -136,7 +137,7 @@ export function marcarPago(dados, { lista, id, valor, data }, hoje) {
 //   (que o painel já soma na fatura seguinte), sem mexer na fatura deste mês.
 // A categoria casa pelo catálogo (categorias.js): "Supermarket" soma em "Mercado", se for a que existe.
 // A data pode ser do mês anterior: o ciclo do cartão atravessa a virada do mês.
-export function lancarCartao(dados, { valor, descricao, cat, data, pontual = false, parcelas = 1, estorno = false, recorrente = false, proximaFatura = false, nota = '', origem = 'app' }, hoje) {
+export function lancarCartao(dados, { valor, descricao, cat, data, pontual = false, parcelas = 1, estorno = false, recorrente = false, proximaFatura = false, nota = '', origem = 'app', quemPaga }, hoje) {
   const d = structuredClone(dados);
   validar(d, hoje, { cartao: true, proximoMes: true });
   conferirValor(valor);
@@ -150,6 +151,7 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
   if (recorrente && (n > 1 || estorno)) throw new Error('Cobrança recorrente é sempre à vista.');
   const desc = String(descricao || '').trim() || nome;
   const obs = String(nota || '').trim();
+  const deQuem = quemPaga === undefined || recorrente ? {} : { quemPaga: String(quemPaga).trim() }; // v14.1: outra pessoa paga (cartao.js); '' = sou eu
   const { parcela, primeira } = parcelasItau(valor, n);
   const it = cartaoDo(d);
   const fonte = origem === 'sms' ? ' (SMS)' : '';
@@ -169,6 +171,7 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
         ultimaParcela: somaMeses(ciclo, n - 1),
         saiDaFaturaA_partir_de: somaMeses(ciclo, n),
         cat: nome,
+        ...deQuem,
       });
     } else if (recorrente) {
       // v13.1: a recorrente que começa na fatura seguinte fica fora desta (antes virava compra avulsa ou era recusada)
@@ -177,7 +180,7 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
       d.faturaProximoCiclo.comprasNovas ||= [];
       d.faturaProximoCiclo.comprasNovas.push({ data, descricao: desc, valor: estorno ? -valor : valor, cat: nome, origem, ...(obs ? { nota: obs } : {}) });
     }
-    (it.lancamentosApp ||= []).push({ data, descricao: desc, valor: estorno ? -valor : primeira, cat: nome, origem, proximaFatura: ciclo, ...(recorrente ? { recorrente: true } : {}), ...(n > 1 ? { parcelas: `1/${n} de ${brl(valor)}` } : {}), ...(obs ? { nota: obs } : {}) });
+    (it.lancamentosApp ||= []).push({ data, descricao: desc, valor: estorno ? -valor : primeira, cat: nome, origem, proximaFatura: ciclo, ...(recorrente ? { recorrente: true } : {}), ...(n > 1 ? { parcelas: `1/${n} de ${brl(valor)}` } : {}), ...(obs ? { nota: obs } : {}), ...deQuem });
     const [a, m] = ciclo.split('-').map(Number);
     return registrar(d, hoje, comNota(`Cartão${fonte} → fatura de ${MESES[m - 1]}/${a} (depois do fechamento): ${desc} ${estorno ? `−${brl(valor)}` : n > 1 ? `${n}x de ${brl(parcela)}` : brl(valor)} em ${nome}${recorrente ? ' (recorrente, todo mês)' : ''}, ${ddmm(data)}.`));
   }
@@ -200,7 +203,7 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
   comp.gastoLivre = centavos(it.valor - (comp.parcelas || 0) - agendado);
   it.atualizadoDia = Math.max(it.atualizadoDia || 0, hoje.slice(0, 7) > d.periodo ? diasDo(d.periodo) : diaDe(hoje));
   const categoria = igual ? igual.cat : nome;
-  const registro = { data, descricao: desc, valor: estorno ? -valor : primeira, cat: categoria, origem };
+  const registro = { data, descricao: desc, valor: estorno ? -valor : primeira, cat: categoria, origem, ...deQuem };
   if (n > 1) registro.parcelas = `1/${n} de ${brl(valor)}`;
   if (recorrente) registro.recorrente = true;
   if (obs) registro.nota = obs;
@@ -213,6 +216,7 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
       ultimaParcela: somaMeses(d.periodo, n - 1),
       saiDaFaturaA_partir_de: somaMeses(d.periodo, n),
       cat: categoria,
+      ...deQuem,
     });
   }
   if (pontual && !estorno && !recorrente) (it.pontuaisGrandes ||= []).push({ descricao: n > 1 ? `${desc} ${n}x — 1ª parcela (total ${brl(valor)})` : desc, valor: primeira, dia, nota: obs || 'Compra pontual lançada pelo app.' });
@@ -715,7 +719,7 @@ export function novoItem(dados, { tipo, descricao, valor, dia, data = null, pago
       if (tickerDividendo(desc)) throw new Error('Dividendo se lança em Investimentos (ele entra também na carteira).');
       const cat = String(categoria || '').trim() || 'extraordinaria';
       (d.entradasFuturasApp ||= []).push({ id: `rec-fut-app-${agora}`, mes, dia: diaDe(data), descricao: desc, valor: centavos(valor), categoria: cat, ...(feitoEm ? { feitoEm } : {}), origem: 'app' });
-      return registrar(d, hoje, `Entrada ${feitoEm ? 'recebida, do mês de' : 'agendada para'} ${MESES[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: ${desc} ${brl(valor)}, dia ${diaDe(data)} — incluir em receitas quando o mês abrir.`);
+      return registrar(d, hoje, `Entrada ${feitoEm ? 'recebida, do mês de' : 'agendada para'} ${MESES[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: ${desc} ${brl(valor)}, dia ${diaDe(data)}: entra quando o mês abrir.`);
     }
     const cat = categoriaDeConta(String(categoria || '').trim(), listaDe(d));
     if (!cat) throw new Error('Escolha a categoria.');
@@ -868,7 +872,7 @@ export function acertarComBanco(dados, { saldo, aLiquidar = 0 }, hoje, agora = D
   const dif = centavos(saldo - caixa);
   if (Math.abs(dif) < 0.05) throw new Error('O caixa já bate com o banco.');
   const d = novoItem(d0, { tipo: dif > 0 ? 'receita' : 'despesa', descricao: 'Ajuste com o saldo do banco', valor: Math.abs(dif), data: hoje, pago: true, categoria: dif > 0 ? 'extraordinaria' : 'Others', nota: `Banco ${brl(saldo)} × painel ${brl(caixa)}.` }, hoje, agora);
-  (d.reconciliacoes ||= []).push({ data: hoje, saldoBanco: centavos(saldo), saldoPainel: caixa, diferenca: dif, tratamento: `Diferença lançada pelo app Lastro como ${dif > 0 ? 'entrada' : 'saída'} de hoje — o agente deve achar a origem no fechamento.` });
+  (d.reconciliacoes ||= []).push({ data: hoje, saldoBanco: centavos(saldo), saldoPainel: caixa, diferenca: dif, tratamento: `Diferença lançada pelo app Lastro como ${dif > 0 ? 'entrada' : 'saída'} de hoje — o Claude deve achar a origem na revisão do mês.` });
   return d;
 }
 
@@ -980,6 +984,45 @@ export function excluirCompra(dados, { indice, descricao, valor }, hoje) {
   return registrar(d, hoje, `Compra no cartão excluída: ${r.descricao} ${r.valor < 0 ? `−${brl(-r.valor)}` : brl(r.valor)}${n > 1 ? ` (parcela 1/${n})` : ''} em ${r.cat}, ${ddmm(r.data)}.`);
 }
 
+// v14.1: quem paga uma compra (ou um parcelamento) do cartão. Vale para a compra inteira, com todas as parcelas, como a
+// categoria. pessoa '' = sou eu. A entrada a receber é refeita sozinha (espelharDeOutros, cartao.js).
+export function marcarQuemPaga(dados, { compras = [], parcelamento = null }, hoje) {
+  const d = structuredClone(dados);
+  validar(d, hoje, { cartao: true, proximoMes: true });
+  const it = cartaoDo(d), feitas = [];
+  for (const { indice, descricao, valor, pessoa } of compras) {
+    const r = it.lancamentosApp?.[indice], quem = String(pessoa || '').trim();
+    if (!r || r.descricao !== descricao || !mesmoValor(r.valor, valor)) throw new Error('Essa compra não está mais no painel — busque a atualização.');
+    r.quemPaga = quem;
+    const n = Number(String(r.parcelas || '').match(/^1\/(\d+)/)?.[1]) || 1;
+    const p = n > 1 && (it.parcelamentos || []).find(x => String(x.item).startsWith(`${r.descricao} (compra ${ddmm(r.data)}, ${n}x)`));
+    if (p) p.quemPaga = quem;
+    feitas.push([r.descricao, quem]);
+  }
+  if (parcelamento) {
+    const { p } = achaParcelamento(d, parcelamento.indice, parcelamento.itemAntes), quem = String(parcelamento.pessoa || '').trim();
+    p.quemPaga = quem;
+    const [, loja, dia, n] = String(p.item).match(/^(.*) \(compra (\d\d\/\d\d), (\d+)x\)/) || [];
+    const r = loja && (it.lancamentosApp || []).find(x => x.descricao === loja && ddmm(x.data) === dia && String(x.parcelas || '').startsWith(`1/${n} `));
+    if (r) r.quemPaga = quem;
+    feitas.push([loja || String(p.item).split(' — ')[0], quem]);
+  }
+  return registrar(d, hoje, `Quem paga: ${feitas.map(([loja, quem]) => `${loja}, ${quem || 'eu'}`).join('; ')}.`);
+}
+// O que a outra pessoa pagou antes de a fatura vencer: entra na conta agora e sai do que falta receber
+export function receberDeOutros(dados, { id, valor, data }, hoje, agora = Date.now()) {
+  const d = structuredClone(espelharDeOutros(dados));
+  validar(d, hoje);
+  conferirValor(valor);
+  const e = (d.entradasFuturasApp || []).find(x => x.id === id);
+  if (!e?.faturaDe) throw new Error('Essa entrada não está mais no painel — busque a atualização.');
+  if (data > hoje) throw new Error('A data não pode ser depois de hoje.');
+  if (data.slice(0, 7) !== d.periodo) { // mês virado e ainda não aberto: a entrada já é do mês novo
+    Object.assign(e, { feitoEm: hoje, dia: diaDe(data), valor: centavos(valor) });
+  } else (d.receitas ||= []).push({ id: `rec-app-${agora}`, descricao: e.descricao, categoria: 'extraordinaria', valor: centavos(valor), dia: diaDe(data), status: 'confirmado', origem: 'app', confirmadoApp: hoje, quemPaga: e.quemPaga, faturaDe: e.faturaDe });
+  return registrar(d, hoje, `Recebido: ${e.descricao} ${brl(valor)}, ${ddmm(data)}.`);
+}
+
 // v9.30 (pedido do Bruno): numa compra parcelada lançada pelo app, mudar o valor de UMA parcela sem mexer no total.
 // alcance: 'mes' = só a parcela desta fatura; 'todos' = esta e as próximas; 'proximos' = só as próximas (o parcelamento).
 // Compra que caiu na fatura seguinte só tem o parcelamento: lá a parcela muda para todas ('todos').
@@ -1062,12 +1105,20 @@ export function conhecidosNaProjecao(dados) {
   // das férias, virava o de todos os meses. Só não vale o que tem data de edição de um mês que já passou.
   const futuro = (it, k) => it.valorBaseFuturo === undefined && seRepete(k, it) && (it.valorProximos !== undefined
     || (it.valorBase !== undefined && (it.puladoApp === dados.periodo || !it.editadoApp || String(it.editadoApp) >= dados.periodo)));
+  // v14.0: o dia que vale depois deste mês (o de um mês só fica em diaBase; o novo, em diaProximos) e a conta que só começa
+  // num mês à frente (comecaEm): antes a projeção usava o dia em que foi paga e já cobrava a conta no mês seguinte
+  const outroDia = (it, k) => seRepete(k, it) && (it.diaProximos ?? it.diaBase ?? it.dia) !== it.dia;
+  const depois = it => it.comecaEm > somaMeses(dados.periodo, 1);
   const fecha = dados.cartaoFechaDia === undefined ? diaQueFecha(dados) : null; // o motor lê cartaoFechaDia
   const grandes = gastosNaProjecao(dados);
-  if (!l.length && !fecha && !grandes.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(it => futuro(it, k)))) return dados;
+  if (!l.length && !fecha && !grandes.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(it => futuro(it, k) || outroDia(it, k) || depois(it)))) return dados;
   const d = structuredClone(dados);
   if (fecha) d.cartaoFechaDia = fecha;
   if (grandes.length) d.parcelamentosExternos = [...(d.parcelamentosExternos || []), ...grandes];
+  for (const k of LISTAS_PROJECAO) for (const it of d[k] || []) {
+    if (outroDia(it, k)) it.diaBaseFuturo = it.diaProximos ?? it.diaBase;
+    if (depois(it)) for (let m = somaMeses(d.periodo, 1); m < it.comecaEm; m = somaMeses(m, 1)) (it.pularMeses ||= []).push(m);
+  }
   for (const k of LISTAS_PROJECAO) for (const it of d[k] || []) if (futuro(it, k)) it.valorBaseFuturo = centavos(Math.abs(it.valorProximos ?? it.valorBase));
   for (const v of l) {
     const it = (d[v.lista] || []).find(x => x.id === v.id);
@@ -1298,6 +1349,7 @@ export function excluirEntradaFutura(dados, { id }, hoje) {
   validar(d, hoje);
   const e = (d.entradasFuturasApp || []).find(x => x.id === id);
   if (!e) throw new Error('Essa entrada não está mais no painel — busque a atualização.');
+  if (e.faturaDe) throw new Error(`Ela vem das compras do cartão marcadas como ${e.quemPaga}: tire a marca na compra e a entrada some.`);
   d.entradasFuturasApp = d.entradasFuturasApp.filter(x => x !== e);
   return registrar(d, hoje, `Entrada agendada tirada: ${e.descricao} (${e.mes}).`);
 }
