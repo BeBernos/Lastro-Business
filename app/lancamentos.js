@@ -10,7 +10,7 @@
 //   `confirmadoApp` nos itens pagos e `var-itau.lancamentosApp` nas compras (para o agente conferir
 //   com a fatura real no fechamento do mês).
 
-import { acharCategoria, categoriaDeConta, categoriasAtivas, GRUPOS, ICONES, listaDoPainel, mesmaCategoria, nomeLoja, norm } from './categorias.js';
+import { acharCategoria, categoriaDeConta, categoriasAtivas, ehProvisoriaDe, GRUPOS, ICONES, listaDoPainel, mesmaCategoria, nomeLoja, norm } from './categorias.js';
 
 export const LISTAS_PAGAVEIS = ['receitas', 'despesasFixas', 'despesasVariaveis', 'obrigacoesCaixa'];
 
@@ -22,6 +22,7 @@ export function parcelasItau(valor, n) {
   return { parcela, primeira: centavos(valor - parcela * (n - 1)) };
 }
 import { brlTexto as brl } from './formato.js';
+import { faturaCartao } from './motor.js';
 const ddmm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -141,10 +142,7 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
   conferirValor(valor);
   conferirDataCartao(data, hoje);
   // mês virou e o agente ainda não fechou: compra deste mês novo é da fatura seguinte
-  if (data.slice(0, 7) > d.periodo) {
-    if (recorrente) throw new Error('Cadastre a recorrente depois de fechar o mês com o agente.');
-    proximaFatura = true;
-  }
+  if (data.slice(0, 7) > d.periodo) proximaFatura = true;
   const nome = String(cat || '').trim();
   if (!nome) throw new Error('Escolha a categoria.');
   const n = Math.max(1, Math.floor(Number(parcelas) || 1));
@@ -172,13 +170,16 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
         saiDaFaturaA_partir_de: somaMeses(ciclo, n),
         cat: nome,
       });
+    } else if (recorrente) {
+      // v13.1: a recorrente que começa na fatura seguinte fica fora desta (antes virava compra avulsa ou era recusada)
+      (it.assinaturas ||= []).push({ nome: desc, valor: centavos(valor), dia: diaDe(data), origem, cat: nome, foraDoMes: d.periodo, desde: ciclo, ...(obs ? { nota: obs } : {}) });
     } else {
       d.faturaProximoCiclo.comprasNovas ||= [];
       d.faturaProximoCiclo.comprasNovas.push({ data, descricao: desc, valor: estorno ? -valor : valor, cat: nome, origem, ...(obs ? { nota: obs } : {}) });
     }
-    (it.lancamentosApp ||= []).push({ data, descricao: desc, valor: estorno ? -valor : primeira, cat: nome, origem, proximaFatura: ciclo, ...(n > 1 ? { parcelas: `1/${n} de ${brl(valor)}` } : {}), ...(obs ? { nota: obs } : {}) });
+    (it.lancamentosApp ||= []).push({ data, descricao: desc, valor: estorno ? -valor : primeira, cat: nome, origem, proximaFatura: ciclo, ...(recorrente ? { recorrente: true } : {}), ...(n > 1 ? { parcelas: `1/${n} de ${brl(valor)}` } : {}), ...(obs ? { nota: obs } : {}) });
     const [a, m] = ciclo.split('-').map(Number);
-    return registrar(d, hoje, comNota(`Cartão${fonte} → fatura de ${MESES[m - 1]}/${a} (depois do fechamento): ${desc} ${estorno ? `−${brl(valor)}` : n > 1 ? `${n}x de ${brl(parcela)}` : brl(valor)} em ${nome}, ${ddmm(data)}.`));
+    return registrar(d, hoje, comNota(`Cartão${fonte} → fatura de ${MESES[m - 1]}/${a} (depois do fechamento): ${desc} ${estorno ? `−${brl(valor)}` : n > 1 ? `${n}x de ${brl(parcela)}` : brl(valor)} em ${nome}${recorrente ? ' (recorrente, todo mês)' : ''}, ${ddmm(data)}.`));
   }
 
   const igual = it.categorias.find(c => mesmaCategoria(c.cat, nome, listaDe(d)));
@@ -192,12 +193,12 @@ export function lancarCartao(dados, { valor, descricao, cat, data, pontual = fal
   // dia 1 para compra fora do mês do painel (fim do mês passado, já neste ciclo), como o agente faz
   const dia = data.slice(0, 7) === d.periodo ? diaDe(data) : 1;
   // v9.6: a recorrente e o parcelamento levam a categoria (antes ficavam "sem categoria" nas próximas faturas)
-  if (recorrente) (it.assinaturas ||= []).push({ nome: desc, valor: centavos(valor), dia, origem, cat: igual ? igual.cat : nome, ...(obs ? { nota: obs } : {}) });
+  if (recorrente) (it.assinaturas ||= []).push({ nome: desc, valor: centavos(valor), dia, origem, cat: igual ? igual.cat : nome, desde: d.periodo, ...(obs ? { nota: obs } : {}) });
   const comp = (it.composicao ||= {});
   const agendado = (it.assinaturas || []).length ? it.assinaturas.filter(a => cobradaNoMes(a, d.periodo)).reduce((s, a) => s + a.valor, 0) : (comp.agendado || 0);
   if (recorrente) comp.agendado = centavos(agendado);
   comp.gastoLivre = centavos(it.valor - (comp.parcelas || 0) - agendado);
-  it.atualizadoDia = Math.max(it.atualizadoDia || 0, diaDe(hoje));
+  it.atualizadoDia = Math.max(it.atualizadoDia || 0, hoje.slice(0, 7) > d.periodo ? diasDo(d.periodo) : diaDe(hoje));
   const categoria = igual ? igual.cat : nome;
   const registro = { data, descricao: desc, valor: estorno ? -valor : primeira, cat: categoria, origem };
   if (n > 1) registro.parcelas = `1/${n} de ${brl(valor)}`;
@@ -234,7 +235,7 @@ function conferirDataCartao(data, hoje) {
 }
 
 // Parece já lançado? (mesma data e valor em lancamentosApp, ou parcela igual em parcelamentos)
-export function pareceLancado(d, { valor, data, parcelas = 1, estorno = false }) {
+export function pareceLancado(d, { valor, data, parcelas = 1, estorno = false, loja = '' }) {
   const it = cartaoDo(d);
   if (!it) return null;
   const n = Math.max(1, parcelas);
@@ -247,6 +248,8 @@ export function pareceLancado(d, { valor, data, parcelas = 1, estorno = false })
   if (n === 1 && !estorno) {
     const assin = (it.assinaturas || []).find(a => Math.abs(a.valor - valor) < 0.005);
     if (assin) return `a assinatura ${assin.nome}, que já entra na fatura todo mês`;
+    const prov = (it.lancamentosApp || []).filter(l => ehProvisoriaDe({ ...l, loja: l.descricao }, { loja, valor, data })).sort((a, b) => Math.abs(a.valor - valor) - Math.abs(b.valor - valor))[0];
+    if (prov) return `${prov.descricao}, ${ddmm(prov.data)}, com o valor provisório de ${brl(prov.valor)} (se for a mesma cobrança, corrija o valor dela)`;
   }
   if (n > 1) {
     const txt = brl(parcela).replace(' ', '');
@@ -270,7 +273,8 @@ function conferirDataPlano(d, data, hoje) {
   return { mes, futuroMes: mes > d.periodo, agendado: data > hoje };
 }
 // Saída combinada para os próximos meses (vale para Pix/débito e conta a pagar): o painel soma na projeção
-function agendarExterno(d, { desc, valor, mes, dia, n = 1, forma = '', cat, idCaixa = null, primeira = 1 }) {
+// v13.1: feitoEm = já saiu da conta, mas o mês dela ainda não foi aberto pelo fechamento (conta no saldo de hoje; caixaHoje)
+function agendarExterno(d, { desc, valor, mes, dia, n = 1, forma = '', cat, idCaixa = null, primeira = 1, feitoEm = null }) {
   (d.parcelamentosExternos ||= []).push({
     item: `${desc}${forma ? ` (${forma === 'pix' ? 'Pix' : forma === 'debito' ? 'Débito' : forma})` : ''}${n > 1 ? `, ${n}x` : ''} — parcela ${brl(valor).replace(' ', '')}`,
     descricao: desc, valor, dia, ...(forma ? { metodo: forma } : {}), categoria: cat,
@@ -278,7 +282,7 @@ function agendarExterno(d, { desc, valor, mes, dia, n = 1, forma = '', cat, idCa
     primeiraParcela: mes,
     ultimaParcela: somaMeses(mes, n - primeira),
     saiA_partir: somaMeses(mes, n - primeira + 1),
-    ...(idCaixa ? { idCaixa } : {}), origem: 'app',
+    ...(idCaixa ? { idCaixa } : {}), ...(feitoEm ? { feitoEm } : {}), origem: 'app',
   });
 }
 export function lancarPix(dados, { valor, descricao, categoria, data, metodo = 'pix', nota = '', parcelas = 1, recorrente = false }, hoje, agora = Date.now()) {
@@ -302,7 +306,7 @@ export function lancarPix(dados, { valor, descricao, categoria, data, metodo = '
   const texto = `${nomeForma}: ${desc} ${brl(n > 1 ? parcela : valor)}${como} (${cat}), ${quando}.${obs ? ` Obs.: ${obs}` : ''}`;
   // num mês que vem: nada neste mês
   if (futuroMes && !recorrente) {
-    agendarExterno(d, { desc, valor: parcela, mes, dia, n, forma, cat });
+    agendarExterno(d, { desc, valor: parcela, mes, dia, n, forma, cat, feitoEm: agendado ? null : data });
     return registrar(d, hoje, texto);
   }
   const id = `${recorrente ? 'fix' : 'var'}-app-${agora}`;
@@ -706,16 +710,17 @@ export function novoItem(dados, { tipo, descricao, valor, dia, data = null, pago
   if (!desc) throw new Error('Escreva a descrição.');
   // v9.8.3: conta a pagar num mês que vem = planejamento; vai para os próximos meses (o painel soma na projeção)
   if (data && data.slice(0, 7) > d.periodo) {
-    const { mes } = conferirDataPlano(d, data, hoje);
+    const { mes, agendado } = conferirDataPlano(d, data, hoje), feitoEm = pago && !agendado ? data : null;
     if (receita) {
+      if (tickerDividendo(desc)) throw new Error('Dividendo se lança em Investimentos (ele entra também na carteira).');
       const cat = String(categoria || '').trim() || 'extraordinaria';
-      (d.entradasFuturasApp ||= []).push({ id: `rec-fut-app-${agora}`, mes, dia: diaDe(data), descricao: desc, valor: centavos(valor), categoria: cat, origem: 'app' });
-      return registrar(d, hoje, `Entrada agendada para ${MESES[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: ${desc} ${brl(valor)}, dia ${diaDe(data)} — incluir em receitas quando o mês abrir.`);
+      (d.entradasFuturasApp ||= []).push({ id: `rec-fut-app-${agora}`, mes, dia: diaDe(data), descricao: desc, valor: centavos(valor), categoria: cat, ...(feitoEm ? { feitoEm } : {}), origem: 'app' });
+      return registrar(d, hoje, `Entrada ${feitoEm ? 'recebida, do mês de' : 'agendada para'} ${MESES[Number(mes.slice(5)) - 1]}/${mes.slice(0, 4)}: ${desc} ${brl(valor)}, dia ${diaDe(data)} — incluir em receitas quando o mês abrir.`);
     }
     const cat = categoriaDeConta(String(categoria || '').trim(), listaDe(d));
     if (!cat) throw new Error('Escolha a categoria.');
-    agendarExterno(d, { desc, valor: centavos(valor), mes, dia: diaDe(data), forma: metodo, cat });
-    return registrar(d, hoje, `Conta a pagar agendada: ${desc} ${brl(valor)} (${cat}), ${ddmm(data)}/${data.slice(0, 4)}.`);
+    agendarExterno(d, { desc, valor: centavos(valor), mes, dia: diaDe(data), forma: metodo, cat, feitoEm });
+    return registrar(d, hoje, `${feitoEm ? 'Conta paga, do mês que ainda vai abrir' : 'Conta a pagar agendada'}: ${desc} ${brl(valor)} (${cat}), ${ddmm(data)}/${data.slice(0, 4)}.`);
   }
   if (data) dia = diaDe(data);
   conferirDia(d, dia);
@@ -801,7 +806,7 @@ export function alternarPago(dados, { lista, id }, hoje) {
   if (!it || it.id === 'var-itau') throw new Error('Essa conta não está mais no painel — busque a atualização.');
   const pago = it.status !== 'confirmado';
   // pago hoje (no mês do caixa); mês já virado sem fechamento: fica no vencimento, que é o que cabe no mês
-  const dia = pago && hoje.slice(0, 7) === dados.periodo ? diaDe(hoje) : it.dia ?? Math.min(diaDe(hoje), diasDo(dados.periodo));
+  const dia = pago && hoje.slice(0, 7) === dados.periodo ? diaDe(hoje) : it.dia ?? (hoje.slice(0, 7) > dados.periodo ? diasDo(dados.periodo) : diaDe(hoje));
   return editarItem(dados, { lista, id, descricao: it.descricao, valor: Math.abs(it.valor), dia, pago }, hoje);
 }
 
@@ -847,7 +852,10 @@ export function caixaHoje(d, hoje) {
   const H = hoje.slice(0, 7) === d.periodo ? diaDe(hoje) : diasDo(d.periodo);
   const conf = x => x.status === 'confirmado' && (x.dia === null || x.dia === undefined || x.dia <= H);
   const soma = l => (d[l] || []).filter(conf).reduce((s, x) => s + (Number(x.valor) || 0), 0);
-  return centavos((d.caixaInicial || 0) + soma('receitas') - soma('despesasFixas') - soma('despesasVariaveis') - soma('obrigacoesCaixa') + soma('resgates') + soma('ajustesCaixa'));
+  // v13.1: mês virado sem o fechamento: o que já entrou ou saiu no mês novo também está no banco
+  const jaFeito = (l, mes) => (d[l] || []).filter(x => x.feitoEm && x.feitoEm <= hoje && x[mes] > d.periodo).reduce((s, x) => s + (Number(x.valor) || 0), 0);
+  return centavos((d.caixaInicial || 0) + soma('receitas') - soma('despesasFixas') - soma('despesasVariaveis') - soma('obrigacoesCaixa') + soma('resgates') + soma('ajustesCaixa')
+    + jaFeito('entradasFuturasApp', 'mes') - jaFeito('parcelamentosExternos', 'primeiraParcela'));
 }
 
 // Saldo do app do banco ≠ caixa do painel: lança a diferença (entrada ou saída de hoje) e registra a conferência
@@ -859,7 +867,7 @@ export function acertarComBanco(dados, { saldo, aLiquidar = 0 }, hoje, agora = D
   const caixa = centavos(caixaHoje(d0, hoje) + (Number(aLiquidar) || 0));
   const dif = centavos(saldo - caixa);
   if (Math.abs(dif) < 0.05) throw new Error('O caixa já bate com o banco.');
-  const d = novoItem(d0, { tipo: dif > 0 ? 'receita' : 'despesa', descricao: 'Ajuste com o saldo do banco', valor: Math.abs(dif), dia: diaDe(hoje), pago: true, categoria: dif > 0 ? 'extraordinaria' : 'Others', nota: `Banco ${brl(saldo)} × painel ${brl(caixa)}.` }, hoje, agora);
+  const d = novoItem(d0, { tipo: dif > 0 ? 'receita' : 'despesa', descricao: 'Ajuste com o saldo do banco', valor: Math.abs(dif), data: hoje, pago: true, categoria: dif > 0 ? 'extraordinaria' : 'Others', nota: `Banco ${brl(saldo)} × painel ${brl(caixa)}.` }, hoje, agora);
   (d.reconciliacoes ||= []).push({ data: hoje, saldoBanco: centavos(saldo), saldoPainel: caixa, diferenca: dif, tratamento: `Diferença lançada pelo app Lastro como ${dif > 0 ? 'entrada' : 'saída'} de hoje — o agente deve achar a origem no fechamento.` });
   return d;
 }
@@ -945,7 +953,10 @@ export function excluirCompra(dados, { indice, descricao, valor }, hoje) {
   };
   if (r.proximaFatura) {
     if (n > 1) tirarParcelamento();
-    else {
+    else if (r.recorrente) {
+      const i = (it.assinaturas || []).findIndex(a => a.nome === r.descricao && mesmoValor(a.valor, r.valor));
+      if (i >= 0) it.assinaturas.splice(i, 1);
+    } else {
       const l = d.faturaProximoCiclo?.comprasNovas || [];
       const i = l.findIndex(c => c.data === r.data && c.descricao === r.descricao && mesmoValor(c.valor, r.valor));
       if (i >= 0) l.splice(i, 1);
@@ -1136,6 +1147,43 @@ export function mediaDasContas(antigo, novo) {
     it.valorBaseFuturo = centavos(ult.reduce((s, v) => s + v, 0) / ult.length);
     mudou = true;
   }
+  return mudou ? d : novo;
+}
+
+// v13.1: a fatura do mês que fechou guarda quanto dela era parcela e assinatura. Sem isso a projeção tinha de adivinhar
+// pelas parcelas de hoje (faturasFechadas, motor.js). antigo = o caixa do mês que fechou; novo = o do mês que abriu.
+export function guardarComposicao(antigo, novo) {
+  const it = antigo?.periodo && novo?.periodo > antigo.periodo && cartaoDo(antigo);
+  if (!it) return novo;
+  const nome = MESES[Number(antigo.periodo.slice(5)) - 1];
+  const i = (novo.historicoItau || []).findLastIndex(h => String(h.mes || '').toLowerCase().startsWith(nome));
+  if (i < 0 || novo.historicoItau[i].composicao || i < novo.historicoItau.length - 2) return novo;
+  const { parcelas, agendado } = faturaCartao(antigo), d = structuredClone(novo);
+  d.historicoItau[i].composicao = { parcelas: centavos(parcelas), agendado: centavos(agendado) };
+  return d;
+}
+
+// v13.1: o que o Bruno pagou ou recebeu no mês novo antes do fechamento (`feitoEm`) entra no mês que abriu como confirmado e
+// sai da lista de futuros. O Claude deve fazer isso no fechamento; se esquecer, o dinheiro sumiria do caixa sem ninguém ver.
+export function levarFeitos(antigo, novo) {
+  if (!antigo?.periodo || !(novo?.periodo > antigo.periodo)) return novo;
+  const d = structuredClone(novo), mes = d.periodo, igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  let mudou = false;
+  const levar = (futuros, campo, destino, item) => {
+    for (const f of (antigo[futuros] || []).filter(x => x.feitoEm && x[campo] === mes)) {
+      const ja = (d[destino] || []).find(x => Math.abs(Math.abs(x.valor) - f.valor) < 0.005 && (norm(x.descricao) === norm(f.descricao) || x.dia === f.dia));
+      const novoId = ja?.id || `${destino === 'receitas' ? 'rec' : 'var'}-feito-${mes}-${(d[destino] || []).length}`;
+      if (!ja) (d[destino] ||= []).push({ id: novoId, descricao: f.descricao, categoria: f.categoria, valor: f.valor, dia: f.dia, status: 'confirmado', ...item(f), origem: 'app' });
+      else if (ja.status !== 'confirmado') ja.status = 'confirmado';
+      const { feitoEm, ...resto } = f, falta = f.ultimaParcela > mes; // parcelado: a 1ª entrou no mês, as outras continuam
+      const n = Number(String(f.atual || '').split('/')[1]) || 1;
+      d[futuros] = (d[futuros] || []).filter(x => !igual(x, f));
+      if (falta && !d[futuros].some(x => x.idCaixa === novoId || (x.descricao === f.descricao && x.valor === f.valor && x.ultimaParcela === f.ultimaParcela))) d[futuros].push({ ...resto, atual: `2/${n}`, primeiraParcela: somaMeses(mes, 1), idCaixa: novoId });
+      mudou = true;
+    }
+  };
+  levar('entradasFuturasApp', 'mes', 'receitas', () => ({}));
+  levar('parcelamentosExternos', 'primeiraParcela', 'despesasVariaveis', f => (f.metodo ? { metodo: f.metodo } : {}));
   return mudou ? d : novo;
 }
 

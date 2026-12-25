@@ -101,7 +101,9 @@ function recalcular(h) {
 
 // Mês em que o app pode mexer (o de hoje). Se o último mês está fechado e é o anterior, abre o novo a partir
 // dele (como o gestor faz); mês anterior ainda aberto = falta o fechamento com o Claude.
-export function mesAberto(cart, hoje) {
+// v13.1: `periodo` = o mês do caixa. Com os dois ainda abertos no mesmo mês, um aporte, resgate ou dividendo dele entra mesmo
+// depois da virada (antes tudo travava até o fechamento). Atualizar valores continua esperando: valor de hoje é do mês novo.
+export function mesAberto(cart, hoje, periodo = null) {
   const mes = hoje.slice(0, 7);
   const hm = cart.historico_mensal;
   if (!hm || typeof hm !== 'object') throw new Error('A carteira está num formato que o app não conhece.');
@@ -112,6 +114,7 @@ export function mesAberto(cart, hoje) {
     return mes;
   }
   if (ult > mes) throw new Error('A carteira já está num mês depois de hoje: confira a data do celular.');
+  if (hm[ult].status === 'em_andamento' && ult === periodo) return ult;
   if (hm[ult].status === 'em_andamento') throw new Error(`A carteira de ${nomeMes(ult)} ainda não foi fechada: feche o mês com o Claude (menu → Levar para o Claude).`);
   const base = hm[ult];
   hm[mes] = {
@@ -247,7 +250,7 @@ export function sincronizar(cfAntes, cfDepois, cart, hoje) {
   const c = structuredClone(cart);
   let mes;
   try {
-    mes = mesAberto(c, hoje);
+    mes = mesAberto(c, hoje, cfDepois.periodo);
   } catch (e) {
     return pular(e.message);
   }

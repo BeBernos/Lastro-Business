@@ -5,7 +5,7 @@ import { posicao, reserva } from './carteira.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { resultadoDoMes, valorPorFonte } from './investimentos.js';
 import { emTransito } from './liquidez.js';
-import { contexto } from './resumo.js';
+import { contexto, mesDeHoje } from './resumo.js';
 import { livreDeVerdade, metaDoCartao } from './indicadores.js';
 import { caixaHoje, hojeBrasil } from './lancamentos.js';
 import { planoSalario } from './v12.js';
@@ -37,7 +37,7 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
   // e os passos atrasados são os de hoje — o mesmo dia das telas e do Conferir com o banco
   const hoje = hojeBrasil(agora);
   const c = m?.c || {};
-  const sub =`${MESES[ctx.mes - 1].slice(0, 3)} · ${ctx.dias - ctx.diaHoje} dias`;
+  const sub = `${MESES[ctx.mes - 1].slice(0, 3)} · ${ctx.mesPassou ? 'falta fechar' : `${ctx.dias - ctx.diaHoje} dias`}`;
   const base = { titulo: saudacao(agora), sub, eyebrow: '', valor: null, pilulas: [] };
   if (aba === 'inicio') {
     if (ctx.mesPassou) return { ...base, eyebrow: `Falta fechar ${MESES[ctx.mes - 1]}` };
@@ -75,17 +75,19 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
   }
   if (aba === 'mes' && Array.isArray(m?.tl?.porDia) && m.tl.porDia.length && Number.isFinite(c.caixa)) {
     // v9.25: o Caixa também responde no topo — o saldo de hoje, o pior ponto daqui em diante e como o mês fecha
-    const futuro = m.tl.porDia.filter(p => p.dia >= ctx.diaHoje);
-    const min = (futuro.length ? futuro : m.tl.porDia).reduce((a, p) => (p.saldo < a.saldo ? p : a));
-    const fim = m.tl.porDia[m.tl.porDia.length - 1];
+    // v13.1: com o mês virado, o mês de hoje (projeção), nunca um dia que já passou
+    const novo = mesDeHoje(m, ctx), porDia = novo?.porDia || m.tl.porDia;
+    const futuro = porDia.filter(p => p.dia >= (novo?.dia || ctx.diaHoje));
+    const min = (futuro.length ? futuro : porDia).reduce((a, p) => (p.saldo < a.saldo ? p : a));
+    const fim = porDia[porDia.length - 1];
     // v11.6.3 (bug do Bruno): na conta = só o confirmado até hoje, como o banco e o "Conferir com o saldo do banco". A
     // v11.1 usava a agenda do dia, que soma também o "a receber": voltar uma entrada para "a receber" não mudava nada
     // v11.8: mais o aporte que o banco ainda não tirou da conta (o mesmo número do Conferir com o banco)
     const hj = hoje, tr = emTransito(dados, cart, hj);
-    const valor = Math.round(((ctx.mesPassou ? c.caixa : caixaHoje(dados, hj)) + tr.aporte) * 100) / 100;
+    const valor = Math.round((caixaHoje(dados, hj) + tr.aporte) * 100) / 100;
     const sai = tr.itens.filter(i => i.tipo === 'aporte').map(i => i.ate).sort()[0];
     return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor,
-      pilulas: [...(tr.aporte ? [`${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}`] : []), `${min.saldo < 0 ? 'Fica negativa' : 'Menor saldo'} ${brl(min.saldo)} no dia ${min.dia}`, `Fecha com ${brl(fim.saldo)}`] };
+      pilulas: [...(tr.aporte ? [`${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}`] : []), `${min.saldo < 0 ? 'Fica negativa' : 'Menor saldo'} ${brl(min.saldo)} no dia ${min.dia}`, `${novo ? `Fecha ${MESES[novo.mes - 1]}` : 'Fecha'} com ${brl(fim.saldo)}`] };
   }
   if (aba === 'analises') {
     // v11.3: o Plano responde no topo com os passos feitos do plano; a nota de saúde saiu
@@ -146,9 +148,9 @@ export function htmlTopoCarvao(info, { esconder = false } = {}) {
 }
 
 // v12.2: o ＋ entende a tela — no Patrimônio e no Plano ele abre o que é de investimento (e "Outros" leva ao de sempre)
-export function opcoesDoMais(aba, { temCartao = true, mesNovo = false, temCarteira = false, todos = false } = {}) {
-  if (!todos && (aba === 'carteira' || aba === 'analises') && temCarteira && !mesNovo) return ['aporte', 'resgate', 'dividendo', 'valores', 'outros'];
-  return [temCartao && 'cartao', !mesNovo && 'pix', !mesNovo && 'entrada', !mesNovo && temCarteira && 'investir', temCartao && 'sms'].filter(Boolean);
+export function opcoesDoMais(aba, { temCartao = true, temCarteira = false, todos = false } = {}) {
+  if (!todos && (aba === 'carteira' || aba === 'analises') && temCarteira) return ['aporte', 'resgate', 'dividendo', 'valores', 'outros'];
+  return [temCartao && 'cartao', 'pix', 'entrada', temCarteira && 'investir', temCartao && 'sms'].filter(Boolean);
 }
 export const DICA_MAIS = { inicio: 'Lançar', mes: 'Lançar gasto', carteira: 'Aportar', analises: 'Aportar', mais: 'Lançar' };
 // v12.2: o leque do ＋ — onde cada opção fica em volta do botão (x para o lado, y para cima, em px, a partir do centro dele).

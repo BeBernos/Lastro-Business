@@ -8,15 +8,13 @@
    (abre as opções em cartões que sobem), destaques com brilho de brasa, superfícies macias sem contorno, avisos
    do agente sem fundo colorido inteiro, agenda em linha do tempo, folhas e campos novos.
    Brasa = preto quente + laranja da marca; dados continuam azuis (--dado) e estados sempre com ícone + texto.
-   Títulos e números grandes em Bricolage Grotesque (--display); texto, rótulos e botões em Figtree (--sans).
+   Tudo em Manrope (--sans; --display é a mesma).
    Movimento: só transform/opacity (e sombra), 150–420 ms, mola nas folhas, tudo desliga em "Remover animações". */
-@font-face{font-family:'Bricolage Grotesque';src:url(fontes/bricolage.woff2) format('woff2');font-weight:200 800;font-stretch:75% 100%;font-display:swap}
-@font-face{font-family:'Figtree';src:url(fontes/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
 
 /* ===== tokens ===== */
 html.lastro{
-  --sans:'Figtree', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --display:'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+  --sans:'Manrope', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display:var(--sans);
   --v8-ease:cubic-bezier(.2,.8,.2,1); --v8-mola:cubic-bezier(.2,1.35,.35,1); --v8-dur:340ms;
   --v8-raio:24px;
   /* v11.5: o app é escuro sempre — os valores do modo escuro valem também com o sistema no modo claro */
@@ -345,12 +343,12 @@ html.lastro{
 .lastro .folha .alcance-tirar #alcNao{background:transparent;color:var(--ink-2);font-weight:600;min-height:48px;margin-top:2px}
 
 /* v9.8.5 — aviso de baixo mais leve: sempre escuro (no tema escuro ficava um bloco claro), ação como texto */
-.lastro .aviso:not(.erro){background:#26211e;color:#f0efec;border:1px solid rgba(255,255,255,.07);box-shadow:0 10px 30px rgba(0,0,0,.35);gap:11px;padding:11px 8px 11px 14px}
+.lastro .aviso:not(.erro){background:var(--card-2);color:var(--ink);border:1px solid rgba(var(--cv-creme-rgb),.14);box-shadow:0 10px 30px rgba(0,0,0,.35);gap:11px;padding:11px 8px 11px 14px}
 .lastro .aviso .aviso-txt b{font-size:14px;font-weight:600}
 .lastro .aviso .aviso-txt small{font-size:12.5px;opacity:.68}
 .lastro .aviso.ok > .ic{color:#4ade80;width:22px;height:22px}
-.lastro .aviso:not(.erro) button[data-acao]{background:transparent;color:#ff9a5c;padding:8px 10px;font-size:14px;font-weight:700;border-radius:10px}
-.lastro .aviso:not(.erro) button[data-acao]:active{background:rgba(255,154,92,.12)}
+.lastro .aviso:not(.erro) button[data-acao]{background:transparent;color:var(--cv-brasa-tx);padding:8px 10px;font-size:14px;font-weight:700;border-radius:10px}
+.lastro .aviso:not(.erro) button[data-acao]:active{background:rgba(var(--cv-brasa-rgb),.12)}
 .lastro .aviso button.x{font-size:20px;opacity:.5;padding:6px 8px}
 
 /* v9.9 — Itaú pelo Open Finance: cada investimento com o ativo da carteira embaixo */
@@ -517,17 +515,18 @@ html.lastro.demo .topo-carvao { padding-top: calc(env(safe-area-inset-top, 0px) 
 html.lastro .topo-assinatura { position: absolute; right: -26px; top: 22px; width: 150px; height: 150px; opacity: .12; pointer-events: none; }
 html.lastro .topo-linha { position: relative; display: flex; align-items: center; gap: 10px; }
 html.lastro .topo-oi { flex: 1; min-width: 0; }
-html.lastro .topo-oi b { display: block; font: 700 17px/1.2 var(--display, 'Bricolage Grotesque'), sans-serif; color: var(--v10-tx); }
+html.lastro .topo-oi b { display: block; font: 700 17px/1.2 var(--display), sans-serif; color: var(--v10-tx); }
 html.lastro .topo-oi span { font-size: 12.5px; color: var(--v10-mut); }
 html.lastro .topo-botoes { display: flex; gap: 8px; }
 html.lastro .topo-btn { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--v10-tx2);
   background: rgba(var(--cv-creme-rgb), .06); border: 1px solid var(--v10-linha); }
 html.lastro .topo-btn svg { width: 18px; height: 18px; }
 html.lastro .topo-eyebrow { position: relative; margin: 20px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--cv-rotulo); }
-html.lastro .topo-num { position: relative; display: block; margin: 6px 0 12px; font: 800 52px/1 var(--display, 'Bricolage Grotesque'), sans-serif; letter-spacing: -.045em;
+html.lastro .topo-num { position: relative; display: block; margin: 6px 0 12px; font: 800 52px/1 var(--display), sans-serif; letter-spacing: -.045em;
   background: var(--v10-numero); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
 html.lastro .topo-num .cent { font-size: .46em; letter-spacing: 0; vertical-align: .64em; margin-left: 2px; }
 html.lastro .topo-pilulas { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
+html.lastro .topo-eyebrow + .topo-pilulas { margin-top: 10px; } /* o Mais não tem número entre os dois */
 html.lastro .topo-pilulas span { font-size: 12.5px; font-weight: 600; color: var(--v10-tx); padding: 6px 12px; border-radius: 99px;
   background: rgba(var(--cv-creme-rgb), .08); border: 1px solid rgba(var(--cv-creme-rgb), .12); }
 
@@ -539,7 +538,7 @@ html.lastro .topo-mini { position: fixed; z-index: 20; left: 0; right: 0; top: 0
   opacity: 0; visibility: hidden; pointer-events: none; }
 html.lastro.demo .topo-mini { padding-top: calc(env(safe-area-inset-top, 0px) + 32px); }
 html.lastro .topo-mini span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; color: var(--v10-tx2); }
-html.lastro .topo-mini b { flex: none; font: 700 19px/1 var(--display, 'Bricolage Grotesque'), sans-serif; font-variant-numeric: tabular-nums;
+html.lastro .topo-mini b { flex: none; font: 700 19px/1 var(--display), sans-serif; font-variant-numeric: tabular-nums;
   background: var(--v10-numero); -webkit-background-clip: text; background-clip: text; color: transparent; }
 html.lastro .resumo.compacto .topo-mini { opacity: 1; visibility: visible; }
 
@@ -579,7 +578,7 @@ html.lastro .discar-op small { color: var(--v10-mut); font-size: 12px; }
 html.lastro .discar-ic { color: var(--cv-ambar); background: rgba(var(--cv-ambar-rgb), .1); }
 html.lastro .discar-fechar { background: var(--v10-brasa); color: var(--cv-tinta); }
 html.lastro #folha .campo { background: var(--cv-campo); border-color: rgba(var(--cv-creme-rgb), .12); color: var(--v10-tx); }
-html.lastro #folha #lValor { font: 800 40px/1.1 var(--display, 'Bricolage Grotesque'), sans-serif; letter-spacing: -.03em; color: #ff8a4c; text-align: center; }
+html.lastro #folha #lValor { font: 800 40px/1.1 var(--display), sans-serif; letter-spacing: -.03em; color: #ff8a4c; text-align: center; }
 html.lastro #folha .btn.prim { background: var(--v10-brasa); color: var(--cv-tinta); border-color: transparent; }
 
 /* ---------- v9.19.1: lançar no Carvão — desenho novo (mesmos campos e regras por baixo) ---------- */
@@ -592,7 +591,7 @@ html.lastro #formLanc label { font-size: 12px; font-weight: 600; letter-spacing:
 html.lastro #formLanc .valor-linha label { font-size: 14.5px; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; } /* o nome e o texto de apoio da linha, não o título de um campo */
 html.lastro #formLanc label[for="lValor"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 html.lastro #formLanc #lValor { order: -1; margin: 6px 0 2px; padding: 4px 0; border: 0; background: none; text-align: center;
-  font: 800 52px/1.05 var(--display, 'Bricolage Grotesque'), sans-serif; letter-spacing: -.04em; color: #ff8a4c; }
+  font: 800 52px/1.05 var(--display), sans-serif; letter-spacing: -.04em; color: #ff8a4c; }
 html.lastro #formLanc #lValor::placeholder { color: #4a3b31; }
 html.lastro #formLanc .campo { border-radius: 16px; border: 1px solid rgba(var(--cv-creme-rgb), .1); background: var(--cv-campo); color: var(--v10-tx); font-size: 15px; min-height: 48px; }
 html.lastro #formLanc .campo-cat { display: flex; align-items: center; gap: 10px; text-align: left; }
@@ -650,7 +649,7 @@ html.lastro .anel-v10.a2 { inset: -20px; border-color: rgba(var(--cv-brasa-rgb),
 html.lastro .anel-v10.a3 { inset: -42px; border-color: rgba(var(--cv-brasa-rgb), .14); }
 html.lastro .abertura-toque { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
   padding: 0 0 8vh; font: inherit; color: inherit; background: none; border: 0; -webkit-tap-highlight-color: transparent; }
-html.lastro .abertura-oi { display: block; font: 700 30px/1.15 var(--display, 'Bricolage Grotesque'), sans-serif; letter-spacing: -.02em; }
+html.lastro .abertura-oi { display: block; font: 700 30px/1.15 var(--display), sans-serif; letter-spacing: -.02em; }
 html.lastro .abertura-toque:focus-visible { outline: none; }
 html.lastro .abertura-toque:focus-visible .abertura-marca img { outline: 2px solid var(--v10-brasa); outline-offset: 6px; }
 html.lastro .abertura-sub { margin: 8px 0 0; font-size: 14px; color: var(--v10-mut); }
@@ -666,8 +665,8 @@ html.lastro .abertura-v10:has(#formTrava:not([hidden])) .abertura-acoes { margin
 
 /* ===== v9.25 — o sistema Carvão para TODO o conteúdo (cartões do app e blocos do painel) =====
    Pedido do Bruno (15/11): "era pra ter refeito tudo" — nada do desenho antigo dentro da interface nova.
-   Um vocabulário só: bloco escuro de 22 px sem sombra · título em Bricolage 15,5 px · rótulos pequenos em caixa alta ·
-   linhas com filete · números em Bricolage tabular · barras finas em âmbar (atenção = brasa, problema = coral) ·
+   Um vocabulário só: bloco escuro de 22 px sem sombra · título 15,5 px · rótulos pequenos em caixa alta ·
+   linhas com filete · números tabulares · barras finas em âmbar (atenção = brasa, problema = coral) ·
    pílulas escuras · botões em pílula (o principal em brasa) · dobras como linhas com seta · sem cartão dentro de cartão. */
 html.lastro {
   --line: rgba(var(--cv-creme-rgb), .08); --grid: rgba(var(--cv-creme-rgb), .06); --axis: rgba(var(--cv-creme-rgb), .2); --sombra: none;
@@ -826,6 +825,7 @@ html.lastro .cv-resumo b { font: 700 17px var(--display); color: var(--v10-tx); 
 html.lastro .cv-resumo.fora { margin: -2px 4px 10px; }
 html.lastro .cv-resumo b.cai { color: var(--v10-cai); }
 html.lastro .cv-nota { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--v10-mut); }
+html.lastro .cv-nota + .cv-resumo { margin-top: 12px; }
 html.lastro .cv-nota.fora { margin: 0 4px 12px; }
 html.lastro .cv-legenda { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--v10-mut); }
 html.lastro .cv-legenda i { width: 14px; height: 6px; border-radius: 9px; background: var(--cv-ambar); }
@@ -1197,7 +1197,6 @@ html.lastro .rumo-leg i.tr { height: 0; border-top: 2px dashed var(--v10-mut); b
    eram fixas. Atrás da chave em Configurações (html.lastro). Sem verde: subiu = azul claro, caiu = coral. */
 /* v11.4: a fonte do protótipo (Manrope, só o latim, guardada no app) — texto e números */
 @font-face { font-family: 'Manrope'; src: url(fontes/manrope.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
-html.lastro.lastro { --sans: 'Manrope', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --display: 'Manrope', system-ui, sans-serif; }
 html.lastro {
   --cv-ambar: #7C9CFF;     /* dado: barras, linhas, colunas */
   --cv-brasa-tx: #9DB4FF;  /* links */
@@ -1266,6 +1265,7 @@ html.lastro .hj11 { gap: 30px; }
 html.lastro .hj11-frase { margin: 0; padding: 0 4px; font: 700 21px/1.3 var(--display); letter-spacing: -.02em; color: var(--cv-tx2); }
 html.lastro .hj11-frase b { font-weight: 800; color: var(--cv-tx); }
 html.lastro .hj11-sub { margin: -18px 0 0; padding: 0 4px; font-size: 14px; line-height: 1.55; color: var(--cv-tx2); }
+html.lastro .hj11-sec .hj11-sub { margin-top: 12px; } /* dentro de um quadro não sobe para cima do vizinho */
 html.lastro .hj11-sub b { color: var(--cv-tx); } html.lastro .hj11-sub b.sobe { color: var(--cv-sobe); } html.lastro .hj11-sub b.cai { color: var(--cv-cai); }
 html.lastro .hj11-sec .fz-linha:first-of-type { border-top: 1px solid var(--v10-linha); margin-top: 8px; }
 html.lastro .hj11 .fz-linha.tom-atencao .fz-ponto { background: var(--cv-coral); } html.lastro .hj11 .fz-linha.tom-bom .fz-ponto { background: var(--v10-sobe); } html.lastro .hj11 .fz-linha.tom-info .fz-ponto { background: var(--v10-linha); } html.lastro .hj11 .fz-linha.tom-atencao .fz-txt small { color: var(--cv-coral); }
@@ -1273,7 +1273,7 @@ html.lastro .hj11-ritmo { display: block; width: 100%; height: auto; margin-top:
 html.lastro .hr-ideal { stroke: var(--cv-mut); stroke-width: 2; stroke-dasharray: 5 5; }
 html.lastro .hr-real { stroke: var(--cv-sobe); stroke-width: 3; stroke-linecap: round; } html.lastro .hr-real.acima { stroke: var(--cv-coral); }
 html.lastro .hr-pt { fill: var(--cv-sobe); stroke: var(--cv-chao); stroke-width: 2; } html.lastro .hr-pt.acima { fill: var(--cv-coral); }
-html.lastro .hr-val { font: 800 13px var(--sans); fill: var(--cv-tx); }
+html.lastro .hr-val { font: 800 13px var(--sans); fill: var(--cv-tx); paint-order: stroke; stroke: var(--cv-chao); stroke-width: 6px; stroke-linejoin: round; } /* o contorno corta a linha do ritmo atrás do texto */
 html.lastro .hr-eixo { font: 500 12px var(--sans); fill: var(--cv-mut); } html.lastro .hr-eixo.hj { fill: var(--cv-tx); font-weight: 700; }
 html.lastro .rumo-leg i.hr-i { background: var(--cv-sobe); } html.lastro .rumo-leg i.hr-i.acima { background: var(--cv-coral); }
 html.lastro .hj11-prox { display: flex; gap: 8px; overflow-x: auto; margin: 12px -16px 0; padding: 0 16px 4px; scrollbar-width: none; }

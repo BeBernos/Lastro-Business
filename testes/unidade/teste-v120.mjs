@@ -70,7 +70,7 @@ t('lerNumero', lerNumero('9.886,16') === 9886.16 && lerNumero('9.886') === 9886 
 const ctx = { ano: 2026, mes: 12, diaHoje: 3, dias: 31, mesPassou: false };
 const res = resumoDoMes(m, dados, null, ctx);
 t('resume o último mês fechado', res.periodo === '2026-11' && res.nome === 'novembro');
-t('foi bem: sobra e salário melhor que a média', res.bem.some(x => /Sobrou/.test(x.texto)) && res.bem.some(x => /menos que a média/.test(x.texto)), JSON.stringify(res.bem));
+t('foi bem: a sobra; faltar salário é sempre "foi mal", mesmo melhor que a média (v13.1)', res.bem.some(x => /Sobrou/.test(x.texto)) && !res.bem.some(x => /faltaram/i.test(x.texto)) && res.mal.some(x => /menos que a média/.test(x.texto)), JSON.stringify(res));
 t('foi mal: cartão acima do limite', res.mal.some(x => /acima do limite/.test(x.texto)), JSON.stringify(res.mal));
 t('uma ação só: a meta do salário', /Em dezembro: no máximo R\$\s6\.000/.test(res.acao.titulo) && /mais\/salario/.test(res.acao.attr), JSON.stringify(res.acao));
 t('Hoje mostra do dia 1 ao 7', mostrarResumoNoHoje(res, dados, ctx) && !mostrarResumoNoHoje(res, dados, { ...ctx, diaHoje: 8 }));

@@ -15,10 +15,11 @@ const confere = (nome, cond, extra = '') => { if (cond) { ok++; console.log('PAS
 const c2 = v => Math.round(v * 100) / 100, igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const motor = d => rodarMotor(conhecidosNaProjecao(d));
 
-// 1. os mesmos números do motor antigo
+// 1. os mesmos números do motor antigo (12 meses e 5 anos refeitos na v13.1: o gasto livre de cada fatura fechada passou a descontar
+// só as parcelas que já existiam naquele mês; ver teste-v131.mjs)
 const REFERENCIA = {
-  '2026-12-10': { mes: [2319.47, 2614.97, 5299.05, -203.63, 14967.77], doze: [14771.82, 14679.29, 14586.76, 14494.23, 14814.2, 15134.17, 15454.14, 16164.01, 16873.88, 17583.75, 18293.62, 19003.49], anos: [204770.97, 229979.09, 257203.86, 286606.61, 318361.58], alertas: ['Meta de poupança abaixo do alvo', 'Salário não cobre o mês projetado'] },
-  '2027-07-05': { mes: [10497.67, 1946.93, 5270.07, -174.65, 14967.77], doze: [14800.8, 14708.27, 14615.74, 14523.21, 14843.18, 15163.15, 15483.12, 16192.99, 16902.86, 17612.73, 18322.6, 19032.47], anos: [213603.42, 239518.14, 267506.03, 297732.96, 330378.04], alertas: ['Meta de poupança abaixo do alvo', 'Salário não cobre o mês projetado'] },
+  '2026-12-10': { mes: [2319.47, 2614.97, 5299.05, -203.63, 14967.77], doze: [14771.82, 14549.32, 14326.82, 14104.32, 14294.32, 14484.32, 14674.32, 15254.22, 15834.12, 16414.02, 16993.92, 17573.82], anos: [203154.94, 226617.74, 251957.57, 279324.59, 308880.97], alertas: ['Meta de poupança abaixo do alvo', 'Salário não cobre o mês projetado'] },
+  '2027-07-05': { mes: [10497.67, 1946.93, 5270.07, -174.65, 14967.77], doze: [14800.8, 14578.3, 14355.8, 14133.3, 14323.3, 14513.3, 14703.3, 15283.2, 15863.1, 16443, 17022.9, 17602.8], anos: [211987.39, 236156.79, 262259.75, 290450.94, 320897.42], alertas: ['Meta de poupança abaixo do alvo', 'Salário não cobre o mês projetado'] },
 };
 for (const [dia, ref] of Object.entries(REFERENCIA)) {
   const m = motor(gerarDemo(dia).cf);

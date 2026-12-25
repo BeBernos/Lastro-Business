@@ -2,6 +2,15 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '13.1.0': [
+    ['A projeção ficou mais baixa, e mais certa', 'O app descontava das faturas passadas as parcelas de hoje, e os próximos meses pareciam mais baratos do que vão ser. Agora cada fatura passada conta com as parcelas dela. O saldo daqui a 12 meses e o patrimônio lá na frente caem: o seu dinheiro não mudou, a conta é que estava otimista.', 'correcao'],
+    ['O mês virou e o app continua inteiro', 'Entre o dia 1 e o fechamento com o Claude, dava para lançar só no cartão e as contas sumiam. Agora dá para lançar Pix, entrada e investimento, marcar o que ficou aberto e ver as contas do mês novo.', 'correcao'],
+    ['Saldo no dia certo depois da virada', 'O Hoje não mostra mais o menor saldo de um dia que já passou, e o acerto do Conferir com o banco entra na data de hoje.', 'correcao'],
+    ['Cobrança provisória e final', '"Uber PENDING" e a corrida com o valor final contavam duas vezes na fatura sem ninguém avisar. O app agora mostra as duas juntas para você tirar a provisória.', 'correcao'],
+    ['Assinatura feita depois que o cartão fechou', 'Ela virava uma compra de uma vez só ou era recusada. Agora entra na próxima fatura e continua se repetindo.', 'correcao'],
+    ['Telas arrumadas', 'Textos que encostavam um no outro, a cor do aviso, o mês ruim listado em "Foi bem" e a letra igual no app inteiro.', 'correcao'],
+    ['Testado no futuro', 'Antes de cada versão, o app agora é aberto e usado com a data adiantada e com dados bem diferentes dos de hoje. São 352 situações, para o erro aparecer no teste e não no seu celular.', 'melhoria'],
+  ],
   '13.0.1': [
     ['A compra não se perde mais', 'Se outro aparelho tinha acabado de enviar alguma coisa, ao tocar em Lançar a tela se refazia, o formulário sumia e a compra não entrava. Agora o app junta o que chegou e lança na primeira vez.', 'correcao'],
     ['O app não sai mais no meio do uso', 'Quando saía uma versão nova, ele se recarregava sozinho e voltava trancado, até entre um SMS e outro. Agora a versão nova só entra quando o app já está trancado.', 'correcao'],

@@ -4,7 +4,8 @@
 // agente registra como total por categoria, e aparece aqui como "sem detalhe" (assim o total do extrato bate com o painel).
 
 import { CATEGORIAS_RECEITA, comprasApp, LISTAS_CAIXA, sinalDe } from './lancamentos.js';
-import { acharCategoria, adivinharCategoria, categoriaDoItem, listaDoPainel, mesmaCategoria, nomeCategoria, nomeLoja, norm } from './categorias.js';
+import { acharCategoria, adivinharCategoria, categoriaDoItem, ehProvisoriaDe, listaDoPainel, mesmaCategoria, nomeCategoria, nomeLoja, norm, PROVISORIA } from './categorias.js';
+import { brl } from './formato.js';
 
 const TIPO_LISTA = { receitas: 'entrada', resgates: 'investimento', ajustesCaixa: 'investimento', despesasFixas: 'conta', despesasVariaveis: 'conta', obrigacoesCaixa: 'conta' };
 export const TIPOS = [['tudo', 'Tudo'], ['entrada', 'Entradas'], ['conta', 'Contas'], ['cartao', 'Cartão'], ['investimento', 'Investimentos']];
@@ -181,6 +182,8 @@ export function composicaoFatura(dados) {
 // v11.22 (o Claude notou, aprovado pelo Bruno): a mesma loja com o mesmo valor duas vezes na fatura aberta, com até
 // 3 dias entre as duas — o banco cobrou duas vezes ou a compra foi lançada duas vezes (app/SMS e a fatura do Itaú).
 // Parcelas e estornos ficam de fora. Devolve [{ descricao, valor, itens: [o mais novo, o outro] }].
+// v13.1: também a cobrança provisória ("Uber PENDING") e a final da mesma loja, que quase nunca têm o mesmo valor: até 5
+// dias depois e 35% de diferença, cada provisória com uma final só (pendente: true; `valor` = o da provisória, a que sobra).
 export function cobrancasEmDobro(dados, comp = composicaoFatura(dados)) {
   const itens = comp.grupos.filter(g => ['compra', 'fatura', 'assinatura'].includes(g.k)).flatMap(g => g.itens)
     .filter(i => i.valor < 0 && i.data && !/parcela/.test(i.detalhe));
@@ -193,7 +196,21 @@ export function cobrancasEmDobro(dados, comp = composicaoFatura(dados)) {
     usados.add(a).add(b);
     achados.push({ descricao: a.descricao, valor: -a.valor, itens: [a, b].sort((x, y) => y.data.localeCompare(x.data)) });
   }));
+  const doBanco = i => i.doBanco || i.descricao, soltos = itens.filter(i => !usados.has(i));
+  for (const f of soltos.filter(i => !PROVISORIA.test(doBanco(i)))) {
+    const p = soltos.filter(i => !usados.has(i) && ehProvisoriaDe({ loja: doBanco(i), valor: -i.valor, data: i.data }, { loja: doBanco(f), valor: -f.valor, data: f.data }))
+      .sort((a, b) => Math.abs(a.valor - f.valor) - Math.abs(b.valor - f.valor))[0];
+    if (!p) continue;
+    usados.add(p).add(f);
+    achados.push({ descricao: f.descricao, valor: -p.valor, itens: [f, p], pendente: true });
+  }
   return achados;
+}
+
+// "R$ 45,90 em 02/12 e 03/12" ou "R$ 27,94 provisório em 21/12 e R$ 31,40 final em 22/12"
+export function textoDobro(x) {
+  const dm = i => `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}`, [novo, velho] = x.itens;
+  return x.pendente ? `${brl(-velho.valor)} provisório em ${dm(velho)} e ${brl(-novo.valor)} final em ${dm(novo)}` : `${brl(x.valor)} em ${x.itens.map(dm).join(' e ')}`;
 }
 
 // ---------- planilha da fatura para conferir com o Itaú (v7.6; v9.9.11 em Excel de verdade, linha por linha) ----------

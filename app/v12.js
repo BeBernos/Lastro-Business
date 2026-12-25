@@ -213,7 +213,7 @@ export function resumoDoMes(m, dados, cart, ctx) {
   const mSal = media('saldoSalario');
   if (Number.isFinite(mes.saldoSalario)) {
     if (mes.saldoSalario >= 0) bem.push({ texto: `O salário pagou o mês sozinho (sobraram ${brl0(mes.saldoSalario)})`, valor: mes.saldoSalario });
-    else if (mSal != null && mes.saldoSalario - mSal >= 100) bem.push({ texto: `Só com o salário faltaram ${brl0(-mes.saldoSalario)}, menos que a média (${brl0(-mSal)})`, valor: mes.saldoSalario });
+    else if (mSal != null && mes.saldoSalario - mSal >= 100) mal.push({ texto: `Só com o salário faltaram ${brl0(-mes.saldoSalario)}, menos que a média (${brl0(-mSal)})`, valor: mes.saldoSalario });
     else mal.push({ texto: `Só com o salário faltaram ${brl0(-mes.saldoSalario)}${mSal != null ? ` (média ${brl0(Math.abs(mSal))})` : ''}`, valor: mes.saldoSalario });
   }
   if (limite && Number.isFinite(mes.itau)) (mes.itau <= limite ? bem : mal).push({ texto: mes.itau <= limite ? `Cartão dentro do limite saudável (${brl0(mes.itau)} de ${brl0(limite)})` : `Cartão ${brl0(mes.itau - limite)} acima do limite saudável (${brl0(mes.itau)})`, valor: mes.itau });
