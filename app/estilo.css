@@ -626,7 +626,6 @@ html.lastro .comp-v10 .p1 { background: var(--cv-num3); }
 html.lastro .comp-v10 .p2 { background: var(--cv-brasa); }
 html.lastro .comp-v10 .p3 { background: var(--cv-ambar); }
 html.lastro .comp-v10 .livre { background: rgba(var(--cv-creme-rgb), .1); }
-html.lastro .comp-v10 .estouro { background: var(--v10-cai); }
 html.lastro .marca-v10 { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--v10-tx); border-radius: 2px; }
 html.lastro .comp-legenda-v10 { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); /* v12.3: letra grande ou tela estreita = 2 colunas, sem rolar para o lado */ gap: 10px 12px; }
 html.lastro .comp-legenda-v10 li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 7px; font-size: 12.5px; color: var(--v10-tx2); white-space: nowrap; }
@@ -634,9 +633,6 @@ html.lastro .comp-legenda-v10 li.cai { grid-column: 1 / -1; }
 html.lastro .comp-legenda-v10 li > i { flex: none; width: 9px; height: 9px; border-radius: 3px; }
 html.lastro .comp-legenda-v10 b { grid-column: 2; font: 650 14px var(--display); color: var(--v10-tx); font-variant-numeric: tabular-nums; }
 html.lastro .comp-legenda-v10 li.cai, html.lastro .comp-legenda-v10 li.cai b { color: var(--v10-cai); }
-html.lastro .ritmo-v10 { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--v10-linha); font-size: 14px; font-weight: 600; color: var(--v10-tx); }
-html.lastro .ritmo-v10.cai { color: var(--v10-cai); }
-html.lastro .ritmo-v10 small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 500; color: var(--v10-mut); }
 
 /* v9.23 (etapa 6): a abertura — a marca no anel em brasa, a saudação e a digital embaixo */
 html.lastro #trava { background: radial-gradient(120% 70% at 50% 0%, #2a1609 0%, var(--v10-chao) 60%); }
@@ -1055,10 +1051,6 @@ html.lastro #folha .passo-txt small { display: block; margin-top: 6px; font-size
 html.lastro #folha .passo-corpo { display: grid; gap: 10px; margin-top: 10px; }
 html.lastro #folha .passo-corpo .link { justify-self: center; }
 html.lastro #folha .passo-trava { color: var(--v10-mut); font-size: 13px; margin: 6px 0 0; }
-html.lastro #folha .etapas-fech button { background: var(--v10-bloco); border: 1px solid var(--v10-linha); border-radius: 18px; }
-html.lastro #folha .etapas-fech li.aqui button { border-color: rgba(var(--cv-brasa-rgb), .55); }
-html.lastro #folha .etapa-agora { color: var(--v10-tx2); }
-html.lastro #folha .etapa-agora b { color: var(--v10-tx); }
 
 /* v9.29.1: o "Salvo" do aviso de baixo tinha o ✓ verde da v8 — no Carvão é âmbar (sem verde) */
 html.lastro .aviso.ok > .ic { color: var(--v10-sobe); }
@@ -1429,6 +1421,7 @@ html.lastro .passos11::before { content: ''; position: absolute; left: 7px; top:
 html.lastro .passo11 { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 html.lastro .passo11::before { content: ''; position: absolute; left: -22px; top: 50%; margin-top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--cv-chao); border: 2px solid var(--cv-mut); }
 html.lastro .passo11.urg::before { border-color: var(--cv-cai); background: var(--cv-cai); }
+html.lastro .passo11-txt { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 html.lastro .passo11 span { flex: 1; min-width: 0; } html.lastro .passo11 b { display: block; font-size: 14.5px; font-weight: 600; color: var(--cv-tx); line-height: 1.35; }
 html.lastro .passo11 small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--cv-mut); } html.lastro .passo11.urg small { color: var(--cv-cai); }
 html.lastro .notou11 > div { display: flex; gap: 14px; padding: 13px 4px; border-bottom: 1px solid var(--v10-linha); }
@@ -1496,6 +1489,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin:0 0
 .link{background:none;border:0;color:var(--accent-ink);font-weight:600;font-size:14.5px;padding:12px 0;width:100%}
 .erro{color:var(--ruim-txt);font-size:14px;min-height:20px;margin:-4px 0 12px}
 .nota{color:var(--muted);font-size:12.5px;line-height:1.5;margin:12px 0 0}
+.nota + .btn{margin-top:14px}
 .passos{color:var(--ink-2);font-size:14.5px;line-height:1.55;padding-left:20px;margin:0 0 24px}
 .passos li{margin-bottom:6px}
 .girando{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--marca);animation:gira .8s linear infinite}
@@ -1616,7 +1610,6 @@ details summary::-webkit-details-marker{display:none}
 .empilhada i{display:block;height:100%;flex-grow:0;flex-shrink:0}
 .s1{background:var(--s1)} .s2{background:var(--s2)} .s3{background:var(--s3)}
 .trilho{background:color-mix(in srgb, var(--ink) 9%, var(--card))}
-.estouro{background:var(--ruim)}
 .legenda{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:9px}
 .legenda li{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink-2)}
 .legenda li > i{width:10px;height:10px;border-radius:3px;flex:none}
@@ -1683,7 +1676,7 @@ details summary::-webkit-details-marker{display:none}
 .dica{position:fixed;z-index:40;max-width:min(280px,calc(100vw - 16px));background:var(--ink);color:var(--card);border-radius:12px;padding:8px 11px;font-size:12.5px;line-height:1.4;font-weight:550;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none}
 .dica[hidden]{display:none}
 
-/* ===== v3: sub-abas e blocos traduzidos do painel (traduzir.js) ===== */
+/* ===== v3: sub-abas e componentes que nasceram dos blocos do painel ===== */
 .segmento .pn-opcao.on{background:#3a3a36}
 .suave{color:var(--muted)}
 .tile-pe{font-size:12px;color:var(--muted);line-height:1.35;margin:5px 0 0}
@@ -1818,12 +1811,6 @@ details summary::-webkit-details-marker{display:none}
 .legenda li > i.s3{background:var(--s3)}
 
 /* ===== v4: carteira (Lastro) ===== */
-/* o painel da carteira roda escondido, com tamanho de tela (alguns cálculos dele medem a página) */
-#moldura-carteira{position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1}
-#moldura-carteira iframe{display:block;width:100%;height:100%;border:0}
-.modelo-botoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
-.modelo-botoes .botao-sec{min-height:46px;margin:0;font-size:14px;color:var(--accent-ink)}
-.hero .modelo-botoes + .nota{margin-top:8px}
 .estimativa{margin:16px 0 4px;padding-top:14px;border-top:1px solid var(--line)}
 .estimativa .rotulo{margin-bottom:2px}
 .estimativa .dobra summary .link{padding:10px 0 0;width:auto}
@@ -1831,8 +1818,6 @@ details summary::-webkit-details-marker{display:none}
 .estimativa .linhas small.ruim{color:var(--ruim-txt)}
 .linhas small{font-size:12px}
 .modelo{height:42vh;font-size:12px;margin:0 0 10px}
-.modelo-check{margin:0 0 12px}
-.modelo-check:empty{display:none}
 .roteiro{list-style:none;margin:12px 0 0;padding:0;display:grid}
 .roteiro li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.4}
 .roteiro li:first-child{border-top:0}
@@ -1867,18 +1852,7 @@ details summary::-webkit-details-marker{display:none}
 .destaques button{width:100%;display:flex;gap:10px;align-items:center;padding:12px 0;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .destaques button span{flex:1;min-width:0}
 .destaques .seta{width:16px;height:16px;flex:none;color:var(--muted)}
-.etapas-fech{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
-.etapas-fech button{width:100%;display:flex;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-radius:16px;border:1px solid var(--line,transparent);background:var(--card-2,var(--bg));color:var(--ink);font:inherit;cursor:pointer}
-.etapas-fech button small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
-.etapas-fech .etapa-ic{flex:none;width:28px;height:28px;border-radius:99px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--card);color:var(--ink-2)}
-.etapas-fech li.aqui button{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.etapas-fech li.agora .etapa-ic{background:var(--accent);color:#fff}
-.etapas-fech li.feita .etapa-ic{background:var(--bom-soft);color:var(--bom-txt)}
-.etapas-fech li.trava button{opacity:.55;cursor:default}
-.levar-modo{margin-bottom:10px}
-.etapas-fech li.trava .etapa-ic,.passos-lv .trava .etapa-ic{color:var(--muted)}
-.etapa-agora{margin:4px 0 10px;font-size:15px}
-.etapa-agora small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.passos-lv .trava .etapa-ic{color:var(--muted)}
 .passos-lv{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px}
 .passo-lv{border-radius:16px;padding:12px 14px;background:var(--card-2,var(--bg));border:1px solid var(--line,transparent)}
 .passo-lv.agora{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
@@ -2104,7 +2078,7 @@ html.esconder body > .dica{display:none}
 .rec-linha b.bom,.cartao-topo b.bom{color:var(--bom-txt)}
 .cartao-topo > b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .contas-acoes .modelo-botoes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
-.contas-acoes .modelo-botoes .botao-sec{margin:0;min-height:48px;padding:4px 6px;font-size:13.5px;line-height:1.25}
+.contas-acoes .modelo-botoes .botao-sec{margin:0;min-height:48px;padding:4px 6px;font-size:13.5px;line-height:1.25;color:var(--accent-ink)}
 .cartao h3.sub-titulo,.folha h3.sub-titulo,.sub-titulo{font-size:12.5px;line-height:1.3;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:18px 0 6px}
 .pn-dobra summary b{margin-left:auto;font-variant-numeric:tabular-nums}
 .valores .sub-titulo:first-child{margin-top:4px}
@@ -2130,7 +2104,6 @@ html.esconder body > .dica{display:none}
 .valores-total{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 2px;margin:8px 0 6px;border-top:1px solid var(--line);background:var(--card);font-size:14.5px}
 .valores-total b{font-variant-numeric:tabular-nums}
 .valores-total b.bom{color:var(--bom-txt)} .valores-total b.ruim{color:var(--ruim-txt)}
-.passos .modelo{margin-top:8px}
 .passos small{color:var(--muted);font-weight:500}
 /* ===== computador e tablet deitado (fase D) =====
    ≥960px: barra de abas vira menu lateral, os cartões fluem em 2 colunas (3 a partir de 1440px),

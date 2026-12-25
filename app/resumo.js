@@ -66,3 +66,18 @@ export function proximasContas({ tl, p12 }, dados, agora = new Date(), { vencida
   }
   return itens;
 }
+
+// v14.1: os dias que merecem aviso na véspera, até o fim do mês que vem: [{ data, tipo: 'conta' }] e, com `virada`, o dia 1º. Sem nome nem valor: fica
+// guardado no aparelho e só as datas vão para o servidor de avisos.
+export function agendaDeContas(motor, dados, agora = new Date(), { virada = false } = {}) {
+  const datas = proximasContas(motor, dados, agora).filter(i => i.valor < 0).map(i => i.data);
+  const ctx = contexto(dados, agora), base = ctx.mesPassou ? ctx.agora : ctx, d = new Date(base.ano, base.mes, 1); // o mês seguinte
+  const depois = (motor.p12?.meses || []).find(m => m.ano === d.getFullYear() && m.mes === d.getMonth() + 1);
+  for (const p of depois?.porDia || []) for (const e of p.eventos) if (e.valor < 0 && e.status !== 'confirmado') datas.push(`${depois.ano}-${pad(depois.mes)}-${pad(p.dia)}`);
+  const agenda = datas.sort().map(data => ({ data, tipo: 'conta' }));
+  if (virada && !ctx.mesPassou) agenda.push({ data: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`, tipo: 'virada' });
+  return agenda;
+}
+
+// o que vai para o servidor: dias depois de hoje, sem repetir (no máximo 60)
+export const datasDaAgenda = (agenda, hoje) => [...new Set((Array.isArray(agenda) ? agenda : []).map(i => i?.data).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d > hoje))].sort().slice(0, 60);

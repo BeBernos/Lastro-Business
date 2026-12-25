@@ -12,8 +12,10 @@ import { dolarizacao, listaAtivos, nomeAtivo, planoDoMes } from './investimentos
 import { posicao, reserva } from './carteira.js';
 import { emTransito } from './liquidez.js';
 import { brl0 } from './graficos.js';
+import { deOutros, limiteDoCartao } from './cartao.js';
 
 const centavos = v => Math.round(v * 100) / 100;
+const proximoDia = iso => new Date(Date.parse(`${iso}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
 const ultimoDia = ym => { const [a, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`; };
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const mesCurto = ym => { const [a, m] = String(ym).split('-').map(Number); return `${MESES[m - 1]}/${String(a).slice(2)}`; };
@@ -27,7 +29,8 @@ export function gastoNaCategoria(dados, cat) {
   const vars = dados.despesasVariaveis || [];
   const cartao = (vars.find(x => x.id === 'var-itau')?.categorias || []).filter(c => mesmaCategoria(c.cat, cat)).reduce((s, c) => s + c.valor, 0);
   const pix = vars.filter(x => x.id !== 'var-itau' && x.categoria && x.status === 'confirmado' && mesmaCategoria(x.categoria, cat)).reduce((s, x) => s + Math.abs(x.valor), 0);
-  return { gasto: centavos(cartao + pix), pix: centavos(pix) };
+  const outros = deOutros(dados).filter(x => x.cat && mesmaCategoria(x.cat, cat)).reduce((s, x) => s + x.valor, 0); // v14.1: o que outra pessoa paga não gasta o orçamento da casa
+  return { gasto: centavos(cartao + pix - outros), pix: centavos(pix) };
 }
 export function orcamentoDoMes(dados, { diaHoje, dias }) {
   const lista = (dados.orcamentos || []).filter(o => o && o.cat && o.limite > 0);
@@ -285,12 +288,15 @@ export function resumoMeses(meses = []) {
 }
 
 // ---------- v9.9.12: quando rodar o Claude (Carteira, Caixa e Plano) ----------
-// Regra simples e honesta: os três rodam 1× por mês, juntos, no fechamento (último dia). Fora disso só o PLANO, e só
+// Regra simples e honesta: os três rodam 1× por mês, juntos, quando o mês vira (v14.0: o app fecha, o Claude revisa). Fora disso só o PLANO, e só
 // quando o cenário mudou desde a última revisão: um passo do plano descartado, ou um aporte/resgate de R$ 1.000 ou mais
 // que não estava no plano de aportes. Rodar mais do que isso não melhora a decisão — só dá trabalho.
 const maisNova = (...ds) => ds.filter(Boolean).map(String).sort().at(-1) || null;
+// v14.0: o último mês fechado, se foi o app que fechou e o Claude ainda não revisou
+export const mesARevisar = cf => (f => (f?.fechadoApp && !f.revisadoEm ? f : null))((cf?.mesesFechados || []).at(-1));
+export const marcarRevisado = (cf, periodo, hoje) => ({ ...cf, mesesFechados: cf.mesesFechados.map(f => (f.periodo === periodo ? { ...f, revisadoEm: hoje } : f)) });
 export function agendaClaude(cf, cart, hoje) {
-  const fim = ultimoDia(cf.periodo), fechar = hoje >= fim;
+  const fim = proximoDia(ultimoDia(cf.periodo)), fechar = !!mesARevisar(cf);
   const dAnalises = l => maisNova(...(l || []).map(a => a?.data));
   const uPlano = cart ? maisNova(cart.meta_dolarizacao?.revisado_em, cart.estrategia?.revisada_em) : null;
   const motivos = [];
@@ -303,11 +309,11 @@ export function agendaClaude(cf, cart, hoje) {
     if (fora.length) motivos.push(`${fora.length === 1 ? 'houve um movimento' : `houve ${fora.length} movimentos`} de R$ 1.000 ou mais fora do plano (${fora.map(f => `${f.tipo} ${nomeAtivo(f.ativo || '')}`).slice(0, 2).join(', ')})`);
     if (!uPlano) motivos.push('a carteira ainda não tem plano');
   }
-  const linha = (qual, nome, ultima, agora, motivo) => ({ qual, nome, frequencia: qual === 'plano' ? '1× por mês, no fechamento — e antes disso se o cenário mudar' : '1× por mês, no fechamento', ultima, proxima: fim, agora, motivo });
+  const linha = (qual, nome, ultima, agora, motivo) => ({ qual, nome, frequencia: qual === 'plano' ? '1× por mês, quando o mês vira, e antes disso se o cenário mudar' : '1× por mês, quando o mês vira', ultima, proxima: fim, agora, motivo });
   return [
-    linha('carteira', 'Carteira', cart ? dAnalises(cart.analises) : null, fechar, fechar ? 'é o fechamento do mês' : ''),
-    linha('caixa', 'Caixa', dAnalises(cf.analises), fechar, fechar ? 'é o fechamento do mês' : ''),
-    linha('plano', 'Plano', uPlano, fechar || motivos.length > 0, motivos.join('; ') || (fechar ? 'é o fechamento do mês' : '')),
+    linha('carteira', 'Carteira', cart ? dAnalises(cart.analises) : null, fechar, fechar ? 'revisar o mês que o app fechou' : ''),
+    linha('caixa', 'Caixa', dAnalises(cf.analises), fechar, fechar ? 'revisar o mês que o app fechou' : ''),
+    linha('plano', 'Plano', uPlano, fechar || motivos.length > 0, motivos.join('; ') || (fechar ? 'revisar o mês que o app fechou' : '')),
   ];
 }
 
@@ -316,7 +322,7 @@ export function agendaClaude(cf, cart, hoje) {
 // "seguro para gastar" dos bancos digitais: o que dá para gastar no cartão até o limite saudável e, no caixa, o pior dia
 // dos 12 meses da projeção menos os aportes do plano que ainda não saíram. m: motor (c, tl, p12); ctx: contexto().
 export function livreDeVerdade(m, dados, cart, ctx) {
-  const c = m?.c || {}, limite = dados?.regras?.limiteSaudavelItau || 0;
+  const c = m?.c || {}, limite = limiteDoCartao(dados);
   // v12.5: os aportes e o "cabe?" vêm do aportePlanejado (a mesma resposta do Hoje, do Patrimônio, do Plano e do Mais)
   const ap = aportePlanejado(m, dados, cart, ctx || {});
   const aportes = ap?.valor || 0, folga = folgaDoCaixa(dados);
@@ -361,19 +367,15 @@ export function comeCotas(hoje, cart) {
 }
 
 // ---------- v11.3: o Plano — o ritmo do gasto livre, a revisão do mês e a sobra com destino ----------
-// O gasto livre (cartão sem o já comprometido) contra a linha que fecha no limite saudável: { gasto, ideal, dif, livre, dia }.
-// v12.9: um alvo que dá para cumprir. Limite que estoura todo mês vira um alerta que ninguém lê: com o limite já perdido, o
-// alvo passa a ser o degrau (10% abaixo da média das 3 últimas faturas fechadas, nunca menos que o limite) ou, passado o
-// degrau, metade do que o ritmo ainda gastaria. → { alvo, porDia, degrau, media, ritmo } ou null (o limite ainda vale).
+// v12.9: passada a meta do mês, o que ainda dá para fazer: gastar metade do que o ritmo ainda gastaria. → { alvo, porDia,
+// ritmo } ou null (a meta ainda vale, ou a fatura fechou). A meta de cada mês é metasDoCartao (cartao.js).
 export function metaDoCartao(c, dados) {
-  const limite = dados?.regras?.limiteSaudavelItau || 0, fatura = c?.itau || 0, ritmo = c?.itauProjetado || 0, dias = c?.diasRest || 0;
+  const limite = limiteDoCartao(dados), fatura = c?.itau || 0, ritmo = c?.itauProjetado || 0, dias = c?.diasRest || 0;
   if (!limite || fatura <= limite || !(dias > 0)) return null;
-  const f = (dados.historicoItau || []).filter(x => x.status === 'fechado' && x.valor > 0).slice(-3).map(x => x.valor);
-  const media = f.length ? centavos(f.reduce((s, v) => s + v, 0) / f.length) : 0, r50 = v => Math.round(v / 50) * 50;
-  const degrau = Math.max(limite, r50(media * 0.9));
-  const alvo = fatura < degrau ? degrau : Math.max(fatura, r50(fatura + Math.max(0, ritmo - fatura) / 2));
-  return { alvo, porDia: Math.floor((alvo - fatura) / dias), degrau, media, ritmo };
+  const alvo = Math.max(fatura, Math.round((fatura + Math.max(0, ritmo - fatura) / 2) / 50) * 50);
+  return { alvo, porDia: Math.floor((alvo - fatura) / dias), ritmo };
 }
+// O gasto livre (cartão sem o já comprometido) contra a linha que fecha no limite saudável: { gasto, ideal, dif, livre, dia }.
 export function ritmoLivre(c, limite, ctx) {
   if (!limite || !(c?.gastoLivre > 0)) return null;
   // v12.8: a fatura fecha antes do fim do mês; os dias do ciclo são os que o motor já conta (diasRest)
@@ -385,7 +387,7 @@ export function ritmoLivre(c, limite, ctx) {
 // Os 5 números do consultor, para a revisão do mês: poupança, patrimônio líquido, reserva em meses das contas fixas,
 // uso do limite do cartão e o ritmo do gasto livre. tom: bom | atencao | ruim.
 export function revisaoDoMes(m, dados, cart, ctx, hoje = ctx?.ano ? `${ctx.ano}-${String(ctx.mes).padStart(2, '0')}-${String(Math.max(1, ctx.diaHoje)).padStart(2, '0')}` : null) {
-  const c = m?.c || {}, limite = dados?.regras?.limiteSaudavelItau || 0, out = [];
+  const c = m?.c || {}, limite = limiteDoCartao(dados), out = [];
   if (c.receitas > 0) { const p = (c.saldoProj ?? c.saldo ?? 0) / c.receitas; out.push({ id: 'poup', rotulo: 'Poupança', pct: p, sub: 'do que entrou', tom: p >= 0.2 ? 'bom' : p >= 0 ? 'atencao' : 'ruim' }); }
   // v11.8: o resgate que saiu da carteira e ainda não caiu na conta continua sendo da família
   const res = hoje ? emTransito(dados, cart, hoje).resgate : 0; // v11.19: a tela passa o dia de hoje de verdade
@@ -397,7 +399,7 @@ export function revisaoDoMes(m, dados, cart, ctx, hoje = ctx?.ano ? `${ctx.ano}-
   const custos = (dados?.mesesFechados || []).map(x => x?.resultado).filter(x => Number.isFinite(x?.fixasTotal) && Number.isFinite(x?.variaveisTotal)).slice(-6).map(x => x.fixasTotal + x.variaveisTotal);
   const custo = custos.length ? centavos(custos.reduce((s, v) => s + v, 0) / custos.length) : 0;
   if (r && c.fixas > 0) { const meses = r.atual / (custo || c.fixas); out.push({ id: 'res', rotulo: 'Reserva', meses, custo, sub: custo ? 'do custo da família' : 'das contas fixas', atual: r.atual, alvo: r.alvo, tom: meses >= 3 ? 'bom' : 'atencao' }); }
-  if (limite) { const p = (c.itau || 0) / limite; out.push({ id: 'cart', rotulo: 'Cartão', pct: p, sub: 'do limite', tom: p > 1 ? 'ruim' : p > 0.8 ? 'atencao' : 'bom' }); }
+  if (limite) { const p = (c.itau || 0) / limite; out.push({ id: 'cart', rotulo: 'Cartão', pct: p, sub: 'da meta', tom: p > 1 ? 'ruim' : p > 0.8 ? 'atencao' : 'bom' }); }
   const rt = ritmoLivre(c, limite, ctx);
   // v11.32: "+R$ 1.290 contra o ritmo" não dizia se era sobra ou estouro — o valor sai sem sinal e a frase diz o lado
   if (rt) out.push({ id: 'ritmo', rotulo: 'Gasto livre', dif: rt.dif, sub: rt.dif > 0 ? 'acima do ritmo: sai da sobra' : 'abaixo do ritmo: sobrando', tom: rt.dif > 0 ? 'ruim' : 'bom', ...rt });

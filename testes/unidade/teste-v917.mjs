@@ -52,7 +52,6 @@ confere('acrescentar em algo que não é lista: erro claro', /não é uma lista/
 const rs = { caixa: { conferencia: { periodo: ['2026-11', '2026-12'], mesesFechados: [6, 7] } }, carteira: { resumo: 'novembro fechado', conferencia: { mes: ['2026-11', '2026-11'], patrimonio: [182620, 184050] } } };
 const h = fechamentoPronto(rs);
 confere('cartão: período, meses e botão', h.includes('nov/26 → dez/26') && /meses fechados 6 → 7/.test(h) && /data-fech-pronto/.test(h));
-confere('cartão só com a carteira avisa que falta o caixa', /Falta o caixa/.test(fechamentoPronto({ carteira: rs.carteira })));
 confere('sem rascunho: nada, ou Desfazer por 2 dias depois de aplicar', fechamentoPronto(null) === '' && /data-fech-desfazer/.test(fechamentoPronto(null, { em: new Date().toISOString() })) && fechamentoPronto(null, { em: '2026-01-01T00:00:00Z' }) === '');
 
 console.log(`v9.17 fechamento pelo conector: ${ok} ok, ${falhas} falhas`);

@@ -63,6 +63,8 @@ andam juntos por `sincronizar(antes, depois, carteira)`: um aporte no caixa mexe
   resolve (token vencido) vira aviso fixo com **Corrigir**.
 - Um cron no Worker confere os arquivos publicados a cada minuto e, se mudaram, manda um **Web Push vazio**. O celular
   que recebe baixa, decifra e escreve "Marina lançou 3 coisas" ali mesmo.
+- O lembrete da véspera das contas usa o mesmo aviso vazio: o celular conta ao Worker só **em que dias** há conta, nunca o
+  nome nem o valor, e escreve o texto sozinho.
 
 ## Estimativa ao vivo
 
@@ -72,8 +74,8 @@ aparelho: valor oficial × variação desde a data da posição.
 
 ## O ciclo com a IA
 
-- **Fechamento do mês**: o app guia três etapas (carteira → caixa → plano), cada uma em *copiar o pedido → a IA
-  grava pelo conector → aplicar*, travadas em ordem.
+- **Fechamento do mês**: no dia 1 o app fecha o mês e abre o seguinte sozinho (`app/virada.js`, função pura, um desfazer só). Se
+  algo ficou aberto, pergunta uma vez, com a lista. Depois a IA revisa o mês fechado e deixa as correções em rascunho para aplicar.
 - **Dia a dia**: com o **conector MCP** ligado, o Claude lê um resumo ou campos inteiros (`ler_resumo`, `ler_dados`) e
   grava análises, plano e metas de alocação (`gravar`, com validação antes). O Worker decifra, junta com o mesmo código de
   junção parcial que o app usa (`app/parcial.js`), cifra de novo e faz o commit. O resto que ela quiser mudar (um valor, uma

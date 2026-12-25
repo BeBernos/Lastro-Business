@@ -12,14 +12,16 @@ import { listaAtivos, nomeAtivo } from './investimentos.js';
 import { prazoResgate } from './liquidez.js';
 import { mesmaCategoria, nomeCategoria, nomeLoja } from './categorias.js';
 import { ordemAportes, textoItem } from './ficha.js';
-import { padroesDoMes } from './padroes.js';
 import { valorParcela } from './extrato.js';
+import { limiteDoCartao, metasDoCartao, totalDeOutros } from './cartao.js';
+import { htmlRetro, retrospectiva } from './retro.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = n => String(n).padStart(2, '0');
 const centavos = v => Math.round(v * 100) / 100;
 const soma = l => l.reduce((s, v) => s + (Number(v) || 0), 0);
 const nomeDoPeriodo = p => MESES[Number(String(p).slice(5, 7)) - 1] || String(p);
+const maiuscula = t => t[0].toUpperCase() + t.slice(1);
 const somaMes = (ym, n) => { const [a, m] = String(ym).split('-').map(Number), t = a * 12 + m - 1 + n; return `${Math.floor(t / 12)}-${pad((t % 12) + 1)}`; };
 const ultimoDia = ym => { const [a, m] = ym.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).getUTCDate(); };
 const ddmm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -43,7 +45,8 @@ export function planoSalario(m, dados) {
   const c = m?.c || {};
   if (!(c.salario > 0) || !Number.isFinite(c.fixas)) return null;
   const teto = centavos(c.salario - c.fixas);
-  const variaveis = centavos(c.variaveis || 0), proj = centavos(Number.isFinite(c.variaveisProj) ? c.variaveisProj : variaveis);
+  // v14.1: sem o que outra pessoa paga no cartão (o dinheiro volta)
+  const outros = totalDeOutros(dados), variaveis = centavos((c.variaveis || 0) - outros), proj = centavos(Number.isFinite(c.variaveisProj) ? c.variaveisProj - outros : variaveis);
   const saldo = centavos(Number.isFinite(c.saldoSalProj) ? c.saldoSalProj : teto - proj);
   const falta = Math.max(0, -saldo);
   const historico = (dados?.mesesFechados || []).filter(f => Number.isFinite(f.resultado?.saldoSalario)).slice(-6)
@@ -52,7 +55,7 @@ export function planoSalario(m, dados) {
   const mediaFalta = negativos.length ? centavos(-soma(negativos.map(h => h.saldo)) / negativos.length) : 0;
   // o limite saudável do cartão contra a meta: se o cartão ficar no limite, o salário fecha?
   const limite = dados?.regras?.limiteSaudavelItau || 0;
-  const foraDoCartao = Math.max(0, centavos(proj - (Number.isFinite(c.itauProjetado) ? c.itauProjetado : c.itau || 0)));
+  const foraDoCartao = Math.max(0, centavos(proj + outros - (Number.isFinite(c.itauProjetado) ? c.itauProjetado : c.itau || 0)));
   const limiteBasta = limite ? limite + foraDoCartao <= teto : null;
   const cortes = [];
   if (falta > 0) {
@@ -90,7 +93,7 @@ export function planoSalario(m, dados) {
 // parcela); proxima = a compra vai para a fatura seguinte. fechamento = 'AAAA-MM-DD' em que a fatura fecha.
 // a fatura que fecha no último dia do mês recomeça no dia 1º; a que fecha antes recomeça no próprio dia (v12.8)
 const recomecaEm = iso => (!/^\d{4}-\d{2}-\d{2}$/.test(iso) ? '' : Number(iso.slice(8)) === ultimoDia(iso.slice(0, 7)) ? `01/${pad((Number(iso.slice(5, 7)) % 12) + 1)}` : ddmm(iso));
-const fechaRecomeca = (fecha, recomeca, fim = '.') => (fecha === recomeca ? `A fatura fecha em ${fecha} e o limite recomeça nesse dia${fim}` : `A fatura fecha em ${fecha} e o limite recomeça em ${recomeca}${fim}`);
+const fechaRecomeca = (fecha, recomeca, fim = '.') => (fecha === recomeca ? `A fatura fecha em ${fecha} e a meta recomeça nesse dia${fim}` : `A fatura fecha em ${fecha} e a meta recomeça em ${recomeca}${fim}`);
 export function impactoNoLimite(c, limite, { nesta = 0, parcelas = 1, parcela = 0, proxima = false, fechamento = '' } = {}) {
   if (!limite || !(nesta > 0)) return null;
   const recomeca = recomecaEm(fechamento);
@@ -119,12 +122,12 @@ export function textoCusto(k) {
 }
 export function textoImpacto(i, { proxNome = '' } = {}) {
   if (!i) return '';
-  const resto = i.outras ? ` As outras ${i.outras.n} ${i.outras.n === 1 ? 'parcela' : 'parcelas'} de ${brl(i.outras.valor)} ocupam o limite das próximas faturas.` : '';
-  if (i.proxima) return `Cai na fatura de ${proxNome || 'mês que vem'}: não ocupa o limite deste mês.${resto}`;
+  const resto = i.outras ? ` As outras ${i.outras.n} ${i.outras.n === 1 ? 'parcela' : 'parcelas'} de ${brl(i.outras.valor)} ocupam a meta das próximas faturas.` : '';
+  if (i.proxima) return `Cai na fatura de ${proxNome || 'mês que vem'}: não ocupa a meta deste mês.${resto}`;
   const volta = i.recomeca ? ` ${fechaRecomeca(i.fecha, i.recomeca)}` : '';
-  if (i.jaPassava) return `O cartão já passou do limite saudável; com esta compra fica ${brl(i.passa)} acima, e isso sai da sobra do mês.${volta}${resto}`;
-  if (i.passa > 0) return `Passa ${brl(i.passa)} do limite saudável (fatura em ${brl(i.depois)}): o que passar sai da sobra do mês.${volta}${resto}`;
-  return `Ocupa ${pct(i.ocupa)} do limite saudável (a fatura vai a ${pct(i.usado)}). Depois dela cabem ${brl(i.cabe)}${i.porDia ? ` (${brl(i.porDia)} por dia)` : ''} até a fatura fechar.${i.recomeca ? ` O limite recomeça em ${i.recomeca}.` : ''}${resto}`;
+  if (i.jaPassava) return `O cartão já passou da meta do mês; com esta compra fica ${brl(i.passa)} acima, e isso sai da sobra do mês.${volta}${resto}`;
+  if (i.passa > 0) return `Passa ${brl(i.passa)} da meta do mês (fatura em ${brl(i.depois)}): o que passar sai da sobra do mês.${volta}${resto}`;
+  return `Ocupa ${pct(i.ocupa)} da meta do mês (a fatura vai a ${pct(i.usado)}). Depois dela cabem ${brl(i.cabe)}${i.porDia ? ` (${brl(i.porDia)} por dia)` : ''} até a fatura fechar.${i.recomeca ? ` A meta recomeça em ${i.recomeca}.` : ''}${resto}`;
 }
 
 // ---------- 3. E se… ----------
@@ -192,18 +195,18 @@ export function simularESe(m, o = {}) {
 // No começo de cada mês: o que foi bem, o que foi mal, os padrões que o app notou e uma ação só para o mês seguinte. O mês
 // resumido é o que acabou: o do painel quando ele já passou (falta fechar com o Claude, pelo motor), senão o último fechado.
 export function resumoDoMes(m, dados, cart, ctx) {
-  const c = m?.c || {}, it = cartaoDo(dados), limite = dados?.regras?.limiteSaudavelItau || 0;
+  const c = m?.c || {}, it = cartaoDo(dados);
   const fechados = (dados?.mesesFechados || []).filter(f => f.resultado && Number.isFinite(f.resultado.saldo));
   let mes;
   if (ctx?.mesPassou && Number.isFinite(c.saldo)) {
-    mes = { periodo: dados.periodo, aberto: true, saldo: c.saldoProj ?? c.saldo, saldoSalario: c.saldoSalProj, variaveis: c.variaveisProj ?? c.variaveis, fixas: c.fixas, salario: c.salario, itau: c.itau, categorias: it?.categorias || [] };
+    mes = { periodo: dados.periodo, aberto: true, saldo: c.saldoProj ?? c.saldo, saldoSalario: c.saldoSalProj, variaveis: c.variaveisProj ?? c.variaveis, fixas: c.fixas, salario: c.salario, itau: c.itau, limite: limiteDoCartao(dados), categorias: it?.categorias || [] };
   } else {
     const f = fechados[fechados.length - 1];
     if (!f) return null;
     const r = f.resultado, nome = nomeDoPeriodo(f.periodo);
     const hi = [...(dados.historicoItau || [])].reverse().find(h => String(h.mes || '').toLowerCase() === nome);
     const sal = r.receitaSalario ?? (Number.isFinite(r.saldoSalario) ? r.saldoSalario + (r.fixasTotal || 0) + (r.variaveisTotal || 0) : null);
-    mes = { periodo: f.periodo, aberto: false, saldo: r.saldo, saldoSalario: r.saldoSalario, variaveis: r.variaveisTotal, fixas: r.fixasTotal, salario: sal, itau: Number.isFinite(f.itau) ? f.itau : hi?.valor, categorias: hi?.categorias || [] };
+    mes = { periodo: f.periodo, aberto: false, saldo: r.saldo, saldoSalario: r.saldoSalario, variaveis: r.variaveisTotal, fixas: r.fixasTotal, salario: sal, itau: Number.isFinite(f.itau) ? f.itau : hi?.valor, limite: (l => l && l + (f.deOutros || 0))(f.metaCartao || dados?.regras?.limiteSaudavelItau || 0), categorias: hi?.categorias || [] };
   }
   const antes = fechados.filter(f => f.periodo < mes.periodo).slice(-5).map(f => f.resultado);
   const media = k => { const v = antes.map(r => r[k]).filter(Number.isFinite); return v.length ? soma(v) / v.length : null; };
@@ -216,7 +219,8 @@ export function resumoDoMes(m, dados, cart, ctx) {
     else if (mSal != null && mes.saldoSalario - mSal >= 100) mal.push({ texto: `Só com o salário faltaram ${brl0(-mes.saldoSalario)}, menos que a média (${brl0(-mSal)})`, valor: mes.saldoSalario });
     else mal.push({ texto: `Só com o salário faltaram ${brl0(-mes.saldoSalario)}${mSal != null ? ` (média ${brl0(Math.abs(mSal))})` : ''}`, valor: mes.saldoSalario });
   }
-  if (limite && Number.isFinite(mes.itau)) (mes.itau <= limite ? bem : mal).push({ texto: mes.itau <= limite ? `Cartão dentro do limite saudável (${brl0(mes.itau)} de ${brl0(limite)})` : `Cartão ${brl0(mes.itau - limite)} acima do limite saudável (${brl0(mes.itau)})`, valor: mes.itau });
+  const { limite } = mes;
+  if (limite && Number.isFinite(mes.itau)) (mes.itau <= limite ? bem : mal).push({ texto: mes.itau <= limite ? `Cartão dentro da meta (${brl0(mes.itau)} de ${brl0(limite)})` : `Cartão ${brl0(mes.itau - limite)} acima da meta (${brl0(mes.itau)})`, valor: mes.itau });
   const mVar = media('variaveisTotal');
   if (mVar != null && Number.isFinite(mes.variaveis) && Math.abs(mes.variaveis - mVar) >= 150) (mes.variaveis < mVar ? bem : mal).push({ texto: `Gastos variáveis ${brl0(Math.abs(mes.variaveis - mVar))} ${mes.variaveis < mVar ? 'abaixo' : 'acima'} da média (${brl0(mes.variaveis)})`, valor: mes.variaveis });
   // categorias do cartão contra a média delas nos meses de antes
@@ -234,8 +238,6 @@ export function resumoDoMes(m, dados, cart, ctx) {
   const hm = cart?.historico_mensal || {}, pv = k => hm[k]?.patrimonio_total ?? hm[k]?.patrimonio_parcial;
   const pa = pv(mes.periodo), pb = pv(somaMes(mes.periodo, -1));
   if (Number.isFinite(pa) && Number.isFinite(pb) && Math.abs(pa - pb) >= 100) (pa > pb ? bem : mal).push({ texto: `Patrimônio ${pa > pb ? 'subiu' : 'caiu'} ${brl0(Math.abs(pa - pb))} (${brl0(pa)})`, valor: pa - pb });
-  let padroes = [];
-  try { padroes = padroesDoMes(dados, ctx || {}).filter(p => ['habito', 'tendencia', 'recorrente'].includes(p.tipo)).slice(0, 3); } catch { /* sem histórico */ }
   // uma ação só: o salário, depois o cartão, depois a categoria que mais passou
   const ps = !mes.aberto && !ctx?.mesPassou ? planoSalario(m, dados) : null;
   // v12.8: o teto do mês seguinte sai do salário e das contas DELE (os valores já conhecidos), não dos do mês que acabou
@@ -244,10 +246,10 @@ export function resumoDoMes(m, dados, cart, ctx) {
   const pior = cats.filter(x => x.dif > 0)[0];
   let acao;
   if (Number.isFinite(mes.saldoSalario) && mes.saldoSalario < 0 && tetoSeg > 0) acao = { titulo: `Em ${seguinte}: no máximo ${brl0(tetoSeg)} em gastos variáveis`, sub: `é o que o salário paga depois das contas fixas${ps?.cortes[0] ? `; o corte que mais ajuda: ${ps.cortes[0].nome} de ${brl0(ps.cortes[0].media)} para ${brl0(ps.cortes[0].alvo)}` : pior ? `; o que mais passou: ${pior.nome}` : ''}`, attr: 'data-ir-aba="mais/salario"' };
-  else if (limite && mes.itau > limite) acao = { titulo: `Em ${seguinte}: segurar o cartão em ${brl0(limite)}`, sub: `${nomeMes} fechou ${brl0(mes.itau - limite)} acima`, attr: 'data-ir-aba="mais/cartao"' };
+  else if (limite && mes.itau > limite) acao = { titulo: `Em ${seguinte}: segurar o cartão em ${brl0(metasDoCartao(dados, 2).find(x => x.ym === ymSeg)?.meta || limite)}`, sub: `${nomeMes} fechou ${brl0(mes.itau - limite)} acima`, attr: 'data-ir-aba="mais/cartao"' };
   else if (pior) acao = { titulo: `Em ${seguinte}: ${pior.nome} perto de ${brl0(pior.media)}`, sub: `em ${nomeMes} foram ${brl0(pior.valor)}`, attr: 'data-ir-aba="mes/padroes"' };
   else acao = { titulo: `Em ${seguinte}: pôr a sobra para render`, sub: 'o mês foi bem; veja onde aplicar', attr: 'data-ir-aba="mais/sobra"' };
-  return { periodo: mes.periodo, nome: nomeMes, aberto: mes.aberto, bem, mal, padroes, acao };
+  return { periodo: mes.periodo, nome: nomeMes, aberto: mes.aberto, bem, mal, acao };
 }
 // Hoje mostra o resumo do dia 1 ao 7 do mês seguinte (e enquanto o mês que acabou não foi fechado)
 export const mostrarResumoNoHoje = (res, dados, ctx) => !!res && (ctx?.mesPassou || (res.periodo === somaMes(dados?.periodo || '', -1) && ctx?.diaHoje <= 7));
@@ -401,7 +403,7 @@ const linhasDet = pares => listaCv(pares.filter(Boolean).map(([t, v, sub = '']) 
 const tile = tom => `<span class="ic-tile tom-${tom}">${icTom(tom)}</span>`;
 const barra = (fracao, tom = '') => `<i class="tr11 v12-barra ${tom}"><i style="width:${Math.max(2, Math.min(100, Math.round(fracao * 100)))}%"></i></i>`;
 
-export function htmlSalario(ps, ctx) {
+export function htmlSalario(ps, ctx, o = {}) {
   if (!ps) return '';
   const mes = MESES[ctx.mes - 1];
   const hist = ps.historico.map(h => [`${nomeDoPeriodo(h.periodo).slice(0, 3)}`, `<span class="${h.saldo < 0 ? 'cai' : 'sobe'}">${esc(brl0(h.saldo))}</span>`]);
@@ -412,14 +414,14 @@ export function htmlSalario(ps, ctx) {
     ['Variáveis no ritmo do mês', esc(brl(ps.proj))],
     ...hist.map(([r, v]) => [`Só com o salário em ${r}`, v]),
   ])}<p class="cv-texto">A meta é o salário pagar o mês sozinho: ele menos as contas fixas é o máximo para os gastos variáveis (cartão, Pix e o resto). 13º, PPR e dividendos ficam de fora de propósito: com eles a conta fecha, mas cada mês que depende deles come a reserva no resto do ano.</p>`);
-  const corte = ps.cortes.length ? `<p class="cv-texto"><b>Onde cortar</b> (cada categoria cai até 40%, sem passar do melhor mês dela nos últimos meses):</p>${listaCv(ps.cortes.map(x => linhaCv({ titulo: x.nome, sub: esc(`média ${brl0(x.media)} → ${brl0(x.alvo)} (o melhor mês foi ${brl0(x.melhor)})`), valor: esc(`−${brl0(x.corte)}`) })))}${ps.resto > 0 ? `<p class="cv-nota">Os cortes acima cobrem ${esc(brl0(ps.cobre))}; os outros ${esc(brl0(ps.resto))} saem do Pix e do resto.</p>` : ''}` : '';
-  const limite = ps.limite && ps.limiteBasta != null ? `<p class="sugestao11"><b>${ps.limiteBasta ? 'Basta o limite do cartão:' : 'Só o limite do cartão não basta:'}</b> ${ps.limiteBasta ? `com o cartão no limite saudável (${esc(brl0(ps.limite))}) e o resto no ritmo, o salário fecha o mês.` : `mesmo com o cartão no limite saudável (${esc(brl0(ps.limite))}), faltam ${esc(brl0(ps.limite + ps.foraDoCartao - ps.teto))}: o corte tem de vir também do Pix e do resto.`}</p>` : '';
+  const aberto = !!o.abertos?.has('cortar'); // v14.1: a lista abre no toque
+  const corte = !ps.cortes.length ? '' : !aberto ? linkCv(`Onde cortar (${ps.cortes.length} ${ps.cortes.length === 1 ? 'categoria' : 'categorias'})`, 'data-abrir="cortar"') : `<p class="cv-texto"><b>Onde cortar</b> (cada categoria cai até 40%, sem passar do melhor mês dela nos últimos meses):</p>${listaCv(ps.cortes.map(x => linhaCv({ titulo: x.nome, sub: esc(`média ${brl0(x.media)} → ${brl0(x.alvo)} (o melhor mês foi ${brl0(x.melhor)})`), valor: esc(`−${brl0(x.corte)}`) })))}${ps.resto > 0 ? `<p class="cv-nota">Os cortes acima cobrem ${esc(brl0(ps.cobre))}; os outros ${esc(brl0(ps.resto))} saem do Pix e do resto.</p>` : ''}${linkCv('Ver menos', 'data-fechar="cortar"')}`;
+  const limite = ps.limite && ps.limiteBasta != null ? `<p class="sugestao11"><b>${ps.limiteBasta ? 'Basta o limite do cartão:' : 'Só o limite do cartão não basta:'}</b> ${ps.limiteBasta ? `com o cartão no seu limite saudável (${esc(brl0(ps.limite))}) e o resto no ritmo, o salário fecha o mês.` : `mesmo com o cartão no seu limite saudável (${esc(brl0(ps.limite))}), faltam ${esc(brl0(ps.limite + ps.foraDoCartao - ps.teto))}: o corte tem de vir também do Pix e do resto.`}</p>` : '';
   const topo = ps.fecha
-    ? `<p class="cv-resumo"><span class="chip tom-bom">${icTom('bom')}No ritmo, o salário paga ${esc(mes)}</span></p><p class="cv-texto">Sobram ${esc(brl0(ps.saldo))} só com o salário. Continue até ${esc(brl0(ps.teto))} em gastos variáveis.</p>`
-    : `<p class="cv-resumo"><span class="chip tom-ruim">${icTom('ruim')}No ritmo, faltam ${esc(brl0(ps.falta))}</span></p><p class="cv-texto"><b>Meta de ${esc(mes)}:</b> no máximo ${esc(brl0(ps.teto))} em gastos variáveis${ps.porDia > 0 ? `; até a fatura fechar, ${esc(brl0(ps.porDia))} por dia` : ps.variaveis > ps.teto ? ', e já passou' : ''}.${ps.mesesNeg ? ` Nos últimos ${ps.historico.length} meses, ${ps.mesesNeg} não fecharam (faltaram ${esc(brl0(ps.mediaFalta))} em média).` : ''}</p>`;
+    ? `<p class="cv-texto">No ritmo, o salário paga ${esc(mes)} sozinho. Continue até ${esc(brl0(ps.teto))} em gastos variáveis.</p>`
+    : `<p class="cv-texto"><b>Meta de ${esc(mes)}:</b> no máximo ${esc(brl0(ps.teto))} em gastos variáveis${ps.porDia > 0 ? `; até a fatura fechar, ${esc(brl0(ps.porDia))} por dia` : ps.variaveis > ps.teto ? ', e já passou' : ''}.${ps.mesesNeg ? ` Nos últimos ${ps.historico.length} meses, ${ps.mesesNeg} não fecharam (faltaram ${esc(brl0(ps.mediaFalta))} em média).` : ''}</p>`;
   return `${secaoCv('O salário fecha o mês?', { id: 'v10-mais-salario', link: linkCv('Como calcula', 'data-detalhe="det-v12-salario"') })}${blocoCv(`${topo}
-    <div class="v12-meta"><span>Variáveis até agora <b class="num">${esc(brl0(ps.variaveis))}</b></span><span>Meta <b class="num">${esc(brl0(ps.teto))}</b></span></div>${barra(ps.pctUsado, ps.proj > ps.teto ? 'acima' : '')}
-    <p class="cv-nota">No ritmo, o mês fecha com ${esc(brl0(ps.proj))} em variáveis.</p>${limite}${corte}`)}${det}`;
+    <div class="v12-meta"><span>Variáveis até agora <b class="num">${esc(brl0(ps.variaveis))}</b></span><span>Meta <b class="num">${esc(brl0(ps.teto))}</b></span></div>${barra(ps.pctUsado, ps.proj > ps.teto ? 'acima' : '')}${limite}${corte}`)}${det}`;
 }
 
 export function htmlSobra(oa) {
@@ -434,26 +436,32 @@ export function htmlSobra(oa) {
     <p class="cv-nota">Sugestão do app pela estratégia (ordem dos aportes e alvos). Para investir, use o + › Investir.</p>`);
 }
 
-export function htmlResumoMes(res) {
+// v14.1: depois do dia 10, só a ação; o que foi bem e mal abre no toque. O que o app notou está no Hoje e no Mês
+export function htmlResumoMes(res, curto = false) {
   if (!res) return '';
   const lista = (itens, tom) => listaCv(itens.map(x => linhaCv({ icone: tile(tom), titulo: x.texto })));
   return `${secaoCv(`Resumo de ${res.nome}`, { id: 'v10-mais-resumo', link: res.aberto ? '<span class="cv-nota">falta fechar</span>' : '' })}${blocoCv(`
     <button type="button" class="aviso11 v12-acao" ${res.acao.attr}><span><b>${esc(res.acao.titulo)}</b><small>${esc(res.acao.sub)}</small></span><em>A ação do mês</em></button>
-    ${res.bem.length ? `<p class="gr11">Foi bem</p>${lista(res.bem, 'bom')}` : ''}
-    ${res.mal.length ? `<p class="gr11">Foi mal</p>${lista(res.mal, 'ruim')}` : ''}
-    ${res.padroes.length ? `<p class="gr11">O app notou</p>${listaCv(res.padroes.map(p => linhaCv({ icone: tile(p.tom === 'bom' ? 'bom' : p.tom === 'atencao' ? 'atencao' : 'info'), titulo: p.titulo, sub: esc(p.texto) })))}` : ''}`)}`;
+    ${curto ? linkCv(`O que foi bem e mal (${res.bem.length + res.mal.length})`, 'data-abrir="resumo-mes"') : `${res.bem.length ? `<p class="gr11">Foi bem</p>${lista(res.bem, 'bom')}` : ''}
+    ${res.mal.length ? `<p class="gr11">Foi mal</p>${lista(res.mal, 'ruim')}` : ''}`}`)}`;
 }
 
-export function htmlLimite(m, dados, ctx) {
-  const c = m?.c || {}, limite = dados?.regras?.limiteSaudavelItau || 0;
+// v14.1: a meta do mês, como ela foi feita e os próximos degraus até o limite saudável
+export function htmlLimite(m, dados, ctx, { github = false } = {}) {
+  const c = m?.c || {}, limite = limiteDoCartao(dados), outros = totalDeOutros(dados);
   if (!limite || ctx.mesPassou) return '';
-  const iso = dataQueFecha(dados), fecha = ddmm(iso), recomeca = recomecaEm(iso);
-  const usado = (c.itau || 0) / limite, proj = c.itauProjetado, meta = metaDoCartao(c, dados);
-  return `${secaoCv('Limite do cartão', { id: 'v10-mais-cartao' })}${blocoCv(`
-    <div class="v12-meta"><span>Fatura até agora <b class="num">${esc(brl0(c.itau || 0))}</b></span><span>Limite saudável <b class="num">${esc(brl0(limite))}</b></span></div>${barra(usado, usado > 1 ? 'acima' : usado > 0.8 ? 'perto' : '')}
-    <p class="cv-texto">${usado > 1 ? `Passou ${esc(brl0((c.itau || 0) - limite))} do limite.` : `Usado ${esc(pct(usado))}; cabem ${esc(brl0(limite - (c.itau || 0)))}${c.diasRest ? ` (${esc(brl0((limite - (c.itau || 0)) / c.diasRest))} por dia)` : ''}.`}${Number.isFinite(proj) && proj > 0 ? ` No ritmo, fecha em ${esc(brl0(proj))}.` : ''} ${esc(fechaRecomeca(fecha, recomeca, ''))}${c.comprometido ? `; ${esc(brl0(c.comprometido))} deste mês são recorrentes e parcelas` : ''}.</p>
-    ${meta ? `<p class="sugestao11"><b>O que ainda dá:</b> gastar até ${esc(brl0(meta.porDia))} por dia e fechar em ${esc(brl0(meta.alvo))}${meta.ritmo > meta.alvo ? ` em vez de ${esc(brl0(meta.ritmo))}` : ''}.${meta.media && meta.degrau > limite ? ` Na próxima fatura, mire ${esc(brl0(meta.degrau))} (10% abaixo da média das últimas, ${esc(brl0(meta.media))}): chegar ao limite de ${esc(brl0(limite))} de uma vez não tem acontecido.` : ''}</p>` : ''}
-    <p class="cv-nota">Ao lançar uma compra no +, o app já mostra quanto ela ocupa do limite antes de salvar.</p>`)}`;
+  const iso = dataQueFecha(dados), fecha = ddmm(iso), recomeca = recomecaEm(iso), metas = metasDoCartao(dados, 13), { meta, destino, comprometido, livre, mediaLivre, fixa } = metas[0];
+  const usado = (c.itau || 0) / limite, proj = c.itauProjetado, dica = metaDoCartao(c, dados), mes = MESES[ctx.mes - 1];
+  const chega = metas.findIndex(x => x.meta <= destino), degraus = metas.slice(1, chega > 0 ? Math.min(chega, 6) + 1 : 5), corte = mediaLivre ? 1 - livre / mediaLivre : 0;
+  const como = fixa ? `Você fixou a meta em ${brl0(meta)}.` : meta <= destino ? `A meta já é o seu limite saudável, ${brl0(destino)}.`
+    : `Já entram ${brl0(comprometido)} de parcelas e recorrentes; sobram ${brl0(livre)} para gastar${corte >= 0.03 ? `, ${Math.round(corte * 100)}% menos que a sua média de ${brl0(mediaLivre)}` : ''}.`;
+  return `${secaoCv('Meta do cartão', { id: 'v10-mais-cartao', link: github ? linkCv('Mudar', 'data-meta-cartao') : '' })}${blocoCv(`
+    <div class="v12-meta"><span>Fatura até agora <b class="num">${esc(brl0(c.itau || 0))}</b></span><span>Meta de ${esc(mes)} <b class="num">${esc(brl0(limite))}</b></span></div>${barra(usado, usado > 1 ? 'acima' : usado > 0.8 ? 'perto' : '')}
+    <p class="cv-texto">${usado > 1 ? `Passou ${esc(brl0((c.itau || 0) - limite))} da meta.` : `Usado ${esc(pct(usado))}; cabem ${esc(brl0(limite - (c.itau || 0)))}${c.diasRest ? ` (${esc(brl0((limite - (c.itau || 0)) / c.diasRest))} por dia)` : ''}.`}${Number.isFinite(proj) && proj > 0 ? ` No ritmo, fecha em ${esc(brl0(proj))}.` : ''} ${esc(fechaRecomeca(fecha, recomeca))}</p>
+    ${dica ? `<p class="sugestao11"><b>O que ainda dá:</b> gastar até ${esc(brl0(dica.porDia))} por dia e fechar em ${esc(brl0(dica.alvo))}${dica.ritmo > dica.alvo ? ` em vez de ${esc(brl0(dica.ritmo))}` : ''}.</p>` : ''}
+    <p class="cv-texto">${esc(como)}${outros ? ` A meta já soma os ${esc(brl0(outros))} que outra pessoa paga.` : ''}</p>
+    ${degraus.length && !fixa && meta > destino ? `<p class="gr11">Próximos degraus</p>${linhasDet(degraus.map(x => [maiuscula(nomeDoPeriodo(x.ym)), esc(brl0(x.meta)), x.meta <= destino ? 'o seu limite saudável' : esc(`${brl0(x.livre)} para gastar`)]))}
+    <p class="cv-nota">Se cada meta for cumprida. A do mês seguinte é refeita quando a fatura fecha: passou da meta, o degrau recomeça de onde você está.</p>` : ''}`)}`;
 }
 
 // o "e se": os campos e o resultado (o resultado é redesenhado sozinho enquanto se digita: ligarV12)
@@ -500,11 +508,12 @@ export function htmlESe(m) {
 export function maisCv(m, dados, ctx, o = {}) {
   const cart = o.carteira, partes = [];
   const um = f => { try { return f() || ''; } catch (e) { console.warn('Mais:', e); return ''; } };
-  partes.push(um(() => (ctx.mesPassou ? '' : htmlSalario(planoSalario(m, dados), ctx)))); // mês que passou: vale o resumo
+  partes.push(um(() => (ctx.mesPassou ? '' : htmlSalario(planoSalario(m, dados), ctx, o)))); // mês que passou: vale o resumo
   partes.push(um(() => htmlSobra(ondeAplicar(m, dados, cart, ctx))));
   partes.push(um(() => htmlESe(m)));
-  partes.push(um(() => htmlResumoMes(resumoDoMes(m, dados, cart, ctx))));
-  partes.push(um(() => htmlLimite(m, dados, ctx)));
+  partes.push(um(() => htmlResumoMes(resumoDoMes(m, dados, cart, ctx), !ctx.mesPassou && ctx.diaHoje > 10 && !o.abertos?.has('resumo-mes'))));
+  partes.push(um(() => htmlLimite(m, dados, ctx, o)));
+  partes.push(um(() => htmlRetro(retrospectiva(m, dados, cart), o.abertos?.has('retro'))));
   partes.push(um(() => htmlAntecipar(anteciparParcelas(m, dados, cart, ctx, { cdiAnual: o.gatilhos?.cdi ?? null, desconto: descontoGuardado() }))));
   return partes.join('');
 }

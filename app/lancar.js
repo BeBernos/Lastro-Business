@@ -1,7 +1,7 @@
 // O "+" de lançar (saiu do app.js em 14/11/2026): as opções em cartões (v8.5), as abas do "+" (cartão, Pix/débito,
 // entrada, investir), contas do Caixa, valores futuros, investir e atualizar valores. O que precisa do app.js chega por
 // configurarLancar, chamado no fim do app.js.
-import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
+import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, somaMeses, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
 import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, escolherAlcance, fecharFolha } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau, podeTirar, tirarZerados } from './investimentos.js';
@@ -18,9 +18,9 @@ import { posicao } from './carteira.js';
 import { abrirConfigBinance, abrirConfigItau, credenciaisItau, mostrarItau, saldoBinance } from './integracoes.js';
 import { opcoesDoMais, posicoesLeque } from './v10.js';
 
-let ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms, mesSeguinte;
+let ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms;
 export function configurarLancar(app) {
-  ({ ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms, mesSeguinte } = app);
+  ({ ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms } = app);
 }
 
 // ---------- v8.5: o "+" do meio da barra abre as opções em cartões que sobem (como no protótipo Brasa) ----------
@@ -202,7 +202,7 @@ export function abrirConta(ref, rascunho = null) {
     return [x => {
       let y = editarItem(x, { lista, id, descricao: f.desc, valor: v, dia, pago: f.pago, categoria: temCat && !t ? f.cat : undefined, nota: f.nota, alcance }, hojeBrasil());
       // a projeção do painel lê valoresConhecidos: o mês que vem já sai com o valor certo
-      if (mudouValor && alcance !== 'todos' && seRepete(lista, it)) y = valorConhecido(y, { lista, id, mes: mesSeguinte(y.periodo), valor: alcance === 'mes' ? Math.abs(it.valor) : v }, hojeBrasil());
+      if (mudouValor && alcance !== 'todos' && seRepete(lista, it)) y = valorConhecido(y, { lista, id, mes: somaMeses(y.periodo, 1), valor: alcance === 'mes' ? Math.abs(it.valor) : v }, hojeBrasil());
       return y;
     }, `${f.desc.trim()}: ${brlTexto(v)}${mudouValor && alcance === 'mes' ? ' (só este mês)' : mudouValor && alcance === 'proximos' ? ' (do mês que vem em diante)' : ''}`];
   });
@@ -247,7 +247,7 @@ export function abrirValorFuturo(ref, mesEscolhido = null) {
   const meses = Array.from({ length: 12 }, (_, i) => { const t = a * 12 + m + i; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; });
   const folha = abrirFolha(`
     <h2>${esc(it.descricao)}</h2>
-    <p class="meta">Previsto pelo agente: ${brlTexto(Math.abs(it.valor))} por mês. O valor que você informar ${lista === 'obrigacoesCaixa' ? 'fica guardado para o Claude usar quando o mês abrir' : 'entra na projeção dos 12 meses na hora'} e vale só para o mês escolhido.</p>
+    <p class="meta">Previsto pelo agente: ${brlTexto(Math.abs(it.valor))} por mês. O valor que você informar ${lista === 'obrigacoesCaixa' ? 'vale quando o mês abrir' : 'entra na projeção dos 12 meses na hora'} e vale só para o mês escolhido.</p>
     <form id="formLanc">
       <label for="fMes">Mês</label>
       <select class="campo" id="fMes">${meses.map(x => `<option value="${x}"${x === mesEscolhido ? ' selected' : ''}>${esc(mesCurto(x))}</option>`).join('')}</select>
@@ -373,14 +373,14 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
         <input class="campo" id="iNome" autocomplete="off" placeholder="Ex.: Tesouro Prefixado 2029, VWRA11" value="${esc(r.nomeNovo || '')}">
         <label for="iClasse">Tipo</label>
         <select class="campo" id="iClasse">${[['renda_fixa', 'Renda fixa (Tesouro, CDB, fundo)'], ['etfs', 'ETF'], ['fiis', 'FII']].map(([k, n]) => `<option value="${k}"${k === (r.classeNovo || 'renda_fixa') ? ' selected' : ''}>${n}</option>`).join('')}</select>
-        <p class="nota">Ele entra na carteira com este aporte. No fechamento, o Claude completa a ficha (prazo de resgate, vencimento).</p>
+        <p class="nota">Ele entra na carteira com este aporte. Na próxima análise, o Claude completa a ficha (prazo de resgate, vencimento).</p>
       </div>
       <p class="nota" id="iDica" hidden></p>
       <label for="lValor">Valor (R$)</label>
       <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(r.valor)}" required>
       <label for="lData">${tipo === 'resgate' ? 'Cai na conta em' : tipo === 'dividendo' ? 'Recebido em' : 'Data'}</label>
       <input class="campo" id="lData" type="date" value="${esc(r.data)}" min="${d.periodo}-01" max="${fimDoMes}" required>
-      ${mesVirou ? `<p class="nota">O mês de ${MESES_LONGOS[Number(d.periodo.slice(5)) - 1]} ainda não foi fechado: aqui entra o que você investiu até ${fimDoMes.slice(8)}/${d.periodo.slice(5)}. O de ${MESES_LONGOS[Number(hoje.slice(5, 7)) - 1]} entra depois do fechamento com o Claude, porque a carteira anda mês a mês.</p>` : ''}
+      ${mesVirou ? `<p class="nota">O mês de ${MESES_LONGOS[Number(d.periodo.slice(5)) - 1]} ainda não foi fechado: aqui entra o que você investiu até ${fimDoMes.slice(8)}/${d.periodo.slice(5)}. O de ${MESES_LONGOS[Number(hoje.slice(5, 7)) - 1]} entra depois de abrir o mês novo (Hoje), porque a carteira anda mês a mês.</p>` : ''}
       <div id="iCotasBox" hidden>
         <label for="iCotas">Cotas ${tipo === 'resgate' ? 'vendidas' : 'compradas'}</label>
         <input class="campo" id="iCotas" type="number" inputmode="numeric" min="1" step="1" value="${esc(r.cotas || '')}">
@@ -447,7 +447,7 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
         if (!campo.dataset.auto) campo.addEventListener('change', () => { delete campo.dataset.auto; }, { once: true });
         campo.dataset.auto = '1'; // a data foi o app que pôs: trocar de ativo troca a data (até a pessoa mexer nela)
         if (cr.data <= campo.max) campo.value = cr.data;
-        else txt += ' Isso já é no mês que vem: lance o resgate depois do fechamento, no dia em que cair.';
+        else txt += ' Isso já é no mês que vem: lance o resgate quando o mês abrir, no dia em que cair.';
       }
     }
     const cons = tipo !== 'dividendo' && k !== NOVO && conselhoAtivo(cart.estrategia, k, tipo, todos);

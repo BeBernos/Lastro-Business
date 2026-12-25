@@ -27,9 +27,9 @@ ok('desfazer tira o fluxo e não mexe no ativo', s2.cart.historico_mensal['2026-
 // quando rodar o Claude
 const comPlano = { ...cart0, meta_dolarizacao: { revisado_em: '2026-11-08' }, plano_acao: { passos: [{ n: 1, titulo: 'Arquiteta', status: 'PENDENTE' }] } };
 let ag = agendaClaude(cf0, comPlano, '2026-11-10');
-ok('no meio do mês, sem mudança: nada para rodar; próximo = último dia', ag.every(x => !x.agora && x.proxima === '2026-11-30') && ag.map(x => x.qual).join() === 'carteira,caixa,plano');
+ok('no meio do mês, sem mudança: nada para rodar; próximo = quando o mês virar', ag.every(x => !x.agora && x.proxima === '2026-12-01') && ag.map(x => x.qual).join() === 'carteira,caixa,plano');
 comPlano.plano_acao.passos[0] = { n: 1, titulo: 'Arquiteta', status: 'CANCELADO', cancelado_em: '2026-11-10' };
 ag = agendaClaude(cf0, comPlano, '2026-11-10');
 ok('passo descartado depois da última revisão: rodar o Plano agora (só o Plano)', ag.find(x => x.qual === 'plano').agora && /Arquiteta/.test(ag.find(x => x.qual === 'plano').motivo) && !ag.find(x => x.qual === 'caixa').agora);
-ok('no último dia do mês: os três', agendaClaude(cf0, comPlano, '2026-11-30').every(x => x.agora));
+ok('o app fechou outubro e ninguém revisou: os três; revisado, nenhum pede', agendaClaude({ ...cf0, mesesFechados: [{ periodo: '2026-10', fechadoApp: '2026-11-01' }] }, comPlano, '2026-11-02').every(x => x.agora) && !agendaClaude({ ...cf0, mesesFechados: [{ periodo: '2026-10', fechadoApp: '2026-11-01', revisadoEm: '2026-11-02' }] }, comPlano, '2026-11-02').find(x => x.qual === 'caixa').agora);
 console.log(`${n - f}/${n}`); process.exit(f ? 1 : 0);

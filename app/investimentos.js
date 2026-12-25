@@ -4,7 +4,7 @@
 // carteira recalcular tudo sozinho:
 // - o mês aberto é `historico_mensal[AAAA-MM]` com `status: "em_andamento"`; o painel tira o resultado de
 //   mercado de `patrimonio_parcial` − mês anterior − aportes + resgates, e soma aportes/resgates de `fluxos`.
-//   Por isso o app grava valores, `fluxos` e totais, e deixa `resultado_mercado` vazio (é do fechamento);
+//   Por isso o app grava valores, `fluxos` e totais, e deixa `resultado_mercado` vazio (é da virada do mês, virada.js);
 // - ganho ou perda de valor NÃO é receita do caixa: só o patrimônio muda. O caixa só muda quando o dinheiro
 //   se move (aporte, resgate, dividendo) — esses nascem no caixa (lancamentos.js) e `sincronizar` leva o
 //   efeito para a carteira, ligando os dois pelo id do item (`fluxos[].idCaixa`);
@@ -115,7 +115,7 @@ export function mesAberto(cart, hoje, periodo = null) {
   }
   if (ult > mes) throw new Error('A carteira já está num mês depois de hoje: confira a data do celular.');
   if (hm[ult].status === 'em_andamento' && ult === periodo) return ult;
-  if (hm[ult].status === 'em_andamento') throw new Error(`A carteira de ${nomeMes(ult)} ainda não foi fechada: feche o mês com o Claude (menu → Levar para o Claude).`);
+  if (hm[ult].status === 'em_andamento') throw new Error(`A carteira de ${nomeMes(ult)} ainda não foi fechada: abra o mês novo no Hoje primeiro.`);
   const base = hm[ult];
   hm[mes] = {
     status: 'em_andamento',
@@ -254,7 +254,7 @@ export function sincronizar(cfAntes, cfDepois, cart, hoje) {
   } catch (e) {
     return pular(e.message);
   }
-  if (mes !== cfDepois.periodo) return pular('O caixa e a carteira estão em meses diferentes — feche o mês com o Claude antes.');
+  if (mes !== cfDepois.periodo) return pular('O caixa e a carteira estão em meses diferentes: abra o mês novo no Hoje primeiro.');
   const h = c.historico_mensal[mes];
   const dividendos = new Set();
   for (const id of ids) {
