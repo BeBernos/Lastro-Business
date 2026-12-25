@@ -219,7 +219,7 @@ const SERVICOS = [
 // v12.9: o nome da loja como o banco manda ("IFOODCOM R", "Mercadolivre*mercadoli", "Uber PENDING") → como se lê. Só na
 // tela: o dado guardado continua o do banco (é ele que casa com a fatura).
 const LOJAS = [[/^(ifd\*|ifood\s*com\b)\s*(ifood\s+)?(agencia.*|r)?$/i, 'iFood'], [/^ifd\*ifood\s+club/i, 'iFood Club'], [/^ifd\*(.+?)(\s+com?)?$/i, 'iFood · $1'],
-  [/^(99food)\b.*/i, '99Food'], [/^((dl|pg)\s*\*\s*)?99(app|pop)?(\s+(l2l|ride|99)\b.*)?$/i, '99'], [/^uber(\s+uber)*[\s*]*$/i, 'Uber'],
+  [/^(99food)\b.*/i, '99Food'], [/^((dl|pg)\s*\*\s*)?99(app|pop)?(\s+(l2l|ride|99)\b.*)?$/i, '99'], [/^uber(\s+uber)*[\s*]*((trip|help\.u).*)?$/i, 'Uber'],
   [/^mercado\s*(livre)?\s*\*\s*mercado.*/i, 'Mercado Livre'], [/^mercado\s*livre\s*\*\s*(.+)/i, 'Mercado Livre · $1'], [/^mercado\s*livre$/i, 'Mercado Livre'],
   [/^(amazonmktplc\s*\*.*|amazon\s*br)$/i, 'Amazon'], [/^shopee\s*\*.*/i, 'Shopee'], [/^keeta\w*\s*\*\s*(.+)/i, 'Keeta · $1'], [/^microsoft\s*\*\s*(.+)/i, 'Microsoft · $1'], [/^(app|pg|dl)\s*\*\s*(.+)/i, '$2']];
 export function nomeLoja(texto) {
@@ -231,6 +231,14 @@ export function nomeLoja(texto) {
   s = s.split(' · ').map(p => (p === p.toUpperCase() && p.replace(/[^A-Z]/g, '').length > 4
     ? p.toLowerCase().replace(/(^|[\s*.-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/ (D[aeo]s?|E) /g, x => x.toLowerCase()) : /^iFood/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))).join(' · ');
   return s + (resto || '');
+}
+
+// v13.1: a cobrança `p` é a provisória da final `f`? ({ loja, valor, data } — ver cobrancasEmDobro)
+export const PROVISORIA = /\bpend(ing|ente)\b/i;
+export function ehProvisoriaDe(p, f) {
+  const dias = (Date.parse(f.data) - Date.parse(p.data)) / 864e5;
+  return PROVISORIA.test(p.loja) && !PROVISORIA.test(f.loja) && nomeLoja(p.loja).toLowerCase() === nomeLoja(f.loja).toLowerCase()
+    && dias >= 0 && dias <= 5 && Math.abs(p.valor - f.valor) <= p.valor * 0.35;
 }
 
 export function adivinharCategoria(nome, lista = ativa) {

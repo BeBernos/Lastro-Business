@@ -17,7 +17,7 @@ import { aplicarDados, extrairDados } from '../app/painel.js';
 import { aplicarCarteira, extrairCarteira } from '../app/carteira.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
-const VERSAO = '13.0.1'; // a do app: sobe junto (o rodar.mjs confere)
+const VERSAO = '13.1.0'; // a do app: sobe junto (o rodar.mjs confere)
 const TITULO_COMMIT = 'Lastro: dados atualizados pelo conector'; // neutro: o título não é cifrado (v13.0)
 const ARQ = { caixa: { ler: extrairDados, gravar: (_, d) => aplicarDados(d) }, carteira: { ler: extrairCarteira, gravar: aplicarCarteira } };
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });

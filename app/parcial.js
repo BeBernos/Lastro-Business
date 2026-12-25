@@ -173,6 +173,7 @@ export function errosDosDados(dados, arquivo) {
       }
     }
     // v13.0: as contas são do app: dado que o motor não consegue calcular deixaria a família sem tela
+    for (const h of dados.historicoItau || []) if (h?.composicao && !(numero(h.composicao.parcelas) && numero(h.composicao.agendado))) erros.push(`historicoItau ${h.mes}: composicao precisa de parcelas e agendado em número`);
     if (!erros.length) try { rodarMotor(conhecidosNaProjecao(dados)); } catch (e) { erros.push(`o motor não consegue calcular com estes dados (${e.message})`); }
   } else {
     const h = dados.historico_mensal;

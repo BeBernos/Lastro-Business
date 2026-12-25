@@ -12,18 +12,34 @@ export function contexto(dados, agora = new Date()) {
   const mesmoMes = agora.getFullYear() === ano && agora.getMonth() + 1 === mes;
   const mesPassou = agora.getFullYear() * 12 + agora.getMonth() > ano * 12 + mes - 1;
   const dias = new Date(ano, mes, 0).getDate();
-  return { ano, mes, dias, diaDados, diaHoje: mesmoMes ? Math.max(diaDados, agora.getDate()) : diaDados, mesPassou };
+  return { ano, mes, dias, diaDados, diaHoje: mesmoMes ? Math.max(diaDados, agora.getDate()) : diaDados, mesPassou, agora: { ano: agora.getFullYear(), mes: agora.getMonth() + 1, dia: agora.getDate() } };
+}
+
+// v13.1: o mês virou e o fechamento ainda não veio — o mês de hoje de verdade, tirado da projeção, com o saldo de cada dia.
+// → { ano, mes, dia (hoje), porDia: [{ dia, saldo, eventos }], depois (o mês seguinte da projeção) } ou null (mês dos dados aberto).
+export function mesDeHoje(m, ctx) {
+  const { ano, mes, dia } = ctx?.agora || {}, meses = m?.p12?.meses || [];
+  const i = ctx?.mesPassou ? meses.findIndex(x => x.ano === ano && x.mes === mes) : -1;
+  if (i < 0) return null;
+  let saldo = meses[i].abertura;
+  const porDia = Array.from({ length: new Date(ano, mes, 0).getDate() }, (_, k) => {
+    const p = meses[i].porDia.find(x => x.dia === k + 1);
+    if (p) saldo = p.saldo;
+    return { dia: k + 1, saldo, eventos: p?.eventos || [] };
+  });
+  return { ano, mes, dia, porDia, depois: meses[i + 1] || null };
 }
 
 // Próximos lançamentos ainda não confirmados: contas a pagar e salário a entrar.
 // Usa os dias já ajustados pelo motor (fim de semana e feriado). Também é a agenda dos lembretes.
 // v12.9: com `vencidas`, traz antes o que já passou do dia e ninguém marcou como pago ou recebido (vencida: true)
-export function proximasContas({ tl }, dados, agora = new Date(), { vencidas = false } = {}) {
+// v13.1: com o mês virado, o que ficou aberto do mês dos dados é vencida, e as próximas vêm da projeção do mês de hoje (ainda
+// sem Paguei: a conta do mês novo nasce no fechamento)
+export function proximasContas({ tl, p12 }, dados, agora = new Date(), { vencidas = false } = {}) {
   const ctx = contexto(dados, agora);
-  if (ctx.mesPassou) return [];
   const itens = [];
   for (const p of tl.porDia) {
-    const vencida = p.dia < ctx.diaHoje;
+    const vencida = ctx.mesPassou || p.dia < ctx.diaHoje;
     if (vencida && !vencidas) continue;
     for (const e of p.eventos) {
       if (e.status === 'confirmado' || !e.valor) continue; // v9.8.2: conta fora só deste mês fica com valor 0
@@ -41,6 +57,12 @@ export function proximasContas({ tl }, dados, agora = new Date(), { vencidas = f
         ...(vencida ? { vencida } : {}),
       });
     }
+  }
+  const novo = mesDeHoje({ p12 }, ctx), salarios = new Set((dados.receitas || []).filter(r => r.categoria === 'salario').map(r => r.descricao));
+  for (const p of (novo?.porDia || []).filter(x => x.dia >= novo.dia)) for (const e of p.eventos) {
+    if (e.status === 'confirmado' || !e.valor || (e.valor > 0 && !salarios.has(e.desc))) continue;
+    const data = `${novo.ano}-${pad(novo.mes)}-${pad(p.dia)}`;
+    itens.push({ id: `${data}|${e.desc}`, data, dia: p.dia, desc: e.desc, valor: e.valor });
   }
   return itens;
 }

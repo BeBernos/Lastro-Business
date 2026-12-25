@@ -52,7 +52,6 @@ const OP_DISCAR = {
 export function abrirDiscar({ todos = false } = {}) {
   if (!podeLancar({ cartao: true })) return;
   const d = estado.dados;
-  const mesNovo = hojeBrasil().slice(0, 7) > d.periodo;
   let temCartao = true;
   try {
     validar(d, hojeBrasil(), { cartao: true, proximoMes: true });
@@ -60,7 +59,7 @@ export function abrirDiscar({ todos = false } = {}) {
     temCartao = false;
   }
   // v12.2: o ＋ entende a tela (Patrimônio e Plano abrem o de investimento) e abre em leque, saindo do próprio botão
-  const op = opcoesDoMais(estado.aba, { temCartao, mesNovo, temCarteira: !!estado.cart.dados, todos });
+  const op = opcoesDoMais(estado.aba, { temCartao, temCarteira: !!estado.cart.dados, todos });
   if (op.length < 2) return abrirLancar();
   const mais = document.getElementById('appLancar')?.getBoundingClientRect();
   const lado = mais?.width && mais.left + mais.width / 2 > innerWidth * 0.66 ? 'direita' : 'meio';
@@ -86,12 +85,12 @@ export function abrirDiscar({ todos = false } = {}) {
 }
 
 // ---------- v7: abas do "+" (cartão, Pix/débito, entrada, investimento) ----------
-export function abasLancar(atual, { temCartao = true, mesNovo = false } = {}) {
+export function abasLancar(atual, { temCartao = true } = {}) {
   const op = [
     temCartao && ['cartao', 'Cartão'],
-    !mesNovo && ['pix', 'Pix/débito'],
-    !mesNovo && ['entrada', 'Entrada'],
-    !mesNovo && estado.cart.dados && ['investir', 'Investir'],
+    ['pix', 'Pix/débito'],
+    ['entrada', 'Entrada'],
+    estado.cart.dados && ['investir', 'Investir'],
   ].filter(Boolean);
   if (op.length < 2) return '';
   return `<div class="escolha ${op.length > 3 ? 'quatro' : ''}" role="tablist">${op.map(([k, n]) =>
@@ -327,15 +326,15 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
   const cart = estado.cart.dados;
   if (!cart) return aviso('Importe a carteira antes (menu → Importar arquivo do agente).', { erro: true, fixo: true });
   const hoje = hojeBrasil();
+  const d = estado.dados, fimDoMes = ultimoDiaDe(d.periodo), mesVirou = hoje > fimDoMes;
   try {
-    mesAberto(structuredClone(cart), hoje);
+    mesAberto(structuredClone(cart), hoje, d.periodo);
   } catch (e) {
     return aviso(e.message, { erro: true, fixo: true });
   }
-  const d = estado.dados;
   const todos = listaAtivos(cart);
   const ativos = tipo === 'dividendo' ? todos.filter(a => a.classe === 'fiis' || a.classe === 'etfs') : todos;
-  const r = { ativo: '', valor: '', data: hoje, motivo: 'necessidade_caixa', ...preenchido };
+  const r = { ativo: '', valor: '', data: mesVirou ? fimDoMes : hoje, motivo: 'necessidade_caixa', ...preenchido };
   // v9.13: o aporte abre no primeiro item da ordem de aportes da estratégia (sem os pausados)
   if (tipo === 'aporte' && !r.ativo) r.ativo = ordemAportes(cart.estrategia, todos).find(o => o.chaves.length === 1)?.chaves[0] || '';
   // v9.9.13: aporte num investimento que a carteira ainda não tem (o plano pede Tesouro, VWRA11…)
@@ -380,7 +379,8 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
       <label for="lValor">Valor (R$)</label>
       <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(r.valor)}" required>
       <label for="lData">${tipo === 'resgate' ? 'Cai na conta em' : tipo === 'dividendo' ? 'Recebido em' : 'Data'}</label>
-      <input class="campo" id="lData" type="date" value="${esc(r.data)}" min="${d.periodo}-01" max="${ultimoDiaDe(d.periodo)}" required>
+      <input class="campo" id="lData" type="date" value="${esc(r.data)}" min="${d.periodo}-01" max="${fimDoMes}" required>
+      ${mesVirou ? `<p class="nota">O mês de ${MESES_LONGOS[Number(d.periodo.slice(5)) - 1]} ainda não foi fechado: aqui entra o que você investiu até ${fimDoMes.slice(8)}/${d.periodo.slice(5)}. O de ${MESES_LONGOS[Number(hoje.slice(5, 7)) - 1]} entra depois do fechamento com o Claude, porque a carteira anda mês a mês.</p>` : ''}
       <div id="iCotasBox" hidden>
         <label for="iCotas">Cotas ${tipo === 'resgate' ? 'vendidas' : 'compradas'}</label>
         <input class="campo" id="iCotas" type="number" inputmode="numeric" min="1" step="1" value="${esc(r.cotas || '')}">
@@ -443,7 +443,7 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
       const cr = creditoDe(cart, k, a.classe);
       txt = `Tem ${brlTexto(a.valor)}.${cr.data ? ` Pedindo hoje, cai ${cr.du === 0 ? 'hoje' : `${diaSemana(cr.data)}, ${dataCurta(cr.data)}`} (${cr.texto}${cr.du ? ' úteis' : ''}).` : ''}`;
       const campo = $i('#lData');
-      if (cr.data && (!preenchido.data || preenchido.data === hoje) && (campo.value === hoje || campo.dataset.auto)) {
+      if (cr.data && !mesVirou && (!preenchido.data || preenchido.data === hoje) && (campo.value === hoje || campo.dataset.auto)) {
         if (!campo.dataset.auto) campo.addEventListener('change', () => { delete campo.dataset.auto; }, { once: true });
         campo.dataset.auto = '1'; // a data foi o app que pôs: trocar de ativo troca a data (até a pessoa mexer nela)
         if (cr.data <= campo.max) campo.value = cr.data;

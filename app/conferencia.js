@@ -32,6 +32,16 @@ export function conferirNumeros(m, dados, cart, ctx) {
     return errados.length ? `${esc(errados[0].label)} está com ${brl0(errados[0].naConta)} e o certo é ${brl0(errados[0].certo)}${errados.length > 1 ? ` (e mais ${errados.length - 1} ${errados.length === 2 ? 'mês' : 'meses'})` : ''}.` : '';
   });
 
+  // v13.1: a projeção do cartão contra o que as faturas foram de verdade: prever menos da metade do que se gasta é
+  // sinal de conta errada, mesmo que nenhuma parte pareça errada sozinha (era o caso com muitas parcelas novas).
+  tenta('cartao', 'Faturas previstas baixas demais', () => {
+    const fechadas = (dados.historicoItau || []).filter(h => h.status === 'fechado' && h.valor > 0).slice(-3).map(h => h.valor);
+    const previstas = (m?.p12?.meses || []).slice(1, 7).map(x => -((x.evs || []).find(e => /^Fatura do cartão/.test(e.desc))?.valor || 0));
+    const media = l => soma(l) / l.length;
+    return fechadas.length && previstas.length && media(previstas) < media(fechadas) * 0.55
+      ? `Os próximos meses contam com faturas de ${brl0(media(previstas))} e as 3 últimas foram de ${brl0(media(fechadas))}: a projeção pode estar otimista.` : '';
+  });
+
   if (!cart) return out;
 
   tenta('classes', 'Classes somam mais que a carteira', () => {

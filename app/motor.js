@@ -16,10 +16,10 @@ const confirmado = x => x.status === 'confirmado';
 const ehMesada = x => /^fix-mesada-/.test(x.id || '');
 
 // o mês `k` meses depois do período dos dados
+const maisMeses = (ym, k) => { const [a, m] = ym.split('-').map(Number), n = a * 12 + m - 1 + k; return `${Math.floor(n / 12)}-${pad((n % 12) + 1)}`; };
 function mesDepois(d, k) {
-  const [ano, mes] = d.periodo.split('-').map(Number), n = ano * 12 + mes - 1 + k;
-  const a = Math.floor(n / 12), m = (n % 12) + 1;
-  return { ano: a, mes: m, ym: `${a}-${pad(m)}` };
+  const ym = maisMeses(d.periodo, k), [ano, mes] = ym.split('-').map(Number);
+  return { ano, mes, ym };
 }
 function calendario(d) {
   const { ano, mes } = mesDepois(d, 0);
@@ -62,19 +62,37 @@ export function faturaCartao(d) {
 // "Samsung — parcela R$169,90" → nome, valor, parcela atual e a partir de quando sai da fatura
 const parcelamentos = d => (itau(d)?.parcelamentos || []).map(p => {
   const v = /R\$\s*([\d.,]+)/.exec(p.item || '');
-  return { nome: (p.item || '').split(' — ')[0], valor: v ? parseFloat(v[1].replace(/\./g, '').replace(',', '.')) : 0, atual: p.atual, saiA_partir: p.saiDaFaturaA_partir_de, ultimaParcela: p.ultimaParcela };
+  const n = Number((/\/(\d+)/.exec(p.atual || '') || [])[1]); // "3/10": a 1ª caiu 9 meses antes da última
+  return { nome: (p.item || '').split(' — ')[0], valor: v ? parseFloat(v[1].replace(/\./g, '').replace(',', '.')) : 0, atual: p.atual, saiA_partir: p.saiDaFaturaA_partir_de, ultimaParcela: p.ultimaParcela,
+    inicio: n && p.ultimaParcela ? maisMeses(p.ultimaParcela, 1 - n) : '' };
 });
 const ativasEm = (lista, ym) => lista.filter(p => !p.saiA_partir || ym < p.saiA_partir);
 
-// Gasto livre de um mês típico: a média dos últimos meses fechados, sem parcelas e assinaturas (as de hoje servem de
-// medida, o histórico não guarda a composição). Sem mês fechado, o valor de projecaoConfig.
+// As faturas fechadas, cada uma com o gasto livre DELA (v13.1). Até a v13.0 o app descontava de todas as parcelas e
+// assinaturas de hoje: bastava parcelar muito num mês para os meses passados parecerem baratos e a projeção dos próximos
+// 12 meses sobrar dinheiro que não existe. `composicao` { parcelas, agendado } é gravada na virada do mês
+// (guardarComposicao, lancamentos.js) ou veio no fechamento do Claude (mesesFechados); sem ela, a conta é refeita pelo mês
+// em que cada parcelamento e assinatura começou.
+export function faturasFechadas(d) {
+  const lista = parcelamentos(d), assin = itau(d)?.assinaturas || [], atual = faturaCartao(d);
+  const semCatalogo = Math.max(0, atual.parcelas - soma(lista.filter(p => !p.inicio || p.inicio < d.periodo), p => p.valor));
+  let k = 1; // o histórico só diz o nome do mês: da mais nova para trás, o mês anterior com esse nome
+  return (d.historicoItau || []).filter(h => h.status === 'fechado' && h.valor > 0).reverse().map(h => {
+    const nome = String(h.mes || '').toLowerCase();
+    const n = Array.from({ length: 12 }, (_, i) => k - 1 - i).find(x => nome.startsWith(MESES_LONGOS[mesDepois(d, x).mes - 1].toLowerCase()));
+    k = n ?? k - 1;
+    const { ym } = mesDepois(d, k), comp = h.composicao || (d.mesesFechados || []).find(m => m.periodo === ym)?.despesasVariaveis?.find?.(x => x.composicao)?.composicao;
+    const fixo = comp ? (comp.parcelas || 0) + (comp.agendado || 0)
+      : semCatalogo + soma(lista.filter(p => (!p.inicio || p.inicio < ym) && (!p.ultimaParcela || ym <= p.ultimaParcela)), p => p.valor) // a 1ª parcela é gasto do mês da compra
+        + (assin.length ? soma(assin.filter(a => !(a.desde > ym)), a => a.valor) : atual.recorrentes);
+    return { ym, valor: h.valor, livre: Math.max(0, h.valor - fixo) };
+  }).reverse();
+}
+
+// Gasto livre de um mês típico: a média dos últimos meses fechados. Sem mês fechado, o valor de projecaoConfig.
 function gastoLivreReferencia(d) {
-  const cfg = d.projecaoConfig || {};
-  const fechados = (d.historicoItau || []).filter(h => h.status === 'fechado' && h.valor > 0);
-  if (!fechados.length) return cfg.gastoLivreReferencia || 0;
-  const fixo = [soma(itau(d)?.assinaturas, a => a.valor), faturaCartao(d).parcelas];
-  const livres = fechados.slice(-(cfg.mesesBaseGastoLivre || 3)).map(h => Math.max(0, h.valor - fixo[0] - fixo[1]));
-  return cent(soma(livres, v => v) / livres.length);
+  const cfg = d.projecaoConfig || {}, ultimas = faturasFechadas(d).slice(-(cfg.mesesBaseGastoLivre || 3));
+  return ultimas.length ? cent(soma(ultimas, x => x.livre) / ultimas.length) : cfg.gastoLivreReferencia || 0;
 }
 
 // O que já está comprometido nas próximas faturas: parcelas ativas, assinaturas e as compras já lançadas no ciclo.
@@ -99,7 +117,7 @@ export function calc(d) {
   const salario = daCategoria('salario');
 
   // fatura: só o gasto livre anda por ritmo diário (parcelas e assinaturas já entraram inteiras)
-  const it = itau(d), regras = d.regras || {}, historico = d.historicoItau || [];
+  const it = itau(d), regras = d.regras || {};
   const { valor: fatura, parcelas, agendado, gastoLivre, comprometido } = faturaCartao(d);
   const itauDia = it?.atualizadoDia || hoje, desde = Math.max(itauDia, hoje);
   const fimCiclo = d.cartaoFechaDia ? Math.min(dias, d.cartaoFechaDia - 1) : dias; // v12.8: o cartão fecha antes do fim do mês
@@ -107,7 +125,7 @@ export function calc(d) {
   // reembolso e compra pontual grande não são ritmo que se repete; com poucos dias de dado, vale o ritmo do mês passado
   const livreDoRitmo = Math.max(0, Math.max(0, gastoLivre - soma(it?.reembolsos, r => r.valor)) - soma(it?.pontuaisGrandes, p => p.valor));
   const taxaAtualLivre = itauDia >= (regras.diasMinimosRitmo || 5) ? livreDoRitmo / itauDia : 0;
-  const ultimo = historico.at(-1), taxaPassada = ultimo ? Math.max(0, ultimo.valor - comprometido) / dias : 0;
+  const taxaPassada = (faturasFechadas(d).at(-1)?.livre || 0) / dias;
   const itauProjetado = Math.max(fatura + taxaAtualLivre * diasRest, fatura + taxaPassada * diasRest); // o maior dos dois ritmos
   const acimaProj = Math.max(0, itauProjetado - regras.limiteSaudavelItau);
   const margemAteLimite = regras.limiteSaudavelItau - fatura, limiteJaRompido = margemAteLimite <= 0;
@@ -176,13 +194,13 @@ export function projecao12(d, c, tl, quantos = 12) {
   return { meses: Array.from({ length: quantos }, (_, i) => {
     const { ano, mes, ym } = mesDepois(d, i + 1), ultimo = new Date(ano, mes, 0).getDate();
     const evs = [];
-    const add = (desc, valor, dia, tipo, metodo, est) => evs.push({ dia: ajustaDia(d, ano, mes, dia, tipo, 'pendente', metodo), valor, desc, est: !!est });
+    const add = (desc, valor, dia, tipo, metodo, est, feito) => evs.push({ dia: ajustaDia(d, ano, mes, dia, tipo, feito ? 'confirmado' : 'pendente', metodo), valor, desc, est: !!est, ...(feito ? { status: 'confirmado' } : {}) });
     for (const r of salarios) { const v = valorNoMes(r, ym); if (v) add(r.descricao, v, r.dia, 'receita'); }
-    for (const e of (d.entradasFuturasApp || []).filter(x => x.mes === ym)) add(e.descricao, e.valor, e.dia, 'receita');
+    for (const e of (d.entradasFuturasApp || []).filter(x => x.mes === ym)) add(e.descricao, e.valor, e.dia, 'receita', null, false, e.feitoEm);
     if (bonus > 0) add('Bônus (estimado)', bonus, salarios.length ? Math.max(...salarios.map(r => r.dia)) : 31, 'receita', null, true);
     for (const e of extrasDoMes(d, ym)) add(e.desc, e.valor, e.dia, 'receita', null, true);
     for (const x of (d.despesasFixas || []).filter(contaNoMes(ym))) add(x.descricao, -valorNoMes(x, ym), x.dia, 'despesa', x.metodo);
-    for (const e of (d.parcelamentosExternos || []).filter(externoNoMes(ym))) add(e.descricao, -e.valor, e.dia, 'despesa', e.metodo);
+    for (const e of (d.parcelamentosExternos || []).filter(externoNoMes(ym))) add(e.descricao, -e.valor, e.dia, 'despesa', e.metodo, false, e.feitoEm && ym === e.primeiraParcela);
     // gasto que se repete fora do cartão (ex.: metrô por Pix), dividido nos dias informados
     for (const v of (d.projecaoConfig?.variaveisForaCartao || []).filter(valeNoMes(ym))) {
       const dias = v.dias?.length ? v.dias : [1], parte = cent(v.valorMensal / dias.length);

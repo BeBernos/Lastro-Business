@@ -3,7 +3,7 @@
 // dado nesta versão do painel, a seção simplesmente não aparece.
 
 import { brl, brl0, colunas, compacto, esc, icTom, linhas, svgIcone } from './graficos.js';
-import { contexto, proximasContas } from './resumo.js';
+import { contexto, mesDeHoje, proximasContas } from './resumo.js';
 import { htmlComposicaoV10, numerosDoTopo } from './v10.js';
 import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
 import { linhasDoPadrao, padroesDoMes } from './padroes.js';
@@ -15,10 +15,10 @@ import { posicao, reserva } from './carteira.js';
 import { adivinharCategoria, categoriaDoItem, iconeCategoria, nomeCategoria, nomeLoja } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
-import { cobrancasEmDobro, composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
+import { cobrancasEmDobro, textoDobro, composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { conferirNumeros } from './conferencia.js';
-import { gatilhos } from './ficha.js';
+import { gatilhos, textoItem } from './ficha.js';
 import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar } from './liquidez.js';
 import { ABAS_DETALHES, assuntosDetalhes, chaveDetalhes, htmlDetalhesDaAba } from './detalhes.js';
@@ -408,13 +408,13 @@ function itensConferencia(m, dados, cart, ctx) {
   });
   // 6. risco de resgate: o pior dia do caixa daqui para a frente × a reserva de emergência
   tenta(() => {
-    const futuro = m.tl.porDia.filter(d => d.dia >= ctx.diaHoje);
+    const novo = mesDeHoje(m, ctx), futuro = (novo || m.tl).porDia.filter(d => d.dia >= (novo?.dia || ctx.diaHoje));
     if (!futuro.length) return null;
     const pior = futuro.reduce((a, b) => (b.saldo < a.saldo ? b : a));
     const r = reserva(cart);
     if (pior.saldo >= 0) return { tom: 'bom', titulo: 'Sem risco de resgate neste mês', texto: `O caixa não fica negativo até o fim do mês (mínimo ${brl0(pior.saldo)} no dia ${pior.dia}).` };
     const falta = -pior.saldo;
-    const ordem = (cart.estrategia?.prioridade_resgate || [])[0];
+    const ordem = textoItem((cart.estrategia?.prioridade_resgate || [])[0]); // o Claude grava texto ou { ativo, nome }
     if (!r) return { tom: 'atencao', titulo: 'Caixa negativo no mês', texto: `Faltam ${brl0(falta)} no pior dia (${pior.dia}).` };
     return r.atual >= falta
       ? { tom: 'atencao', titulo: 'Caixa negativo, mas a reserva cobre', texto: `No pior dia (${pior.dia}) faltam ${brl0(falta)}; a reserva de emergência tem ${brl0(r.atual)}. Se precisar sacar, a ordem começa por ${esc(ordem || 'a reserva')}. Veja se o próprio caixa se recupera antes (carência do limite).` }
@@ -744,7 +744,7 @@ function cartaoTelaCv(m, dados, ctx, o) {
   // v11.22: a mesma compra duas vezes na fatura aberta (cobrada ou lançada em dobro) — tocar mostra as duas, que abrem o editor
   const dobro = ctx.mesPassou ? [] : cobrancasEmDobro(dados);
   if (dobro.length) {
-    partes.push(`<button type="button" class="aviso11" data-detalhe="det-dobro"><span><b>${dobro.length === 1 ? `${esc(nomeCurto(dobro[0].descricao))} aparece duas vezes` : `${dobro.length} compras aparecem duas vezes`}</b><small>${dobro.length === 1 ? `${esc(brl(dobro[0].valor))} em ${dobro[0].itens.map(i => ddmm(i.data)).join(' e ')} — ` : ''}confira na fatura do Itaú: se foi cobrada uma vez só, apague a repetida</small></span><em>Ver</em></button>`);
+    partes.push(`<button type="button" class="aviso11" data-detalhe="det-dobro"><span><b>${dobro.length === 1 ? `${esc(nomeCurto(dobro[0].descricao))} pode estar em dobro` : `${dobro.length} compras podem estar em dobro`}</b><small>${dobro.length === 1 ? `${esc(textoDobro(dobro[0]))} — ` : ''}confira na fatura do Itaú: se foi cobrada uma vez só, apague ${dobro.every(x => x.pendente) ? 'a provisória' : 'a repetida'}</small></span><em>Ver</em></button>`);
     modelos.push(detalheCv('det-dobro', 'Pode estar em dobro', listaCv(dobro.flatMap(x => x.itens.map(i => linhaCompra(i, true))))));
   }
   partes.push(secao(() => htmlComposicaoV10({ c, limite })));
@@ -798,18 +798,19 @@ function contasCv(m, dados, ctx, o) {
   const aEntrar = contas.filter(x => x.valor > 0).reduce((s, x) => s + x.valor, 0);
   partes.push(secaoCv(aEntrar ? 'Contas e entradas' : 'Contas a pagar', { id: 'v10-mes-agenda', contagem: contas.length || null, link: linkCv('O mês inteiro', 'data-extrato-abrir') }));
   const todas = o.abertos?.has('contas-mes');
-  partes.push(blocoCv(ctx.mesPassou
-    ? `<p class="cv-nota">O mês virou — as contas de ${esc(MESES[ctx.mes - 1])} ficam no fechamento com o Claude.</p>`
-    : contas.length
-      ? `<p class="cv-resumo"><b>${esc(brl(aPagar))}</b> a pagar${aEntrar ? ` · <b class="sobe">${esc(brl(aEntrar))}</b> a entrar` : ''} até o fim do mês</p>${listaCv(contas.slice(0, todas ? contas.length : 5).map(x => {
+  // v13.1: o mês virou: as contas não somem até o fechamento. As que ficaram abertas têm o Paguei; as do mês novo já aparecem
+  const virou = ctx.mesPassou ? `<p class="cv-nota">${esc(maiuscula(MESES[ctx.mes - 1]))} ainda não foi fechado. As contas dele que ficaram abertas continuam aqui; as do mês novo ganham o Paguei depois do fechamento com o Claude.</p>` : '';
+  const quando = x => (ctx.mesPassou ? ddmm(x.data) : `dia ${x.dia}`);
+  partes.push(blocoCv(contas.length
+      ? `${virou}<p class="cv-resumo"><b>${esc(brl(aPagar))}</b> a pagar${aEntrar ? ` · <b class="sobe">${esc(brl(aEntrar))}</b> a entrar` : ''} até o fim do mês</p>${listaCv(contas.slice(0, todas ? contas.length : 5).map(x => {
         const pode = gh && x.item && PAGAVEIS.includes(x.lista);
         return linhaCv({
-          icone: diaCv(x.dia, semanaDe(x.data), x.data === hoje), titulo: nomeCurto(x.desc), sub: x.vencida ? `<span class="cai">${x.valor > 0 ? 'era para entrar' : 'venceu'} dia ${x.dia}</span>` : x.valor > 0 ? 'a receber' : 'a pagar',
+          icone: diaCv(x.dia, semanaDe(x.data), x.data === hoje), titulo: nomeCurto(x.desc), sub: x.vencida ? `<span class="cai">${x.valor > 0 ? 'era para entrar' : 'venceu'} ${quando(x)}</span>` : x.valor > 0 ? 'a receber' : 'a pagar',
           valor: `${x.valor > 0 ? '+' : ''}${esc(brl(Math.abs(x.valor)))}`, attr: pode ? `data-conta="${esc(x.lista)}|${esc(x.item)}"` : '',
           acao: pode ? { rotulo: x.valor > 0 ? 'Recebi' : 'Paguei', attr: `data-pagar="${esc(x.lista)}|${esc(x.item)}"`, icone: CHECK } : null,
         });
       }))}${contas.length > 5 && !todas ? linkCv(`Ver todas (${contas.length})`, 'data-abrir="contas-mes"') : ''}`
-      : '<p class="cv-nota">Nada a pagar até o fim do mês.</p>'));
+      : `${virou}<p class="cv-nota">Nada a pagar até o fim do mês.</p>`));
   if (gh) partes.push(acoesCv([{ rotulo: '+ Entrada', attr: 'data-nova-conta="receita"' }, { rotulo: '+ A pagar', attr: 'data-nova-conta="despesa"' }, { rotulo: '+ Investir', attr: 'data-investir="aporte"' }]));
   partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), titulo: 'Extrato do mês', sub: 'Busque em tudo: contas, cartão e investimentos', attr: 'data-extrato-abrir' })]), 'compacto'));
   return partes;
@@ -1099,7 +1100,7 @@ function planoCv(m, dados, ctx, o) {
       grupo('Agora', pend.filter(p => String(p.quando || '').slice(0, 10) && String(p.quando).slice(0, 10) < hoje), true),
       grupo('Esta semana', pend.filter(p => { const q = String(p.quando || '').slice(0, 10); return q >= hoje && q <= lim; }), false),
       grupo('Depois', [...pend.filter(p => { const q = String(p.quando || '').slice(0, 10); return !q || q > lim; })], false),
-      fechar.length ? `<div class="passos11"><div class="passo11"><span><b>${esc(fechar[0].titulo)}</b><small>o mês acaba em ${ctx.dias - ctx.diaHoje} dias</small></span><button type="button" class="li-acao principal" data-levar-claude>Levar</button></div></div>` : '');
+      fechar.length ? `<div class="passos11"><div class="passo11"><span><b>${esc(fechar[0].titulo)}</b><small>${ctx.mesPassou ? 'o mês já acabou' : ctx.diaHoje >= ctx.dias ? 'o mês acaba hoje' : ctx.dias - ctx.diaHoje === 1 ? 'o mês acaba amanhã' : `o mês acaba em ${ctx.dias - ctx.diaHoje} dias`}</small></span><button type="button" class="li-acao principal" data-levar-claude>Levar</button></div></div>` : '');
   }
   // 5. o Claude notou: o que pede decisão, com o número na frente (estratégia, caixa, orçamento, bancário, contador)
   const notas = [];
@@ -1123,7 +1124,7 @@ function planoCv(m, dados, ctx, o) {
   try { dsc = ctx.mesPassou ? null : descasamento(m, dados); } catch { /* sem agenda */ }
   if (dsc?.sugestao) notas.push([`dia ${dsc.venc}`, 'A fatura vence antes do dinheiro entrar', `Bancário: mudar o vencimento para o dia ${dsc.sugestao} tira a conta do negativo (e do cheque especial) todo mês.`]);
   const dobro = ctx.mesPassou ? [] : cobrancasEmDobro(dados);
-  if (dobro.length) notas.push([brl0(dobro.reduce((t, x) => t + x.valor, 0)), dobro.length === 1 ? `${nomeCurto(dobro[0].descricao)} duas vezes no cartão` : `${dobro.length} compras duas vezes no cartão`, `Mesma loja e mesmo valor com até 3 dias de diferença (${dobro.map(x => x.itens.map(i => ddmm(i.data)).join(' e ')).join('; ')}). Confira na fatura do Itaú; está em Mês › Cartão.`]);
+  if (dobro.length) notas.push([brl0(dobro.reduce((t, x) => t + x.valor, 0)), dobro.length === 1 ? `${nomeCurto(dobro[0].descricao)} pode estar em dobro no cartão` : `${dobro.length} compras podem estar em dobro no cartão`, `${dobro.map(textoDobro).join('; ')}. Confira na fatura do Itaú; está em Mês › Cartão.`]);
   const cc = cart ? comeCotas(hoje, cart) : null;
   if (cc) notas.push([ddmmIso(cc.data), 'Come-cotas nos fundos de renda fixa', 'Contador: no último dia útil de maio e novembro esses fundos adiantam o IR. O líquido cai um pouco; é imposto, não perda.']);
   if (notas.length) partes.push(secaoCv('Vale olhar', { contagem: notas.length }), `<div class="notou11">${notas.map(([n, t, s]) => `<div><b class="num">${esc(n)}</b><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`).join('')}</div>`);
@@ -1244,13 +1245,13 @@ export function mesesDoSeletor(dados, m) {
 export function seletorMes(dados, m, mesVer) {
   const lista = mesesDoSeletor(dados, m);
   const atual = mesVer || dados.periodo, i = lista.indexOf(atual);
-  const tipo = atual === dados.periodo ? 'este mês' : atual < dados.periodo ? 'fechado' : 'projeção';
+  const tipo = atual === dados.periodo ? (hojeBrasil().slice(0, 7) > dados.periodo ? 'falta fechar' : 'este mês') : atual < dados.periodo ? 'fechado' : 'projeção';
   const seta = (alvo, rot, d) => `<button type="button" class="sm-seta" ${alvo ? `data-mes-ver="${alvo}"` : 'disabled'} aria-label="${rot}">${svg(d)}</button>`;
   return `<div class="seletor-mes${mesVer ? ' fora' : ''}" role="group" aria-label="Mês">
     ${seta(lista[i - 1], 'Mês anterior', '<path d="m15 18-6-6 6-6"/>')}
     <span class="sm-mes" aria-live="polite"><b>${nomeMes(atual)}</b><small>${tipo}</small></span>
     ${seta(lista[i + 1], 'Próximo mês', '<path d="m9 18 6-6-6-6"/>')}
-  </div>${mesVer ? '<button type="button" class="link sm-hoje" data-mes-ver="">Voltar para este mês</button>' : ''}`;
+  </div>${mesVer ? '<button type="button" class="link sm-hoje" data-mes-ver="">Voltar para o mês aberto</button>' : ''}`;
 }
 
 export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
