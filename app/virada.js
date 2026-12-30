@@ -6,12 +6,11 @@
 // O Claude revisa depois (`fechadoApp` no mês fechado): análises, ajustes e a 360 da carteira.
 import { acharItem, anotar, caixaHoje, conhecidosNaProjecao, conhecidosQueValem, concluirPassosPagos, LISTAS_CAIXA, mediaDasContas, seRepete, somaMeses, tickerDividendo } from './lancamentos.js';
 import { copiarPatrimonio, mesAberto, resultadoDoMes, sincronizar } from './investimentos.js';
-import { adivinharCategoria, categoriasAtivas, listaDoPainel, mesmaCategoria } from './categorias.js';
 import { entradasDoMes, faturaCartao, irDoMes } from './motor.js';
-import { valorParcela } from './extrato.js';
 import { diaPagamento } from './conciliar.js';
 import { brlTexto as brl } from './formato.js';
-import { deOutros, espelharDeOutros, metasDoCartao, totalDeOutros } from './cartao.js';
+import { acertarCaixa, deOutros, metasDoCartao, totalDeOutros } from './cartao.js';
+import { itensDaFatura, refazerFatura } from './fatura.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const centavos = v => Math.round(v * 100) / 100;
@@ -75,14 +74,14 @@ function repetir(it, ym, conhecido) {
 }
 
 function faturaNova(d, ym) {
-  const it = cartao(d), lista = listaDoPainel(d) || categoriasAtivas();
+  const it = cartao(d);
   const naoLancada = (d.faturaProximoCiclo?.ciclo === ym ? d.faturaProximoCiclo.comprasNovas : []) || [];
   const parcelamentos = (it.parcelamentos || []).filter(p => !p.saiDaFaturaA_partir_de || ym < p.saiDaFaturaA_partir_de).map(p => {
     const [k, n] = String(p.atual || '').split('/').map(Number);
+    p = semCampos(p, ['valorNoMes']); // o valor só do mês que fechou
     return n ? { ...p, atual: `${p.ultimaParcela ? Math.max(1, n - mesesEntre(ym, p.ultimaParcela)) : Math.min(n, k + 1)}/${n}` } : p;
   });
-  const assinaturas = (it.assinaturas || []).map(a => (a.foraDoMes && a.foraDoMes < ym ? semCampos(a, ['foraDoMes']) : a));
-  const cobradas = assinaturas.filter(a => a.foraDoMes !== ym);
+  const assinaturas = (it.assinaturas || []).map(a => semCampos(a, a.foraDoMes && a.foraDoMes < ym ? ['valorNoMes', 'foraDoMes'] : ['valorNoMes']));
   const lancamentosApp = (it.lancamentosApp || []).filter(r => r.proximaFatura === ym).map(r => semCampos(r, ['proximaFatura']));
   // compra que só está em comprasNovas (o Claude lançou): vira compra da fatura nova também
   const livres = [...lancamentosApp];
@@ -91,27 +90,18 @@ function faturaNova(d, ym) {
     if (i >= 0) livres.splice(i, 1);
     else lancamentosApp.push({ data: c.data, descricao: c.descricao, valor: c.valor, cat: c.cat, origem: c.origem || 'app' });
   }
-  // a 1ª parcela de compra nova é gasto do mês; as outras são compromisso antigo. O que está na fatura sem estar na lista
-  // de parcelamentos continua contando, como na projeção
-  const semLista = Math.max(0, centavos(faturaCartao(d).parcelas - soma(it.parcelamentos, valorParcela)));
-  const antigas = parcelamentos.filter(p => !/^1\//.test(p.atual || '')), categorias = [];
-  const por = (cat, valor) => {
-    if (!valor) return;
-    const c = categorias.find(x => mesmaCategoria(x.cat, cat, lista));
-    if (c) c.valor = centavos(c.valor + valor); else categorias.push({ cat, valor: centavos(valor) });
-  };
-  for (const p of parcelamentos) por(p.cat || adivinharCategoria(String(p.item || '').split(/ \(| — /)[0]) || 'Others', valorParcela(p));
-  for (const a of cobradas) por(a.cat || adivinharCategoria(a.nome) || 'Others', a.valor);
-  for (const c of naoLancada) por(c.cat || 'Others', c.valor);
-  por('Others', semLista);
-  const valor = soma(categorias), parcelas = centavos(soma(antigas, valorParcela) + semLista), agendado = soma(cobradas);
-  return { ...semCampos(it, ['compras', 'composicaoNota', 'categoriasDesatualizadas', 'nota']), descricao: `Cartão Itaú — ciclo de ${nomeDo(ym)}`, dia: null, status: 'parcial', cicloSeguinte: true, atualizadoDia: 1,
-    assinaturas, parcelamentos, lancamentosApp, pontuaisGrandes: [], reembolsos: [], categorias, valor, composicao: { parcelas, agendado, gastoLivre: centavos(valor - parcelas - agendado) } };
+  // os totais saem da lista (fatura.js); o que era parcela na fatura sem estar na lista de parcelamentos continua contando,
+  // como na projeção
+  const semLista = Math.max(0, centavos(faturaCartao(d).parcelas - soma(itensDaFatura(d).filter(i => i.bloco === 'parcelas'))));
+  const nova = { ...semCampos(it, ['compras', 'composicaoNota', 'categoriasDesatualizadas', 'nota']), descricao: `Cartão Itaú — ciclo de ${nomeDo(ym)}`, dia: null, status: 'parcial', cicloSeguinte: true, atualizadoDia: 1,
+    assinaturas, parcelamentos, lancamentosApp, pontuaisGrandes: [], reembolsos: [], categorias: [], valor: 0, composicao: {} };
+  refazerFatura({ ...d, periodo: ym, despesasVariaveis: [nova] }, { categorias: semLista ? [{ cat: 'Others', valor: semLista }] : [], parcelas: semLista, agendado: 0 });
+  return nova;
 }
 
 // Vira um mês. `foram` = os pendentes que aconteceram ("lista|id"); os outros passam para o mês novo como estão: a pagar.
 function virarUm(dados, carteira, hoje, foram) {
-  const antes = structuredClone(dados), old = espelharDeOutros(structuredClone(dados)), ym = somaMeses(old.periodo, 1), nomeAntigo = nomeDo(old.periodo);
+  const antes = structuredClone(dados), old = acertarCaixa(structuredClone(dados)), ym = somaMeses(old.periodo, 1), nomeAntigo = nomeDo(old.periodo);
   const atrasados = [];
   for (const p of pendentesDaVirada(old)) {
     const it = acharItem(old, p.lista, p.id);

@@ -151,7 +151,7 @@ export const acharCategoria = (nome, lista = ativa) => indice(lista).get(norm(no
 
 // "Supermarket" e "Mercado" são a mesma categoria
 export function mesmaCategoria(a, b, lista = ativa) {
-  if (norm(a) === norm(b)) return true;
+  if (a === b || norm(a) === norm(b)) return true;
   const ca = acharCategoria(a, lista);
   return !!ca && ca === acharCategoria(b, lista);
 }

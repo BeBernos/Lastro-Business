@@ -6,7 +6,7 @@
 // fixo = muda pouco de um dia para o outro (o salário contra o mês): fica no Mês, não no Hoje.
 import { mesmaCategoria, nomeCategoria, norm } from './categorias.js';
 import { brl0 } from './graficos.js';
-import { valorParcela } from './extrato.js';
+import { fixoNaCategoria } from './fatura.js';
 
 const soma = l => l.reduce((s, v) => s + (Number(v) || 0), 0);
 const MES3 = { janeiro: 'jan', fevereiro: 'fev', marco: 'mar', abril: 'abr', maio: 'mai', junho: 'jun', julho: 'jul', agosto: 'ago', setembro: 'set', outubro: 'out', novembro: 'nov', dezembro: 'dez' };
@@ -28,14 +28,13 @@ function categorias(dados, ctx) {
   const atuais = it?.categorias || [];
   const nomes = [];
   for (const c of [...meses.flatMap(h => h.categorias), ...atuais]) if (c?.cat && !nomes.some(n => mesmaCategoria(n, c.cat))) nomes.push(c.cat);
-  const fixoDe = cat => soma((it?.assinaturas || []).filter(a => mesmaCategoria(a.cat, cat)).map(a => a.valor)) + soma((it?.parcelamentos || []).filter(p => mesmaCategoria(p.cat, cat)).map(valorParcela));
   // o dia dos dados do cartão (o painel pode estar uns dias atrás de hoje: o ritmo é até lá)
   const dia = Math.max(1, Math.min(ctx.diaHoje, Math.max(ctx.diaDados || 0, it?.atualizadoDia || 0) || ctx.diaHoje));
   const aberto = !ctx.mesPassou && dia < ctx.dias;
   const out = [];
   for (const cat of nomes) {
     const hist = meses.map(h => valorCat(h.categorias, cat)), media = soma(hist) / hist.length, atual = valorCat(atuais, cat);
-    const fixo = Math.min(atual, fixoDe(cat)), ritmo = aberto ? fixo + ((atual - fixo) / dia) * ctx.dias : atual;
+    const fixo = Math.min(atual, fixoNaCategoria(dados, cat)), ritmo = aberto ? fixo + ((atual - fixo) / dia) * ctx.dias : atual;
     const nome = nomeCategoria(cat), serie = [...meses.map((h, i) => [curtoMes(h.mes), hist[i]]), ['este mês', atual]];
     const [a, b, c] = hist.slice(-3), sobe = a >= 50 && b >= a * 1.05 && c >= b * 1.05 && c >= a * 1.3 && c - a >= 150, cai = b < a * 0.95 && c < b * 0.95 && c <= a * 0.7 && a - c >= 150;
     const seq = `${brl0(a)} → ${brl0(b)} → ${brl0(c)}`;

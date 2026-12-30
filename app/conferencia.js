@@ -3,6 +3,7 @@
 // app refaz a conta por outro caminho e diz o que não bate. Funções puras; aparece em Plano › Conferir e no Diagnóstico.
 import { brl, brl0, esc } from './graficos.js';
 import { posicao } from './carteira.js';
+import { composicaoFatura } from './extrato.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { livreDeVerdade, piorAFrente } from './indicadores.js';
 import { ondeAplicar } from './v12.js';
@@ -14,10 +15,13 @@ export function conferirNumeros(m, dados, cart, ctx) {
   const out = [];
   const tenta = (id, titulo, fn) => { try { const texto = fn(); if (texto) out.push({ id, titulo, texto }); } catch (e) { out.push({ id, titulo, texto: `Não deu para conferir (${esc(e.message)}).` }); } };
 
-  tenta('fatura', 'Fatura não bate com as categorias', () => {
+  // v14.3: a lista de compras (a da planilha) contra o número das telas. Antes comparava dois totais guardados, e os dois
+  // podiam estar errados juntos
+  tenta('fatura', 'Fatura não bate com as compras', () => {
     const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
-    const cats = soma((it?.categorias || []).map(c => c.valor));
-    return it && Math.abs(cats - it.valor) > 0.05 ? `A fatura está em ${brl(it.valor)} e as categorias somam ${brl(cats)}. Peça ao Claude para conferir.` : '';
+    if (!it) return '';
+    const lista = composicaoFatura(dados).total, cats = soma((it.categorias || []).map(c => c.valor)), tela = m?.c?.itau ?? it.valor;
+    return Math.max(Math.abs(lista - tela), Math.abs(cats - tela)) > 0.005 ? `A fatura está em ${brl(tela)}, as compras dela somam ${brl(lista)} e as categorias, ${brl(cats)}.` : '';
   });
 
   // o salário que a projeção pôs em cada mês × o que os dados dizem dele, lido direto dos campos (sem as funções da projeção)

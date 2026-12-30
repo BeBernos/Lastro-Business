@@ -174,7 +174,10 @@ export function errosDosDados(dados, arquivo) {
     }
     // v13.0: as contas são do app: dado que o motor não consegue calcular deixaria a família sem tela
     for (const h of dados.historicoItau || []) if (h?.composicao && !(numero(h.composicao.parcelas) && numero(h.composicao.agendado))) erros.push(`historicoItau ${h.mes}: composicao precisa de parcelas e agendado em número`);
-    if (!erros.length) try { rodarMotor(conhecidosNaProjecao(dados)); } catch (e) { erros.push(`o motor não consegue calcular com estes dados (${e.message})`); }
+    if (!erros.length) try { // dado de forma errada também aparece como conta sem número (v14.3)
+      const { c, p12 } = rodarMotor(conhecidosNaProjecao(dados));
+      if (![c.caixa, c.itau, c.saldoProj, p12.meses.at(-1)?.final].every(Number.isFinite)) erros.push('as contas do mês ou da projeção não dão um número com estes dados');
+    } catch (e) { erros.push(`o motor não consegue calcular com estes dados (${e.message})`); }
   } else {
     const h = dados.historico_mensal;
     if (!h || typeof h !== 'object' || Array.isArray(h)) return ['historico_mensal tem de ser um objeto mês → dados do mês'];
@@ -225,7 +228,7 @@ export function conferirFechamento(atual, novo, arquivo, hoje = null) {
     else if (dados.periodo < atual.periodo) erros.push(`o período voltou de ${atual.periodo} para ${dados.periodo}`);
     const tem = new Set((dados.mesesFechados || []).map(m => m?.periodo));
     for (const m of atual.mesesFechados || []) if (!tem.has(m.periodo)) erros.push(`sumiu o mês fechado ${m.periodo}`);
-    resumo = { periodo: [atual.periodo, dados.periodo], mesesFechados: [(atual.mesesFechados || []).length, (dados.mesesFechados || []).length], caixaInicial: dados.caixaInicial };
+    resumo = { periodo: [atual.periodo, dados.periodo], mesesFechados: [(atual.mesesFechados || []).length, (dados.mesesFechados || []).length], caixaInicial: dados.caixaInicial, fatura: [atual, dados].map(d => (d.despesasVariaveis || []).find?.(x => x?.id === 'var-itau')?.valor) };
   } else {
     const ha = atual.historico_mensal || {}, hn = dados.historico_mensal || {};
     const comCaixa = h => (h?.fluxos || []).filter(f => f?.idCaixa).length;

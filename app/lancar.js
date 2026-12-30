@@ -1,7 +1,7 @@
 // O "+" de lançar (saiu do app.js em 14/11/2026): as opções em cartões (v8.5), as abas do "+" (cartão, Pix/débito,
 // entrada, investir), contas do Caixa, valores futuros, investir e atualizar valores. O que precisa do app.js chega por
 // configurarLancar, chamado no fim do app.js.
-import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, somaMeses, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
+import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
 import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, escolherAlcance, fecharFolha } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau, podeTirar, tirarZerados } from './investimentos.js';
@@ -199,12 +199,7 @@ export function abrirConta(ref, rascunho = null) {
       alcance = await escolherAlcance({ titulo: `Mudar ${it.descricao} de quando?`, texto: [mudouValor ? `${brlTexto(Math.abs(it.valor))} → ${brlTexto(v)}` : '', mudouDia ? `dia ${it.dia} → ${dia}` : ''].filter(Boolean).join(' · '), rotulos: parcelado ? ALCANCES_PARCELA : ALCANCES_EDITAR });
       if (!alcance) { abrirConta(ref, f); return null; }
     }
-    return [x => {
-      let y = editarItem(x, { lista, id, descricao: f.desc, valor: v, dia, pago: f.pago, categoria: temCat && !t ? f.cat : undefined, nota: f.nota, alcance }, hojeBrasil());
-      // a projeção do painel lê valoresConhecidos: o mês que vem já sai com o valor certo
-      if (mudouValor && alcance !== 'todos' && seRepete(lista, it)) y = valorConhecido(y, { lista, id, mes: somaMeses(y.periodo, 1), valor: alcance === 'mes' ? Math.abs(it.valor) : v }, hojeBrasil());
-      return y;
-    }, `${f.desc.trim()}: ${brlTexto(v)}${mudouValor && alcance === 'mes' ? ' (só este mês)' : mudouValor && alcance === 'proximos' ? ' (do mês que vem em diante)' : ''}`];
+    return [x => editarItem(x, { lista, id, descricao: f.desc, valor: v, dia, pago: f.pago, categoria: temCat && !t ? f.cat : undefined, nota: f.nota, alcance }, hojeBrasil()), `${f.desc.trim()}: ${brlTexto(v)}${mudouValor && alcance === 'mes' ? ' (só este mês)' : mudouValor && alcance === 'proximos' ? ' (do mês que vem em diante)' : ''}`];
   });
   $c('#cExcluir').onclick = async e => {
     const botao = e.currentTarget;

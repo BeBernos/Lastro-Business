@@ -3,7 +3,7 @@
 // configurarIntegracoes, chamado uma vez pelo app.js.
 import { banco } from './banco.js';
 import { abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, fecharFolha } from './ui.js';
-import { acertarCategorias, assinatura, categorizar, conciliar, unificarCategorias } from './conciliar.js';
+import { assinatura, categorizar, conciliar, unificarCategorias } from './conciliar.js';
 import { atualizarValores, copiarPatrimonio, listaAtivos, nomeAtivo, ordemItau } from './investimentos.js';
 import { b64, cifrar, decifrar } from './cofre.js';
 import { dataDoSaldo, esperandoBanco, lerItau, revisarLigacoes, valoresB3, valoresDoItau } from './pluggy.js';
@@ -30,7 +30,7 @@ function igualarPatrimonio(cf, cart) {
 // se o Bruno desfizer, o app não insiste. Vira um lançamento comum (um envio, com Desfazer).
 export async function conciliarAgora() {
   if (!estado.github || !estado.dados || !estado.cart.dados || estado.conciliando) return;
-  const tudo = (cf, cart) => { const a = conciliar(cf, cart), b = categorizar(a.cf), u = unificarCategorias(b.cf), k = acertarCategorias(u.cf), p = igualarPatrimonio(k.cf, cart); return { cf: p.cf, mudancas: [...a.mudancas, ...b.mudancas, ...u.mudancas, ...k.mudancas, ...p.mudancas] }; };
+  const tudo = (cf, cart) => { const a = conciliar(cf, cart), b = categorizar(a.cf), u = unificarCategorias(b.cf), p = igualarPatrimonio(u.cf, cart); return { cf: p.cf, mudancas: [...a.mudancas, ...b.mudancas, ...u.mudancas, ...p.mudancas] }; };
   const { mudancas } = tudo(estado.dados, estado.cart.dados);
   if (!mudancas.length) return;
   const ass = assinatura(estado.dados.periodo, mudancas);

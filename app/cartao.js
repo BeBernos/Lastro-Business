@@ -7,7 +7,7 @@ import { norm } from './categorias.js';
 import { registrar, somaMeses } from './lancamentos.js';
 import { compromissosFuturos, faturaCartao, faturasFechadas } from './motor.js';
 import { brlTexto as brl } from './formato.js';
-import { valorParcela } from './extrato.js';
+import { lojaDaParcela, refazerFatura, valorNoMes } from './fatura.js';
 
 const centavos = v => Math.round(v * 100) / 100;
 const soma = l => centavos(l.reduce((s, x) => s + x.valor, 0));
@@ -24,7 +24,7 @@ export function deOutros(d, ym = d.periodo) {
   const compras = (it.lancamentosApp || []).filter(r => r.quemPaga && (aberta ? !r.proximaFatura : r.proximaFatura === ym && !r.parcelas));
   const parcelas = (it.parcelamentos || []).filter(p => p.quemPaga && (!p.saiDaFaturaA_partir_de || ym < p.saiDaFaturaA_partir_de) && !(aberta && primeira(p)));
   const itens = [...compras.map(r => ({ pessoa: r.quemPaga, descricao: r.descricao, valor: r.valor, cat: r.cat, livre: true, compra: r })),
-    ...parcelas.map(p => ({ pessoa: p.quemPaga, descricao: String(p.item).split(/ \(| — /)[0], valor: valorParcela(p), cat: p.cat, livre: false }))];
+    ...parcelas.map(p => ({ pessoa: p.quemPaga, descricao: lojaDaParcela(p), valor: valorNoMes(p, ym), cat: p.cat, livre: false }))];
   if (itens.length || !aberta || [...(it.lancamentosApp || []), ...(it.parcelamentos || [])].some(x => x.quemPaga)) return itens;
   return (it.reembolsos || []).filter(r => r.valor > 0).map(r => ({ pessoa: String(r.descricao || 'Outra pessoa').split(/ — | \(|:/)[0].trim(), descricao: r.descricao, valor: r.valor, livre: true, recebido: /confirmad|recebid/i.test(r.status || '') }));
 }
@@ -73,6 +73,13 @@ export function limiteDoCartao(d) {
   return m ? centavos(m.meta + totalDeOutros(d)) : 0;
 }
 
+// Os números do cartão que se repetem no app (Hoje, topo, Mês, Mais, revisão do mês): fatura, meta, quanto cabe ou quanto
+// passou, quanto dá por dia e onde fecha no ritmo. c: o mês do motor. Tela nenhuma refaz esta conta (v14.3).
+export function cartaoDoMes(c, dados) {
+  const limite = limiteDoCartao(dados), fatura = c?.itau || 0, sobra = limite ? centavos(limite - fatura) : 0;
+  return { fatura, limite, cabe: Math.max(0, sobra), passou: Math.max(0, -sobra), porDia: centavos(c?.tetoPorDia || 0), ritmo: c?.itauProjetado || 0, uso: limite ? fatura / limite : 0 };
+}
+
 // Fora do ritmo diário: a compra pontual grande e a compra de outra pessoa (uma vez só, se for as duas coisas)
 export function foraDoRitmo(d) {
   const it = cartao(d), pontuais = it?.pontuaisGrandes || [];
@@ -95,6 +102,9 @@ function entradasDeOutros(d) {
   }
   return saida;
 }
+// O caixa pronto para usar: a cópia da fatura refeita da lista e as entradas de quem divide o cartão. Todo dado que o app lê,
+// importa ou grava passa por aqui (é o que garante o mesmo número em toda tela). Muda o `dados` recebido.
+export const acertarCaixa = dados => espelharDeOutros(refazerFatura(dados));
 // Devolve o mesmo caixa se nada mudou. A entrada que já caiu (mês virado e ainda não aberto) fica como foi marcada.
 export function espelharDeOutros(dados) {
   const antes = dados.entradasFuturasApp || [], velhas = antes.filter(e => e.faturaDe);

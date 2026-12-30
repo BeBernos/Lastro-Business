@@ -12,7 +12,7 @@ import { ALCA } from './ordenar.js';
 import { cobrancasEmDobro, textoDobro } from './extrato.js';
 import { linhasDoPadrao } from './padroes.js';
 import { paraFazer } from './fazer.js';
-import { limiteDoCartao } from './cartao.js';
+import { cartaoDoMes } from './cartao.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -34,7 +34,7 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
   // v13.1: mês virado sem o fechamento: o dia a dia é o do mês de hoje (projeção), não o último dia do mês que acabou
   const novo = mesDeHoje(m, ctx), c = m.c || {}, porDia = novo?.porDia || m.tl?.porDia || [];
   const dia = novo ? novo.dia : ctx.mesPassou ? porDia.length : Math.min(Math.max(1, ctx.diaHoje), porDia.length);
-  const limite = limiteDoCartao(dados);
+  const k = cartaoDoMes(c, dados), limite = k.limite;
 
   // Caixa: hoje, fim do mês, o menor saldo daqui em diante e a curva
   const daqui = porDia.slice(dia - 1);
@@ -48,8 +48,7 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
   // Cartão: o que já foi, a meta e para onde o ritmo leva
   const vence = dados.calendario?.faturaCartao;
   const cartao = {
-    fatura: c.itau || 0, limite, ritmo: c.itauProjetado || 0, acima: c.acimaProj || 0, cabe: c.margemAteLimite ?? Math.max(0, limite - (c.itau || 0)),
-    porDia: c.tetoPorDia || 0, vence: vence ? `${pad(vence)}/${pad(ctx.mes === 12 ? 1 : ctx.mes + 1)}` : '',
+    ...k, acima: c.acimaProj || 0, vence: vence ? `${pad(vence)}/${pad(ctx.mes === 12 ? 1 : ctx.mes + 1)}` : '',
   };
 
   // Carteira: total, mercado no mês, os últimos 13 meses e os dividendos do mês (pelo caixa; sem eles, pela carteira)
@@ -140,9 +139,9 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
   if (aporte) fazer.push({ titulo: `Investir o ${String(aporte.texto).split(' · ')[0].replace(/^Aporte do mês/, 'aporte do mês:')}`, sub: passoDoAporte && hoje && passoDoAporte.quando.slice(0, 10) > hoje ? `o plano marca ${passoDoAporte.quando.slice(8, 10)}/${passoDoAporte.quando.slice(5, 7)} · hoje já caberia na conta` : 'hoje já dá sem apertar a conta', tom: 'info', urgente: !(passoDoAporte && hoje && passoDoAporte.quando.slice(0, 10) > hoje), aporteMes: true, attr: github ? 'data-aporte-plano' : 'data-aba="carteira"' });
   if (!ctx.mesPassou && limite && cartao.ritmo > limite) {
     const mt = metaDoCartao(c, dados);
-    fazer.push(mt ? { titulo: `Cartão: até ${brl0(mt.porDia)} por dia até fechar`, sub: `fecha em ${brl0(mt.alvo)}${mt.ritmo > mt.alvo ? ` em vez de ${brl0(mt.ritmo)}` : ''} · já passou ${brl0(cartao.fatura - limite)} da meta`, tom: 'atencao', attr: 'data-ir-aba="mais/cartao"' }
-      : c.limiteJaRompido || cartao.fatura > limite
-      ? { titulo: `O cartão já passou ${brl(cartao.fatura - limite)} da meta`, sub: `no ritmo de hoje fecha em ${brl(cartao.ritmo)}`, tom: 'ruim', attr: 'data-aba="cartao"' }
+    fazer.push(mt ? { titulo: `Cartão: até ${brl0(mt.porDia)} por dia até fechar`, sub: `fecha em ${brl0(mt.alvo)}${mt.ritmo > mt.alvo ? ` em vez de ${brl0(mt.ritmo)}` : ''} · já passou ${brl0(cartao.passou)} da meta`, tom: 'atencao', attr: 'data-ir-aba="mais/cartao"' }
+      : cartao.passou
+      ? { titulo: `O cartão já passou ${brl(cartao.passou)} da meta`, sub: `no ritmo de hoje fecha em ${brl(cartao.ritmo)}`, tom: 'ruim', attr: 'data-aba="cartao"' }
       : { titulo: `Segurar o cartão em ${brl(cartao.porDia)} por dia`, sub: `até o fechamento · senão passa ${brl(cartao.acima)} da meta`, tom: 'atencao', attr: 'data-aba="cartao"' });
   }
   // v11.22: compra que aparece duas vezes na fatura aberta (mesma loja, mesmo valor, até 3 dias)

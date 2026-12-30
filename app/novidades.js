@@ -2,6 +2,13 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '14.3.0': [
+    ['A fatura é um número só', 'O total ficava guardado em dois lugares, e mudar uma recorrente ou uma parcela acertava só um deles. Por isso a planilha não batia com o app. Agora tudo sai da mesma lista de compras: a tela, as categorias, a planilha e o Claude.', 'correcao'],
+    ['A mudança "só nesta fatura" aparece', 'Mudar o valor de uma recorrente só neste mês acertava o total e deixava o valor antigo na lista. Agora a lista mostra o valor deste mês, e nas próximas volta o de sempre.', 'correcao'],
+    ['Mudar o salário de um mês não mexe no outro', 'Editar uma entrada ou uma conta "só neste mês" gravava o valor antigo por cima do que já estava previsto para o mês seguinte. Não grava mais.', 'correcao'],
+    ['Parcela também pergunta de quando vale', 'Ao mudar o valor de uma parcela, escolha: só esta, esta e as próximas, ou só as próximas. Tirar um parcelamento pergunta se ele foi quitado ou se nunca existiu.', 'melhoria'],
+    ['Outros acertos', 'Compra em 3x marcada para a próxima fatura não conta mais nesta. O ritmo do orçamento não multiplica mais as recorrentes e as parcelas. A última parcela não perde mais centavos quando o mês vira.', 'correcao'],
+  ],
   '14.2.0': [
     ['Uma chave só para entrar', 'Quando o celular não confirmava de primeira, cada toque novo criava mais uma chave de acesso, todas com o mesmo nome. Agora o app usa sempre a mesma, com o nome do aparelho: "Lastro · iPhone" ou "Lastro · Android".', 'correcao'],
     ['Face ID direto no iPhone', 'No iPhone, vá em menu, Configurações, Proteção do app, Refazer a proteção, e salve a chave no app Senhas, da Apple, e não no Chrome. Assim o iPhone não precisa passar pelo Chrome para abrir o app.', 'melhoria'],

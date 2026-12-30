@@ -4,8 +4,10 @@
 // agente registra como total por categoria, e aparece aqui como "sem detalhe" (assim o total do extrato bate com o painel).
 
 import { CATEGORIAS_RECEITA, comprasApp, LISTAS_CAIXA, sinalDe } from './lancamentos.js';
-import { acharCategoria, adivinharCategoria, categoriaDoItem, ehProvisoriaDe, listaDoPainel, mesmaCategoria, nomeCategoria, nomeLoja, norm, PROVISORIA } from './categorias.js';
+import { acharCategoria, categoriaDoItem, ehProvisoriaDe, listaDoPainel, mesmaCategoria, nomeCategoria, nomeLoja, norm, PROVISORIA } from './categorias.js';
 import { brl } from './formato.js';
+import { cartaoDo, itensDaFatura, refazerFatura, restoDaFatura } from './fatura.js';
+export { valorParcela } from './fatura.js';
 
 const TIPO_LISTA = { receitas: 'entrada', resgates: 'investimento', ajustesCaixa: 'investimento', despesasFixas: 'conta', despesasVariaveis: 'conta', obrigacoesCaixa: 'conta' };
 export const TIPOS = [['tudo', 'Tudo'], ['entrada', 'Entradas'], ['conta', 'Contas'], ['cartao', 'Cartão'], ['investimento', 'Investimentos']];
@@ -35,9 +37,6 @@ export function dataDaCompra(item, periodo, atual = '') {
 // v11.20: a data da compra para mostrar — "06/10/26" ou, quando só o mês é conhecido (pela parcela), "jun/25"
 const MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const quandoCompra = d => (!d ? '' : d.length === 7 ? `${MESES3[Number(d.slice(5, 7)) - 1]}/${d.slice(2, 4)}` : `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`);
-// "Loja — parcela R$X" ou, sem a palavra parcela, o último valor do texto ("Leiturinha — Theo — R$42,19")
-export const valorParcela = p => (Number.isFinite(p.valor) ? p.valor : Number((String(p.item || '').match(/parcela\s*R\$\s*([\d.]+,\d{2})/i) || String(p.item || '').match(/R\$\s*([\d.]+,\d{2})(?!.*R\$)/))?.[1].replace(/\./g, '').replace(',', '.')) || 0);
-
 // Cada item: { chave, tipo, data, descricao, detalhe, categoria, valor (entrada +, saída −), abrir }
 // abrir: { conta: 'lista|id' } | { compra: indice } | { aba: 'cartao/fatura' } — o que tocar no item abre
 export function extratoDoMes(dados) {
@@ -53,54 +52,27 @@ export function extratoDoMes(dados) {
       });
     }
   }
-  const cartao = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
+  const cartao = cartaoDo(dados);
   if (cartao) {
-    const app = comprasApp(dados);
-    for (const r of app) {
-      itens.push({
-        chave: `compra|${r.indice}`, tipo: 'cartao', data: r.data || '', descricao: r.descricao || '',
-        detalhe: [r.valor < 0 ? 'estorno' : r.parcelas ? `parcela ${r.parcelas}` : r.recorrente ? 'recorrente' : '', r.origem === 'sms' ? 'SMS' : 'app', r.proximaFatura ? 'próxima fatura' : ''].filter(Boolean).join(' · '),
-        categoria: nomeCategoria(r.cat || ''), valor: -r.valor, abrir: { compra: r.indice },
-      });
+    const noCartao = (chave, data, descricao, detalhe, cat, valor, abrir) => itens.push({ chave, tipo: 'cartao', data, descricao, detalhe, categoria: cat ? nomeCategoria(cat) : '', valor: -valor, abrir });
+    const compra = r => noCartao(`compra|${r.indice}`, r.data || '', r.descricao || '',
+      [r.valor < 0 ? 'estorno' : r.parcelas ? `parcela ${r.parcelas}` : r.recorrente ? 'recorrente' : '', r.origem === 'sms' ? 'SMS' : 'app', r.proximaFatura ? 'próxima fatura' : ''].filter(Boolean).join(' · '), r.cat, r.valor, { compra: r.indice });
+    // o que está na fatura e quanto vale sai de um lugar só (fatura.js); aqui é só o jeito de mostrar
+    for (const { tipo, indice, cat, valor } of itensDaFatura(dados)) {
+      if (tipo === 'compra') compra({ ...cartao.lancamentosApp[indice], indice });
+      else if (tipo === 'parcela') {
+        const p = cartao.parcelamentos[indice], dataP = p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual);
+        noCartao(`parcela|${p.item}`, dataP, String(p.item || '').replace(/\s*—\s*parcela.*$/i, ''), [`parcela ${p.atual || ''}`.trim(), quandoCompra(dataP) && `compra ${quandoCompra(dataP)}`].filter(Boolean).join(' · '), cat, valor, { parcelamento: indice });
+      } else if (tipo === 'assinatura') {
+        const s = cartao.assinaturas[indice];
+        noCartao(`assinatura|${s.nome}`, dataDoDia(dados.periodo, s.dia), s.nome, 'recorrente', cat, valor, { assinatura: indice });
+      } else { // compra que o Claude leu da fatura do Itaú (PDF)
+        const c = cartao.compras[indice];
+        noCartao(`fatura|${indice}`, c.data || '', c.loja || c.descricao || 'Compra', 'fatura do Itaú', cat, valor, { compraFatura: indice });
+      }
     }
-    for (const [ip, p] of (cartao.parcelamentos || []).entries()) {
-      if (p.saiDaFaturaA_partir_de && p.saiDaFaturaA_partir_de <= dados.periodo) continue;
-      if (p.atual?.startsWith('1/') && app.some(r => r.parcelas && String(p.item).startsWith(`${r.descricao} (compra`))) continue;
-      const v = valorParcela(p);
-      if (!v) continue;
-      const loja = String(p.item || '').replace(/\s*—\s*parcela.*$/i, '');
-      // v9.6: categoria gravada ou, sem ela, o palpite pelo nome da loja (o Bruno pode trocar no editor)
-      const cat = p.cat || adivinharCategoria(loja.replace(/\s*\(compra.*$/, ''));
-      const dataP = p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual);
-      itens.push({ chave: `parcela|${p.item}`, tipo: 'cartao', data: dataP, descricao: loja, detalhe: [`parcela ${p.atual || ''}`.trim(), quandoCompra(dataP) && `compra ${quandoCompra(dataP)}`].filter(Boolean).join(' · '), categoria: cat ? nomeCategoria(cat) : '', valor: -v, abrir: { parcelamento: ip } });
-    }
-    for (const [ia, s] of (cartao.assinaturas || []).entries()) {
-      if (app.some(r => r.recorrente && r.descricao === s.nome) || s.foraDoMes === dados.periodo) continue; // fora só deste mês: não está nesta fatura
-      itens.push({ chave: `assinatura|${s.nome}`, tipo: 'cartao', data: dataDoDia(dados.periodo, s.dia), descricao: s.nome, detalhe: 'recorrente', categoria: nomeCategoria(s.cat || adivinharCategoria(s.nome) || ''), valor: -(s.valor || 0), abrir: { assinatura: ia } });
-    }
-    // v8.12: compras que o Claude leu da fatura do Itaú (PDF) no fechamento — só as que o app não tinha lançado
-    const lidas = (cartao.compras || []).map((c, indice) => ({ ...c, indice })).filter(c => Number.isFinite(c.valor) && c.valor);
-    lidas.forEach((c, i) => itens.push({ chave: `fatura|${i}`, tipo: 'cartao', data: c.data || '', descricao: c.loja || c.descricao || 'Compra', detalhe: 'fatura do Itaú', categoria: c.cat ? nomeCategoria(c.cat) : '', valor: -c.valor, abrir: { compraFatura: c.indice } }));
-    // o resto da fatura, que o agente registrou só como total por categoria (parcelas e recorrentes já estão acima)
-    // v9.12.3: parcelas e recorrentes descontam da própria categoria; só as sem categoria (ou a sobra de uma categoria
-    // com mais detalhe do que valor) saem do "sem detalhe" da maior — assim o total continua batendo com a fatura
-    const cats = [...(cartao.categorias || [])].sort((a, b) => b.valor - a.valor);
-    const listados = itens.filter(i => /^(parcela|assinatura)\|/.test(i.chave));
-    const daCat = (i, cat) => i.categoria && mesmaCategoria(i.categoria, cat);
-    const detalhadoPorCat = cat => app.filter(r => !r.proximaFatura && mesmaCategoria(r.cat, cat)).reduce((s, r) => s + r.valor, 0)
-      + lidas.filter(c => mesmaCategoria(c.cat, cat)).reduce((s, c) => s + c.valor, 0)
-      + listados.filter(i => daCat(i, cat)).reduce((s, i) => s - i.valor, 0);
-    const restos = cats.map(c => ({ c, resto: c.valor - detalhadoPorCat(c.cat) }));
-    let semCat = listados.filter(i => !cats.some(c => daCat(i, c.cat))).reduce((s, i) => s - i.valor, 0)
-      + restos.filter(r => r.resto < 0).reduce((s, r) => s - r.resto, 0);
-    for (const { c, resto: r0 } of restos) {
-      let resto = r0;
-      const tira = Math.min(semCat, Math.max(0, resto));
-      resto -= tira;
-      semCat -= tira;
-      if (resto < 0.005) continue;
-      itens.push({ chave: `semdetalhe|${c.cat}`, tipo: 'cartao', data: '', descricao: `Compras no cartão sem detalhe · ${nomeCategoria(c.cat)}`, detalhe: 'registradas pelo agente como total', categoria: nomeCategoria(c.cat), valor: -Math.round(resto * 100) / 100, abrir: { aba: 'cartao/gastos' } });
-    }
+    for (const r of comprasApp(dados)) if (r.proximaFatura) compra(r);
+    for (const { cat, valor } of restoDaFatura(dados).categorias) noCartao(`semdetalhe|${cat}`, '', `Compras no cartão sem detalhe · ${nomeCategoria(cat)}`, 'registradas pelo agente como total', cat, valor, { aba: 'cartao/gastos' });
   }
   // a busca também acha a categoria pelos outros nomes dela ("mercado" acha Supermarket)
   for (const i of itens) {
@@ -219,8 +191,8 @@ export function textoDobro(x) {
 // Aba 3 (se houver): compras que já vão para a fatura seguinte.
 const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const COLUNAS_FATURA = [{ titulo: 'Data', tipo: 'data', largura: 12 }, { titulo: 'Descrição', tipo: 'texto', largura: 34 }, { titulo: 'Categoria', tipo: 'texto', largura: 18 }, { titulo: 'Valor (R$)', tipo: 'valor', largura: 14 }, { titulo: 'Tipo', tipo: 'texto', largura: 22 }, { titulo: 'Detalhe', tipo: 'texto', largura: 26 }];
-export function planilhaFatura(dados) {
-  const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
+export function planilhaFatura(caixa) {
+  const dados = refazerFatura(structuredClone(caixa)), it = cartaoDo(dados);
   if (!it || !Array.isArray(it.categorias)) throw new Error('O painel não tem a fatura do cartão por categorias.');
   const [a, m] = dados.periodo.split('-').map(Number);
   const nomeGrupo = Object.fromEntries(GRUPOS_FATURA);
