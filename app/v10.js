@@ -242,7 +242,9 @@ export function saudeCarteira(aloc, res) {
 // ---------- v9.23 (etapa 6): a abertura — a marca acesa (anéis que acendem um por um), a saudação e a digital embaixo ----------
 // Os ids são os da trava de sempre (mostrarTrava liga os mesmos eventos): destravar, usarSenha, formTrava, senhaTrava, erroTrava.
 const DIGITAL = '<path d="M7.5 18.5c1.3-1.7 2-3.9 2-6.5a2.5 2.5 0 0 1 5 0c0 1-.1 2-.3 3"/><path d="M5 15.5c.6-1.1 1-2.3 1-3.5a6 6 0 0 1 10.6-3.9"/><path d="M18.4 10.5c.1.5.1 1 .1 1.5 0 2.8-.7 5.3-1.9 7.4"/><path d="M12 12c0 3.3-1 6.2-2.6 8.3"/><path d="M14.6 17.5c-.4 1.3-1 2.5-1.7 3.5"/>';
-export function htmlAberturaV10({ soSenha = false, agora = new Date(), usuario = '' } = {}) {
+// v14.2: no iPhone é o Face ID, não a digital
+const ROSTO = '<path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1"/><path d="M15 9.5v1"/><path d="M12 9.5v3h-.8"/><path d="M9.2 15.2a4.2 4.2 0 0 0 5.6 0"/>';
+export function htmlAberturaV10({ soSenha = false, rosto = false, agora = new Date(), usuario = '' } = {}) {
   // v9.27 (pedido do Bruno): sem o pedido automático da digital e sem o botão dela — a tela inteira (marca, anéis,
   // saudação) é o botão; tocar chama a digital. Só a senha da família continua como link. v11.6 (Bruno): o ícone sem o
   // fundo quadrado (icons/marca.svg), solto dentro dos anéis
@@ -253,8 +255,9 @@ export function htmlAberturaV10({ soSenha = false, agora = new Date(), usuario =
     <span class="abertura-oi">${esc(saudacao(agora))}</span>`;
   return `<div class="abertura-v10">
     ${soSenha ? `<div class="abertura-toque">${marca}<span class="abertura-sub">Digite a senha da família para abrir.</span></div>`
-      : `<button type="button" class="abertura-toque" id="destravar" aria-label="Abrir o Lastro com a digital">${marca}<span class="abertura-dica">${ic(DIGITAL)}</span></button>`}
+      : `<button type="button" class="abertura-toque" id="destravar" aria-label="Abrir o Lastro com ${rosto ? 'o Face ID' : 'a digital'}">${marca}<span class="abertura-dica">${ic(rosto ? ROSTO : DIGITAL)}</span></button>`}
     <div class="abertura-acoes">
+      ${soSenha ? '' : `<p class="abertura-sub" id="avisoTrava" role="status" hidden>Não abriu. Toque de novo ou entre com a senha da família. Se a chave sumiu, entre com a senha e refaça em menu › Configurações › Proteção do app.</p>`}
       <form id="formTrava"${soSenha ? '' : ' hidden'}>
         ${usuario}
         <label for="senhaTrava">Senha da família</label>

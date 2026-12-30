@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '14.2.0': [
+    ['Uma chave só para entrar', 'Quando o celular não confirmava de primeira, cada toque novo criava mais uma chave de acesso, todas com o mesmo nome. Agora o app usa sempre a mesma, com o nome do aparelho: "Lastro · iPhone" ou "Lastro · Android".', 'correcao'],
+    ['Face ID direto no iPhone', 'No iPhone, vá em menu, Configurações, Proteção do app, Refazer a proteção, e salve a chave no app Senhas, da Apple, e não no Chrome. Assim o iPhone não precisa passar pelo Chrome para abrir o app.', 'melhoria'],
+    ['Não abriu? O app diz o que fazer', 'Se o rosto ou a digital não abrir, a tela de entrada explica o próximo passo. A senha da família continua abrindo sempre.', 'melhoria'],
+  ],
   '14.1.0': [
     ['A meta do cartão se ajusta', 'O limite de sempre passou em todas as faturas, e meta que ninguém cumpre não ajuda. Agora o app faz a meta do mês: um degrau abaixo da sua média, contando as parcelas que já vêm. Cumpriu, a do mês seguinte desce; passou, recomeça de onde você está, até chegar ao limite saudável. Em Mais, Meta do cartão, veja os próximos degraus e mude se quiser.', 'nova'],
     ['Retrospectiva do ano', 'Em Mais: para onde foi o dinheiro em 2026, em uma página. Quanto entrou, saiu e sobrou, cada categoria, a fatura mais alta, o que mais subiu e caiu, e a carteira no ano.', 'nova'],

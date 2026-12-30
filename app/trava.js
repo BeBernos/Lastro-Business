@@ -5,6 +5,15 @@
 // iguais para o mesmo "sal" — é deles que sai a chave que cifra os segredos guardados no aparelho
 // (protecao.js). Sem PRF, a digital só libera a tela.
 
+// v14.2: o tipo deste aparelho dá nome à chave ("Lastro · iPhone") e identifica a conta dela: criar de novo no mesmo
+// lugar troca a anterior em vez de juntar outra, e a chave do iPhone nunca passa por cima da do Android.
+export function tipoDoAparelho({ userAgent = '', maxTouchPoints = 0 } = globalThis.navigator || {}) {
+  if (/iPhone|iPod/.test(userAgent)) return 'iPhone';
+  if (/iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) return 'iPad'; // o iPad diz que é um Mac
+  if (/Android/.test(userAgent)) return 'Android';
+  return 'computador';
+}
+
 const aleatorio = n => crypto.getRandomValues(new Uint8Array(n));
 
 // Onde a chave de acesso foi salva (AAGUID nos dados do autenticador). Só para explicar ao usuário:
@@ -35,11 +44,12 @@ export async function digitalDisponivel() {
 // Cria a chave de acesso do Lastro. Devolve { id, saida, provedor } — saida = bytes do PRF, se o
 // celular já os entregar na criação (senão, conferirDigital com o mesmo sal busca).
 export async function criarDigital(salPrf) {
+  const nome = `Lastro · ${tipoDoAparelho()}`;
   const cred = await navigator.credentials.create({
     publicKey: {
       challenge: aleatorio(32),
       rp: { name: 'Lastro' },
-      user: { id: aleatorio(16), name: 'Lastro · família', displayName: 'Lastro' },
+      user: { id: new TextEncoder().encode(nome), name: nome, displayName: nome },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       // chave de acesso guardada (residentKey): é a do Gerenciador de Senhas do Google que tem PRF
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'required' },
@@ -48,6 +58,14 @@ export async function criarDigital(salPrf) {
     },
   });
   return { id: new Uint8Array(cred.rawId), saida: bytes(cred.getClientExtensionResults?.().prf?.results?.first), provedor: provedorDe(cred) };
+}
+
+// Usa uma chave do Lastro que já existe (a pessoa escolhe na lista do celular), sem criar outra. Sem PRF, saida = null.
+export async function acharDigital(salPrf) {
+  const r = await navigator.credentials.get({
+    publicKey: { challenge: aleatorio(32), userVerification: 'required', timeout: 60000, extensions: { prf: { eval: { first: salPrf } } } },
+  });
+  return { id: new Uint8Array(r.rawId), saida: bytes(r.getClientExtensionResults?.().prf?.results?.first), provedor: null };
 }
 
 // Pede a digital. Lança erro se a pessoa cancelar ou a verificação falhar.
