@@ -37,6 +37,12 @@ export function dataDaCompra(item, periodo, atual = '') {
 // v11.20: a data da compra para mostrar — "06/10/26" ou, quando só o mês é conhecido (pela parcela), "jun/25"
 const MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const quandoCompra = d => (!d ? '' : d.length === 7 ? `${MESES3[Number(d.slice(5, 7)) - 1]}/${d.slice(2, 4)}` : `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`);
+// a busca também acha a categoria pelos outros nomes dela ("mercado" acha Supermarket)
+export function comTermos(i) {
+  const c = i.categoria && acharCategoria(i.categoria);
+  i.termos = norm([i.doBanco || '', i.descricao, i.detalhe, i.categoria, ...(c?.aliases || []), c?.descricao || ''].join(' '));
+  return i;
+}
 // Cada item: { chave, tipo, data, descricao, detalhe, categoria, valor (entrada +, saída −), abrir }
 // abrir: { conta: 'lista|id' } | { compra: indice } | { aba: 'cartao/fatura' } — o que tocar no item abre
 export function extratoDoMes(dados) {
@@ -54,31 +60,29 @@ export function extratoDoMes(dados) {
   }
   const cartao = cartaoDo(dados);
   if (cartao) {
-    const noCartao = (chave, data, descricao, detalhe, cat, valor, abrir) => itens.push({ chave, tipo: 'cartao', data, descricao, detalhe, categoria: cat ? nomeCategoria(cat) : '', valor: -valor, abrir });
+    const noCartao = (chave, data, descricao, detalhe, cat, valor, abrir, bloco) => itens.push({ chave, tipo: 'cartao', data, descricao, detalhe, categoria: cat ? nomeCategoria(cat) : '', valor: -valor, abrir, bloco });
     const compra = r => noCartao(`compra|${r.indice}`, r.data || '', r.descricao || '',
-      [r.valor < 0 ? 'estorno' : r.parcelas ? `parcela ${r.parcelas}` : r.recorrente ? 'recorrente' : '', r.origem === 'sms' ? 'SMS' : 'app', r.proximaFatura ? 'próxima fatura' : ''].filter(Boolean).join(' · '), r.cat, r.valor, { compra: r.indice });
+      [r.valor < 0 ? 'estorno' : r.parcelas ? `parcela ${r.parcelas}` : r.recorrente ? 'recorrente' : '', r.origem === 'sms' ? 'SMS' : 'app', r.proximaFatura ? 'próxima fatura' : ''].filter(Boolean).join(' · '), r.cat, r.valor, { compra: r.indice }, r.bloco);
     // o que está na fatura e quanto vale sai de um lugar só (fatura.js); aqui é só o jeito de mostrar
-    for (const { tipo, indice, cat, valor } of itensDaFatura(dados)) {
-      if (tipo === 'compra') compra({ ...cartao.lancamentosApp[indice], indice });
+    for (const { tipo, indice, cat, valor, bloco } of itensDaFatura(dados)) {
+      if (tipo === 'compra') compra({ ...cartao.lancamentosApp[indice], indice, bloco });
       else if (tipo === 'parcela') {
         const p = cartao.parcelamentos[indice], dataP = p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual);
-        noCartao(`parcela|${p.item}`, dataP, String(p.item || '').replace(/\s*—\s*parcela.*$/i, ''), [`parcela ${p.atual || ''}`.trim(), quandoCompra(dataP) && `compra ${quandoCompra(dataP)}`].filter(Boolean).join(' · '), cat, valor, { parcelamento: indice });
+        noCartao(`parcela|${p.item}`, dataP, String(p.item || '').replace(/\s*—\s*parcela.*$/i, ''), [`parcela ${p.atual || ''}`.trim(), quandoCompra(dataP) && `compra ${quandoCompra(dataP)}`].filter(Boolean).join(' · '), cat, valor, { parcelamento: indice }, bloco);
       } else if (tipo === 'assinatura') {
         const s = cartao.assinaturas[indice];
-        noCartao(`assinatura|${s.nome}`, dataDoDia(dados.periodo, s.dia), s.nome, 'recorrente', cat, valor, { assinatura: indice });
+        noCartao(`assinatura|${s.nome}`, dataDoDia(dados.periodo, s.dia), s.nome, 'recorrente', cat, valor, { assinatura: indice }, bloco);
       } else { // compra que o Claude leu da fatura do Itaú (PDF)
         const c = cartao.compras[indice];
-        noCartao(`fatura|${indice}`, c.data || '', c.loja || c.descricao || 'Compra', 'fatura do Itaú', cat, valor, { compraFatura: indice });
+        noCartao(`fatura|${indice}`, c.data || '', c.loja || c.descricao || 'Compra', 'fatura do Itaú', cat, valor, { compraFatura: indice }, bloco);
       }
     }
     for (const r of comprasApp(dados)) if (r.proximaFatura) compra(r);
     for (const { cat, valor } of restoDaFatura(dados).categorias) noCartao(`semdetalhe|${cat}`, '', `Compras no cartão sem detalhe · ${nomeCategoria(cat)}`, 'registradas pelo agente como total', cat, valor, { aba: 'cartao/gastos' });
   }
-  // a busca também acha a categoria pelos outros nomes dela ("mercado" acha Supermarket)
   for (const i of itens) {
-    const c = i.categoria && acharCategoria(i.categoria), doBanco = i.descricao;
-    if (i.tipo === 'cartao') Object.assign(i, { doBanco, descricao: nomeLoja(doBanco) }); // v12.9: a busca acha pelos dois nomes
-    i.termos = norm([doBanco, i.descricao, i.detalhe, i.categoria, ...(c?.aliases || []), c?.descricao || ''].join(' '));
+    if (i.tipo === 'cartao') Object.assign(i, { doBanco: i.descricao, descricao: nomeLoja(i.descricao) }); // v12.9: a busca acha pelos dois nomes
+    comTermos(i);
   }
   // mais recente primeiro; sem data (totais e parcelas) no fim
   return itens.sort((a, b) => (b.data || '0').localeCompare(a.data || '0'));

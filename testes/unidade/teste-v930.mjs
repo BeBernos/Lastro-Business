@@ -3,7 +3,8 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 const R = new URL('../../app/', import.meta.url).href;
 const L = await import(R + 'lancamentos.js');
 const { planilhaFatura, extratoDoMes } = await import(R + 'extrato.js');
-const { parcelaNoMes } = await import(R + 'telas.js');
+const { cartaoCv, parcelaNoMes } = await import(R + 'telaCartao.js');
+const { contexto } = await import(R + 'resumo.js');
 const { valorPorFonte } = await import(R + 'investimentos.js');
 const { htmlTopoCarvao, numerosDoTopo } = await import(R + 'v10.js');
 const { gerarDemo } = await import(R + 'demo/gerar.js');
@@ -63,8 +64,8 @@ const tHoje = numerosDoTopo('inicio', { c }, { periodo: '2026-11', regras: { lim
 confere('passou do limite: quanto, não "cabe R$ 0"', tHoje.eyebrow === 'O cartão passou da meta' && tHoje.valor === -523.45, JSON.stringify(tHoje));
 confere('valores exatos no topo', nb(htmlTopoCarvao(tHoje)).includes('−R$ 523<span class="cent">,45</span>') || nb(htmlTopoCarvao(tHoje)).includes('-R$ 523<span class="cent">,45</span>'), nb(htmlTopoCarvao(tHoje)).match(/topo-num[^<]*<[^<]*<[^<]*/)?.[0]);
 const { cf, cart } = gerarDemo('2026-11-18');
-const topoC = JSON.parse(nb(JSON.stringify(numerosDoTopo('cartao', { c: { ...c, itau: 6000 } }, { ...cf, regras: { ...cf.regras, limiteSaudavelItau: 5600 } }, cart, new Date('2026-11-18T12:00:00-03:00')))));
-confere('topo do cartão: "acima do limite" em vez de "cabem"', topoC.pilulas.some(x => x.texto === 'R$ 400,00 acima da meta' && x.tom === 'ruim'), JSON.stringify(topoC.pilulas));
+const cfC = { ...cf, regras: { ...cf.regras, limiteSaudavelItau: 5600 } }, telaC = nb(cartaoCv({ c: { ...c, itau: 6000 } }, cfC, contexto(cfC, new Date('2026-11-18T12:00:00-03:00')), {}));
+confere('cartão: "Passou da meta" em vez de "Ainda cabe"', /Passou da meta<\/span><b class="num cai">R\$ 400,00/.test(telaC) && !/Ainda cabe/.test(telaC), telaC.match(/ct-dois-num[\s\S]{0,200}/)?.[0]);
 
 // 6. Itaú e Binance embaixo do total da carteira
 const f = valorPorFonte(cart);

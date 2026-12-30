@@ -6,11 +6,10 @@
 // Funções puras JSON → objeto (testáveis em Node) e o desenho. Não importa do app.js nem do telas.js.
 import { brl, brl0, esc } from './graficos.js';
 import { blocoCv, colunasCv, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
-import { composicaoFatura } from './extrato.js';
 import { dolarMesAMes, rendaPassiva } from './indicadores.js';
 import { listaAtivos } from './investimentos.js';
 import { prazoResgate } from './liquidez.js';
-import { iconeCategoria, nomeCategoria } from './categorias.js';
+import { nomeCategoria } from './categorias.js';
 
 const centavos = v => Math.round(v * 100) / 100;
 const soma = l => l.reduce((s, v) => s + (Number(v) || 0), 0);
@@ -93,33 +92,10 @@ export function aporteMesAMes(dados) {
 // { id, aba, titulo, num, sub, tom, frase, curto, completo, qtd }: `curto` é o que o quadro mostra; `completo`, o que
 // aparece no "Ver tudo" (no próprio quadro, sem folha); sem `completo`, o quadro já é tudo.
 export const ABAS_DETALHES = ['mes', 'carteira', 'analises'];
-export function assuntosDetalhes(m, dados, cart, { github = false } = {}) {
+export function assuntosDetalhes(m, dados, cart) {
   const out = [];
   const tenta = f => { try { const a = f(); if (a) out.push(a); } catch (e) { console.warn('Detalhes:', e); } };
   const cab = (nome, resto) => `<p class="cv-resumo"><b>${esc(nome)}</b> · ${resto}</p>`;
-
-  tenta(() => { // a fatura aberta por dentro, item a item
-    const comp = composicaoFatura(dados);
-    if (!comp.grupos.length) return null;
-    const ABRIR = { compra: 'data-compra', compraFatura: 'data-compra-fatura', parcelamento: 'data-parcelamento', assinatura: 'data-assinatura' };
-    const linha = i => {
-      const [k, v] = Object.entries(i.abrir || {})[0] || [];
-      return linhaCv({
-        icone: i.categoria ? iconeCategoria(i.categoria, 'peq') : '', titulo: i.descricao,
-        sub: esc([ddmm(i.data), i.categoria ? nomeCategoria(i.categoria) : '', i.detalhe].filter(Boolean).join(' · ')),
-        valor: esc(i.valor > 0 ? `+${brl(i.valor)}` : brl(-i.valor)), attr: github && ABRIR[k] ? `${ABRIR[k]}="${esc(v)}"` : '',
-      });
-    };
-    const maior = comp.grupos.reduce((a, b) => (b.total > a.total ? b : a));
-    const qtd = soma(comp.grupos.map(g => g.itens.length));
-    const nItens = n => `${n} ${n === 1 ? 'item' : 'itens'}`;
-    return {
-      id: 'det-fatura', aba: 'mes', titulo: 'Fatura por dentro', num: brl(comp.total), sub: nItens(qtd), qtd,
-      frase: `O maior pedaço é <b>${esc(maior.nome.toLowerCase())}</b>: ${esc(brl(maior.total))} (${pctBr(comp.total ? maior.total / comp.total : 0)}).`,
-      curto: listaCv(comp.grupos.map(g => linhaCv({ titulo: g.nome, sub: nItens(g.itens.length), valor: esc(brl(g.total)), valorSub: pctBr(comp.total ? g.total / comp.total : 0) }))),
-      completo: comp.grupos.map(g => `${cab(g.nome, `${esc(brl(g.total))} · ${nItens(g.itens.length)}`)}${listaCv(g.itens.map(linha))}`).join(''),
-    };
-  });
 
   tenta(() => { // as faturas fechadas, mês a mês
     const f = faturasMesAMes(dados);
@@ -224,10 +200,10 @@ export function assuntosDetalhes(m, dados, cart, { github = false } = {}) {
   return out;
 }
 
-// A chave do topo da aba: Resumo (a aba de sempre) ou Detalhes. Rádios, como a vista do Mês; o app.js guarda a escolha.
-export function chaveDetalhes(aba, detalhes) {
-  const op = (v, r) => `<label class="seg11-op"><input type="radio" name="det-${aba}" value="${v}"${(v === 'detalhes') === !!detalhes ? ' checked' : ''}><span>${r}</span></label>`;
-  return `<div class="seg11 chave-det" role="radiogroup" aria-label="Ver a aba">${op('resumo', 'Resumo')}${op('detalhes', 'Detalhes')}</div>`;
+// A chave do topo da aba: Resumo (a aba de sempre), Detalhes e, no Mês, o Cartão (v14.4). Rádios; o app.js guarda a escolha.
+export function chaveDetalhes(aba, vista, vistas = ['resumo', 'detalhes']) {
+  const op = (v, r) => `<label class="seg11-op"><input type="radio" name="det-${aba}" value="${v}"${v === vista ? ' checked' : ''}><span>${r}</span></label>`;
+  return `<div class="seg11 chave-det" role="radiogroup" aria-label="Ver a aba">${[['resumo', 'Resumo'], ['cartao', 'Cartão'], ['detalhes', 'Detalhes']].filter(([v]) => vistas.includes(v)).map(([v, r]) => op(v, r)).join('')}</div>`;
 }
 
 // Os assuntos de uma aba, nos quadros da aba (título + quadro, filhos diretos de .app-aba: o computador encaixa em 2

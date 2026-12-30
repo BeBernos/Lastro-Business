@@ -18,8 +18,7 @@ const varia = v => `${v <= -0.5 ? '−' : v >= 0.5 ? '+' : ''}${brl0(Math.abs(v)
 export function retrospectiva(m, dados, cart) {
   const [a, mesAberto] = String(dados?.periodo || '').split('-').map(Number), ano = String(mesAberto === 1 ? a - 1 : a), c = m?.c || {};
   const doAno = ym => String(ym).startsWith(`${ano}-`);
-  const faturas = (dados?.historicoItau || []).filter(h => h.status === 'fechado' && h.valor > 0);
-  const cats = Object.fromEntries(faturasFechadas(dados).map((f, i) => [f.ym, faturas[i].categorias || []]));
+  const cats = Object.fromEntries(faturasFechadas(dados).map(f => [f.ym, f.categorias || []]));
   const meses = (dados?.mesesFechados || []).filter(f => doAno(f.periodo) && Number.isFinite(f.resultado?.saldo)).map(f => ({
     ym: f.periodo, entrou: f.resultado.receitaTotal || 0, fixas: f.resultado.fixasTotal || 0, cartao: f.itau || 0, outras: centavos((f.resultado.variaveisTotal || 0) - (f.itau || 0)),
     soSalario: f.resultado.saldoSalario, meta: f.metaCartao, casa: centavos((f.itau || 0) - (f.deOutros || 0)), categorias: cats[f.periodo] || f.despesasVariaveis?.[0]?.categorias || [] }));

@@ -120,5 +120,6 @@ export function ligarPuxar(resumo, haFolha, buscar) {
 // Troca de aba com View Transition: o destaque e o título "viajam" de uma tela para a outra (estilo.css)
 export function comTransicao(desenhar) {
   if (calmo.matches || !document.startViewTransition) return desenhar();
-  document.startViewTransition(desenhar);
+  // aparelho ocupado: o navegador desiste da animação e a tela troca sem ela; erro de desenho continua aparecendo (updateCallbackDone)
+  document.startViewTransition(desenhar).ready.catch(() => {});
 }

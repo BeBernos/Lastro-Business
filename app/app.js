@@ -7,7 +7,8 @@ import { aplicarCarteira, ehCarteira, ehDadosCarteira, extrairCarteira, lerArqui
 import { agendaDeContas, contexto } from './resumo.js';
 import { rodarMotor } from './motor.js';
 import { itensDoHistorico, juntarHistorico, semOGuardado } from './arquivo.js';
-import { htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, subPadrao, telaDoMes, variacaoAtivos } from './telas.js';
+import { htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, seletorMes, subPadrao, variacaoAtivos } from './telas.js';
+import { faturasDoCartao } from './telaCartao.js';
 import { dataDaCompra, extratoDoMes, filtrarExtrato, TIPOS } from './extrato.js';
 import { aportePlanejado, livreDeVerdade } from './indicadores.js';
 import { icTom, ligarDicas } from './graficos.js';
@@ -45,7 +46,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '14.3.0';
+const VERSAO_APP = '14.4.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -62,6 +63,7 @@ const estado = {
   resumoOk: false, // o motor fez as contas do caixa atual e as telas estão desenhadas
   aba: 'inicio', // aba aberta no app: inicio | mes (Caixa) | cartao | carteira | analises
   sub: {}, // sub-aba aberta em cada aba (telas.js → SUBABAS)
+  cartaoSel: { modo: 'dia', tipo: '', busca: '' }, // a lista do Cartão (telaCartao.js)
   abertos: new Set(), // dobras (details) abertas — continuam abertas quando a tela é redesenhada
   motor: null, // as contas do caixa (motor.js)
   dados: null, // JSON do caixa
@@ -499,21 +501,31 @@ function abrirAportePlano() {
   abrirInvestir('aporte', i ? { ativo: i.ativo, valor: virgula(i.falta.toFixed(2)) } : {});
 }
 
+// v14.4: o que a chave do topo do Mês mostra: 'resumo', 'cartao' ou 'detalhes'
+function verMes(vista) {
+  for (const v of ['cartao', 'detalhes']) estado.abertos[v === vista ? 'add' : 'delete'](`${v}-mes`);
+}
 function renderizarApp(aba, { remendo = false } = {}) {
   const anterior = estado.aba;
   estado.aba = ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais'].includes(aba) ? aba : 'inicio';
-  // v11.1: na Meia-noite o Cartão mora no Mês (filtro Cartão)
-  if (estado.aba === 'cartao') { estado.aba = 'mes'; estado.mesSel = { ...estado.mesSel, 'mes-filtro': 'cartao' }; }
+  // v14.4: o Cartão é uma vista do Mês (telaCartao.js). Quem chega por um link vê a fatura aberta
+  if (estado.aba === 'cartao') {
+    estado.aba = 'mes';
+    verMes('cartao');
+    const pedido = { 'cartao-fatura': { tipo: '', busca: '' }, 'cartao-gastos': { modo: 'cat', tipo: '', busca: '' }, 'cartao-parcelas': { modo: 'dia', tipo: 'rec', busca: '' } }[estado.irSecao];
+    if (pedido) estado.cartaoSel = { ...estado.cartaoSel, ...pedido };
+    if (pedido || anterior !== 'mes') estado.mesVer = null;
+  } else if (estado.aba === 'mes' && /^mes-/.test(estado.irSecao || '')) { verMes('resumo'); estado.mesVer = null; } // as âncoras são do Resumo do mês aberto
   const sub = estado.sub[estado.aba] || subPadrao(estado.aba);
   const r = $('resumo');
   // v9.11: seletor de mês em Caixa e Cartão; fora do mês atual a tela é a do mês escolhido (fechado ou projeção)
-  const comMes = ['mes', 'cartao'].includes(estado.aba) && estado.dados && estado.motor;
-  if (comMes && estado.mesVer && (estado.mesVer === estado.dados.periodo || !mesesDoSeletor(estado.dados, estado.motor).includes(estado.mesVer))) estado.mesVer = null; // mês virou ou saiu da projeção
+  const comMes = estado.aba === 'mes' && estado.dados && estado.motor, noCartao = comMes && estado.abertos.has('cartao-mes');
+  if (comMes && estado.mesVer && (estado.mesVer === estado.dados.periodo || !(noCartao ? faturasDoCartao(estado.motor, estado.dados).map(f => f.ym) : mesesDoSeletor(estado.dados, estado.motor)).includes(estado.mesVer))) estado.mesVer = null; // mês virou ou saiu da projeção
   const outroMes = comMes && estado.mesVer;
-  const cabeca = htmlTopoCarvao(numerosDoTopo(estado.aba, estado.motor, estado.dados, estado.cart.dados, new Date()), { esconder: valoresEscondidos() });
-  const html = `<div class="app-conteudo v10">${cabeca}<section class="folha-v10">${comMes ? seletorMes(estado.dados, estado.motor, outroMes) : ''}
-    <main class="app-aba">${outroMes ? telaDoMes(estado.aba, outroMes, estado.motor, estado.dados, { github: estado.github, hoje: hojeBrasil() }) : htmlAba(estado.aba, estado.motor, estado.dados, {
-      github: estado.github, sub, abertos: estado.abertos, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesSel: estado.mesSel,
+  const cabeca = htmlTopoCarvao(numerosDoTopo(noCartao ? 'cartao' : estado.aba, estado.motor, estado.dados, estado.cart.dados, new Date()), { esconder: valoresEscondidos() });
+  const html = `<div class="app-conteudo v10">${cabeca}<section class="folha-v10">${comMes && !noCartao ? seletorMes(estado.dados, estado.motor, outroMes) : ''}
+    <main class="app-aba">${htmlAba(estado.aba, estado.motor, estado.dados, {
+      github: estado.github, sub, abertos: estado.abertos, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesSel: estado.mesSel, mesVer: outroMes, cartaoSel: estado.cartaoSel,
       carteira: estado.cart.dados, estimativa: estimativaAtual(), cdiHist: estado.cdiHist?.cdi, gatilhos: valoresGatilhos(),
       desde: estado.desde, ligados: { itau: !!estado.pluggy, binance: !!estado.binance }, organizar: !!estado.organizarRelance,
     })}</main></section></div>
@@ -616,10 +628,18 @@ function ligarApp(r) {
   r.addEventListener('change', e => {
     const n = e.target?.name;
     if (n === 'mes-vista' || n === 'mes-filtro') estado.mesSel = { ...estado.mesSel, [n]: e.target.value };
+    if (n === 'ct-modo') { estado.cartaoSel = { ...estado.cartaoSel, modo: e.target.value }; return renderizarApp(estado.aba, { remendo: true }); }
     if (/^det-(mes|carteira|analises)$/.test(n)) { // v12.7: a chave "Resumo · Detalhes" do topo da aba (detalhes.js)
-      estado.abertos[e.target.value === 'detalhes' ? 'add' : 'delete'](`detalhes-${n.slice(4)}`);
+      estado.irSecao = null;
+      if (n === 'det-mes') { verMes(e.target.value); if (e.target.value === 'detalhes') estado.mesVer = null; } // o Detalhes é do mês aberto
+      else estado.abertos[e.target.value === 'detalhes' ? 'add' : 'delete'](`detalhes-${n.slice(4)}`);
       renderizarApp(estado.aba, { remendo: true });
     }
+  });
+  r.addEventListener('input', e => { // v14.4: a busca do Cartão filtra enquanto se digita (o remendo não mexe no campo)
+    if (e.target.id !== 'ctBusca') return;
+    estado.cartaoSel = { ...estado.cartaoSel, busca: e.target.value };
+    renderizarApp(estado.aba, { remendo: true });
   });
   // v11.12: a linha que abre gaveta (role=button) também responde ao Enter e ao espaço
   r.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][data-detalhe]')) { e.preventDefault(); e.target.click(); } });
@@ -627,7 +647,15 @@ function ligarApp(r) {
     const el = e.target.closest('button, [data-expandir], [role="button"][data-detalhe]');
     if (!el || !r.contains(el)) return;
     if (el.id === 'appMenu') { abrirFolha().scrollTop = 0; return; }
-    if (el.dataset.mesVer !== undefined) { estado.mesVer = el.dataset.mesVer || null; return renderizarApp(estado.aba); }
+    if (el.dataset.mesVer !== undefined) {
+      estado.mesVer = el.dataset.mesVer || null;
+      const noCartao = estado.abertos.has('cartao-mes');
+      if (!noCartao) verMes('resumo');
+      return renderizarApp(estado.aba, { remendo: noCartao }); // no Cartão a barra tocada fica onde está
+    }
+    if (el.hasAttribute('data-ver-cartao')) { verMes('cartao'); return renderizarApp(estado.aba); }
+    if (el.dataset.ctTipo) { estado.cartaoSel = { ...estado.cartaoSel, tipo: estado.cartaoSel.tipo === el.dataset.ctTipo ? '' : el.dataset.ctTipo }; return renderizarApp(estado.aba, { remendo: true }); }
+    if (el.dataset.ctGrupo) { const g = el.dataset.ctGrupo; if (!estado.abertos.delete(g)) estado.abertos.add(g); return renderizarApp(estado.aba, { remendo: true }); }
     if (el.dataset.valorFuturo) { const [l, id, mes] = el.dataset.valorFuturo.split('|'); return abrirValorFuturo(`${l}|${id}`, mes); }
     if (el.id === 'appBusca') return abrirBusca();
     if (el.hasAttribute('data-olho')) return alternarOlho();
@@ -691,6 +719,7 @@ function ligarApp(r) {
     if (el.dataset.aba || el.dataset.irAba) {
       const [aba, sub] = (el.dataset.aba || el.dataset.irAba).split('/');
       if (sub) { estado.sub[aba] = sub; estado.irSecao = `${aba}-${sub}`; }
+      else if (aba === 'mes' && !el.classList.contains('v10-aba')) verMes('resumo'); // link do conteúdo; a barra de baixo volta à última vista
       return irParaAba(aba);
     }
     if (el.dataset.importarCarteira !== undefined) return escolherArquivo();
@@ -1760,6 +1789,8 @@ function ligarDetalhe(f) {
 function apagarDaMemoria() {
   guardarFoto(); // v11.11: a próxima visita compara com como estava ao sair
   estado.desde = null;
+  estado.cartaoSel = { ...estado.cartaoSel, busca: '' }; // v14.4: nem a busca nem os nomes de loja abertos na lista
+  for (const k of estado.abertos) if (k.startsWith('ct|')) estado.abertos.delete(k);
   limparESe(); // v12.0: o "e se" digitado não fica na memória
   fecharFolha();
   $('aviso').hidden = true;
@@ -2878,6 +2909,13 @@ function extrasDaTela(r) {
   marcarPendencias();
   ligarCarrosseis(r); // v9.26: o cartão que encaixa acende em brasa
   r.classList.toggle('so-consulta', !estado.github);
+  // v14.4: a faixa das faturas fica onde estava, com o mês escolhido à vista
+  const faixa = r.querySelector('.ct-meses'), sel = faixa?.querySelector('[aria-pressed="true"]');
+  if (!sel) return;
+  const x = sel.offsetLeft, folga = 24, larg = faixa.clientWidth;
+  faixa.scrollLeft = estado.faixaCartao ?? x - (larg - sel.offsetWidth) / 2;
+  if (x < faixa.scrollLeft + folga || x + sel.offsetWidth > faixa.scrollLeft + larg - folga) faixa.scrollLeft = x - (larg - sel.offsetWidth) / 2;
+  faixa.onscroll = () => { estado.faixaCartao = faixa.scrollLeft; };
 }
 
 // Agenda: pago/a pagar de verdade no celular de quem publica (o Rafael só vê)
@@ -2905,7 +2943,7 @@ function abrirDaAgenda(ref) {
   const it = estado.dados?.[lista]?.[Number(i)];
   if (!it) return aviso('Esse item não está mais no painel — busque a atualização.', { erro: true });
   if (it.id === 'var-itau') {
-    estado.sub.cartao = 'fatura';
+    estado.irSecao = 'cartao-fatura';
     return irParaAba('cartao');
   }
   if (!LISTAS_CAIXA.includes(lista) || !it.id) return explicarCalculado(it.descricao || '');

@@ -87,7 +87,7 @@ export function faturasFechadas(d) {
     const fixo = comp ? (comp.parcelas || 0) + (comp.agendado || 0) + (comp.outros || 0)
       : semCatalogo + soma(lista.filter(p => (!p.inicio || p.inicio < ym) && (!p.ultimaParcela || ym <= p.ultimaParcela)), p => p.valor) // a 1ª parcela é gasto do mês da compra
         + (assin.length ? soma(assin.filter(a => !(a.desde > ym)), a => a.valor) : atual.recorrentes);
-    return { ym, valor: h.valor, meta: h.meta, casa: cent(h.valor - (h.deOutros || 0)), livre: Math.max(0, h.valor - fixo) };
+    return { ym, valor: h.valor, meta: h.meta, casa: cent(h.valor - (h.deOutros || 0)), livre: Math.max(0, h.valor - fixo), categorias: h.categorias };
   }).reverse();
 }
 
