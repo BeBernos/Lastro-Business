@@ -23,7 +23,7 @@ confere('carteira não carregada: aviso e nada de NaN/undefined', semCart.eyebro
 const ct = norm(numerosDoTopo('carteira', m, cf, cart, agora));
 confere('Patrimônio: valor, título e variação do mês (seta desenhada, v9.28)', ct.valor > 100000 && ct.titulo === 'Patrimônio' && ct.pilulas.some(p => p.seta && /^R\$ .* no mês$/.test(p.texto)), JSON.stringify(ct));
 const cc = norm(numerosDoTopo('cartao', m, cf, cart, agora));
-confere('Cartão (o Tudo do painel dele): fatura, quanto cabe e vencimento', cc.valor === 2812 && cc.pilulas.includes('Cabem R$ 2.788,00') && cc.pilulas.includes('Vence 07/12'), JSON.stringify(cc));
+confere('Cartão (v14.4): o valor mora no quadro da fatura; no topo, só ao rolar', cc.titulo === 'Mês' && cc.valor === null && cc.mini.join() === 'Fatura de novembro,2812' && !cc.pilulas.length, JSON.stringify(cc));
 confere('Plano: sem R$ no topo', numerosDoTopo('analises', m, cf, cart, agora).valor === null);
 
 confere('barra do Rafael sem ＋; o Mais (⋯) está no topo', !/appLancar/.test(htmlNavV10('inicio', { lancar: false })) && /id="appMenu"/.test(htmlTopoCarvao({ titulo: 'x', pilulas: [] })) && !/id="appMenu"/.test(htmlNavV10('inicio', { lancar: false })));

@@ -2,6 +2,12 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '14.4.0': [
+    ['O Cartão tem lugar próprio', 'Em Mês, a chave do topo agora é Resumo, Cartão e Detalhes. Um toque e a fatura aparece, sem rolar a tela.', 'nova'],
+    ['Todas as faturas em barras', 'As fechadas, a aberta e o que já está comprometido nas próximas, com a linha da meta. Toque num mês e a tela inteira passa a ser a dele, com a lista do que está dentro.', 'nova'],
+    ['A lista que você procura', 'Veja a fatura por dia, por categoria (com o orçamento) ou por loja, e busque pelo nome. Tocar em Parcelas, Recorrentes ou Compras mostra só aquela parte. Tocar numa compra abre para corrigir, como antes.', 'nova'],
+    ['Menos repetição', 'Os filtros Cartão e Categorias do Mês e a "Fatura por dentro" do Detalhes mostravam a mesma coisa. Saíram: a fatura item a item mora num lugar só.', 'melhoria'],
+  ],
   '14.3.0': [
     ['A fatura é um número só', 'O total ficava guardado em dois lugares, e mudar uma recorrente ou uma parcela acertava só um deles. Por isso a planilha não batia com o app. Agora tudo sai da mesma lista de compras: a tela, as categorias, a planilha e o Claude.', 'correcao'],
     ['A mudança "só nesta fatura" aparece', 'Mudar o valor de uma recorrente só neste mês acertava o total e deixava o valor antigo na lista. Agora a lista mostra o valor deste mês, e nas próximas volta o de sempre.', 'correcao'],

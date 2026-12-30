@@ -12,7 +12,6 @@ import { caixaHoje, hojeBrasil } from './lancamentos.js';
 import { planoSalario } from './v12.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const pad = n => String(n).padStart(2, '0');
 
 // A barra: Hoje · Mês · Patrimônio · Plano · Mais · ＋ (v12.0; o ＋ na ponta desde a v12.2; o Cartão mora no Mês desde a v11.1). O menu (⋯) continua no
 // topo, ao lado da busca e do olho
@@ -67,13 +66,8 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
       fontes: valorPorFonte(cart), // v9.30: Itaú e Binance logo embaixo do total
       pilulas: [...(s.estado ? [{ texto: { Saudável: 'Carteira saudável', Atenção: 'Carteira pede atenção' }[s.estado] || s.estado, tom }] : []), { texto: `${brl(Math.abs(mercado))} no mês`, seta: mercado < 0 ? 'cai' : 'sobe' }, ...(s.fiel != null ? [`${s.fiel}% fiel ao alvo`] : []), ...(liq.aporte ? [`${brl(liq.aporte)} a liquidar`] : [])] }; // v11.6.2: rótulos que dizem de quê
   }
-  if (aba === 'cartao') {
-    const k = cartaoDoMes(c, dados);
-    const dia = dados.calendario?.faturaCartao;
-    const prox = ctx.mes === 12 ? 1 : ctx.mes + 1;
-    return { ...base, titulo: 'Cartão', eyebrow: `Fatura de ${MESES[ctx.mes - 1]} até agora`, valor: c.itau,
-      pilulas: [k.passou ? { texto: `${brl(k.passou)} acima da meta`, tom: 'ruim' } : `Cabem ${brl(k.cabe)}`, ...(dia ? [`Vence ${pad(dia)}/${pad(prox)}`] : [])] };
-  }
+  // v14.4: a vista Cartão do Mês já mostra a fatura no quadro dela; o topo só a repete na faixa pequena, com a tela rolada
+  if (aba === 'cartao') return { ...base, titulo: 'Mês', mini: [`Fatura de ${MESES[ctx.mes - 1]}`, cartaoDoMes(c, dados).fatura] };
   if (aba === 'mes' && Array.isArray(m?.tl?.porDia) && m.tl.porDia.length && Number.isFinite(c.caixa)) {
     // v9.25: o Caixa também responde no topo — o saldo de hoje, o pior ponto daqui em diante e como o mês fecha
     // v13.1: com o mês virado, o mês de hoje (projeção), nunca um dia que já passou
@@ -147,7 +141,7 @@ export function htmlTopoCarvao(info, { esconder = false } = {}) {
     ${info.pilulas.length ? `<div class="topo-pilulas">${info.pilulas.map(pilula).join('')}</div>` : ''}
   </header>
   <!-- v9.21: fora do header (o overflow dele escondia o cabeçalho fixo) -->
-  <div class="topo-mini" aria-hidden="true"><span>${esc(info.eyebrow || info.titulo)}</span>${info.valor != null ? `<b class="num">${esc(brl(info.valor))}</b>` : info.numeroTexto ? `<b class="num">${esc(info.numeroTexto)}${esc(info.numeroSufixo || '')}</b>` : ''}</div>`;
+  <div class="topo-mini" aria-hidden="true"><span>${esc(info.mini?.[0] || info.eyebrow || info.titulo)}</span>${info.mini ? `<b class="num">${esc(brl(info.mini[1]))}</b>` : info.valor != null ? `<b class="num">${esc(brl(info.valor))}</b>` : info.numeroTexto ? `<b class="num">${esc(info.numeroTexto)}${esc(info.numeroSufixo || '')}</b>` : ''}</div>`;
 }
 
 // v12.2: o ＋ entende a tela — no Patrimônio e no Plano ele abre o que é de investimento (e "Outros" leva ao de sempre)
@@ -210,21 +204,6 @@ export function htmlNavV10(aba, { lancar = false } = {}) {
   const botao = d => `<button type="button" class="aba v10-aba ${d.aba === abaAtual ? 'on' : ''}" data-aba="${d.aba}" aria-current="${d.aba === abaAtual ? 'page' : 'false'}">${ic(d.icone)}<span>${d.nome}</span></button>`; // v9.28: o nome à vista
   const meio = lancar ? `<button type="button" class="v10-mais" id="appLancar" aria-label="Lançar" aria-haspopup="dialog">${ic('<path d="M12 5v14M5 12h14"/>')}</button>` : '';
   return `<nav class="abas v10-nav${lancar ? ' com-lancar' : ''}" aria-label="Seções"><span class="v10-gota" aria-hidden="true"></span>${lancar ? '<span class="v10-dica" aria-hidden="true"></span>' : ''}${DESTINOS.map(botao).join('')}${meio}</nav>`;
-}
-
-// ---------- v9.20 (etapa 3): o Cartão — composição da fatura até a meta do mês ----------
-// Junta o que eram o destaque da Fatura (barra) e o cartão "Até o limite" (o topo já mostra o valor da fatura).
-export function htmlComposicaoV10({ c = {}, limite = 0 }) {
-  const itau = c.itau || 0, total = Math.max(limite, itau);
-  if (!total) return '';
-  const livre = Math.max(0, limite - itau);
-  const pct = v => +((Math.max(0, v) / total) * 100).toFixed(1);
-  const partes = [['p1', 'Parcelas', c.parcelas || 0], ['p2', 'Fixos', c.agendado || 0], ['p3', 'Gastos do mês', c.gastoLivre || 0]];
-  const acima = limite && itau > limite; // v14.1: quanto passou e o ritmo estão nas linhas de cima; aqui, só do que é feita
-  return `<section class="comp-v10">
-    <div class="comp-barra-v10" role="img" aria-label="Composição da fatura">${partes.map(([k, , v]) => `<i class="${k}" style="width:${pct(v)}%"></i>`).join('')}${livre > 0 ? `<i class="livre" style="width:${pct(livre)}%"></i>` : ''}${acima ? `<b class="marca-v10" style="left:${pct(limite)}%"></b>` : ''}</div>
-    <ul class="comp-legenda-v10">${partes.map(([k, n, v]) => `<li><i class="${k}"></i>${n}<b>${esc(brl(v))}</b></li>`).join('')}</ul>
-  </section>`;
 }
 
 // ---------- v9.21 (etapa 4): "os investimentos vão bem?" — o quanto a carteira segue a estratégia ----------

@@ -36,6 +36,7 @@ const { conferirNumeros } = await import(R + 'conferencia.js');
 const { virarMes } = await import(R + 'virada.js');
 const { conciliar, categorizar } = await import(R + 'conciliar.js');
 const { cobrancasEmDobro, planilhaFatura } = await import(R + 'extrato.js');
+const { agrupar, cartaoCv, faturasDoCartao, itensDe } = await import(R + 'telaCartao.js');
 const { gerarDemo } = await import(R + 'demo/gerar.js');
 
 const falhas = new Map(); let contas = 0;
@@ -86,16 +87,27 @@ function desenhar({ cf, cart }, hoje, onde) {
   const m = rodarMotor(L.conhecidosNaProjecao(cf)), ctx = contexto(cf, new Date()), n0 = avisos.length;
   faturaBate('Abrir o app', cf, onde, m);
   const op = { github: true, hoje, carteira: cart, ligados: { itau: true, binance: true } };
-  for (const aba of ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais']) for (const abertos of [new Set(), new Set([`detalhes-${aba}`, 'contas-mes', 'cats-mes', 'retro', 'cortar', 'resumo-mes', 'conferir', 'fazer'])]) {
+  for (const aba of ['inicio', 'mes', 'carteira', 'analises', 'mais']) for (const abertos of [new Set(), new Set([`detalhes-${aba}`, 'contas-mes', 'retro', 'cortar', 'resumo-mes', 'conferir', 'fazer'])]) {
     let html = '';
     try { html = htmlTopoCarvao(numerosDoTopo(aba, m, cf, cart, new Date())) + htmlAba(aba, m, cf, { ...op, abertos }); } catch (e) { confere(`a aba ${aba} desenha`, false, `${onde}: ${e.stack.split('\n').slice(0, 2).join(' ')}`); continue; }
     const ruim = html.replace(/<style[\s\S]*?<\/style>/g, '').match(RUIM);
     confere(`a aba ${aba} não mostra NaN/undefined`, !ruim, ruim && `${onde}: …${html.slice(Math.max(0, ruim.index - 90), ruim.index + 30).replace(/\s+/g, ' ')}`);
     confere(`a aba ${aba} não fica indisponível`, !/Não deu para montar/.test(html), onde);
   }
-  for (const mes of [undefined, ...mesesDoSeletor(cf, m).slice(-14)]) for (const aba of ['mes', 'cartao']) {
-    const html = seletorMes(cf, m, mes) + (mes && mes !== cf.periodo ? telaDoMes(aba, mes, m, cf, { github: true, hoje }) : '');
-    confere('o seletor de mês não mostra NaN/undefined', !RUIM.test(html), `${onde} ${aba} ${mes}`);
+  for (const mes of [undefined, ...mesesDoSeletor(cf, m).slice(-14)]) {
+    const html = seletorMes(cf, m, mes) + (mes && mes !== cf.periodo ? telaDoMes(mes, m, cf, { github: true, hoje }) : '');
+    confere('o seletor de mês não mostra NaN/undefined', !RUIM.test(html), `${onde} ${mes}`);
+  }
+  // v14.4: o Cartão em toda fatura (fechada, aberta e futura), por dia, categoria e loja: nada quebrado, e a lista soma a fatura
+  for (const f of faturasDoCartao(m, cf)) {
+    const itens = itensDe(f, m, cf), soma = c2(itens.reduce((s, i) => s - i.valor, 0));
+    if (f.tipo !== 'fechada') confere('a lista do Cartão soma a fatura do mês escolhido', Math.abs(soma - f.valor) < 0.01, `${onde} ${f.ym}: ${soma} × ${f.valor}`);
+    for (const modo of ['dia', 'cat', 'loja']) {
+      const grupos = agrupar(itens, modo, { f, hoje });
+      confere('os grupos do Cartão não perdem item', grupos.reduce((s, g) => s + g.itens.length, 0) === itens.length, `${onde} ${f.ym} ${modo}`);
+      const html = cartaoCv(m, cf, ctx, { github: true, mesVer: f.ym, abertos: new Set(grupos.map(g => `ct|${modo}|${g.k}`)), cartaoSel: { modo, tipo: modo === 'dia' ? 'rec' : '' } }) + cartaoCv(m, cf, ctx, { mesVer: f.ym, cartaoSel: { modo } });
+      const ruim = html.match(RUIM); confere('o Cartão não mostra NaN/undefined', !ruim, ruim && `${onde} ${f.ym} ${modo}: …${html.slice(Math.max(0, ruim.index - 90), ruim.index + 30)}`);
+    }
   }
   confere('nenhum bloco some por erro', avisos.length === n0, `${onde}: ${avisos[n0]}`);
   // nada que já passou aparece como se fosse adiante

@@ -2,31 +2,31 @@
 // Funções puras: recebem os números e devolvem HTML. Cada seção é isolada — se faltar algum
 // dado nesta versão do painel, a seção simplesmente não aparece.
 
-import { brl, brl0, colunas, compacto, esc, icTom, linhas, svgIcone } from './graficos.js';
+import { brl, brl0, compacto, esc, icTom, linhas, svgIcone } from './graficos.js';
 import { contexto, mesDeHoje, proximasContas } from './resumo.js';
-import { htmlComposicaoV10, numerosDoTopo } from './v10.js';
+import { numerosDoTopo } from './v10.js';
 import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
 import { linhasDoPadrao, padroesDoMes } from './padroes.js';
 import { maisCv, mostrarResumoNoHoje, ondeAplicar, planoSalario, resumoDoMes } from './v12.js';
-import { treemap, acoesCv, areaCv, barrasAlvoCv, blocoCv, carrosselCv, CHECK, colunasCv, cartaoCv, codigoAtivo, diaCv, linhaCv, linkCv, listaCv, secaoCv, variacaoCv } from './carvao.js';
+import { treemap, acoesCv, areaCv, blocoCv, carrosselCv, CHECK, colunasCv, cartaoCv, codigoAtivo, diaCv, linhaCv, linkCv, listaCv, secaoCv, variacaoCv } from './carvao.js';
 
 
 import { posicao, reserva } from './carteira.js';
-import { adivinharCategoria, categoriaDoItem, iconeCategoria, nomeCategoria, nomeLoja } from './categorias.js';
+import { categoriaDoItem } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
-import { cobrancasEmDobro, textoDobro, composicaoFatura, dataDaCompra, quandoCompra, resumoSemana } from './extrato.js';
+import { cobrancasEmDobro, resumoSemana, textoDobro } from './extrato.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { conferirNumeros } from './conferencia.js';
 import { gatilhos, textoItem } from './ficha.js';
 import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar } from './liquidez.js';
+import { cartaoCv as cartaoDoMesCv, faturasDoCartao, mesesEntre } from './telaCartao.js';
 import { ABAS_DETALHES, assuntosDetalhes, chaveDetalhes, htmlDetalhesDaAba } from './detalhes.js';
 
 import { pendentesDaVirada } from './virada.js';
 import { paraFazer } from './fazer.js';
-import { cartaoDoMes, deOutros, limiteDoCartao, parecemDeOutros } from './cartao.js';
-import { compraDaRecorrente, valorNoMes } from './fatura.js';
+import { limiteDoCartao } from './cartao.js';
 import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, livreDeVerdade, mesCurto, mesARevisar, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -65,15 +65,6 @@ export function pendentesAteHoje(tl, diaHoje) {
     .flatMap(p => p.eventos.filter(e => e.status !== 'confirmado' && Math.abs(e.valor) >= 0.5).map(e => ({ dia: p.dia, desc: e.desc, valor: e.valor })));
 }
 
-// ---------- Próximas faturas (v6.2): o que já está comprometido no cartão nos próximos meses ----------
-// Vem do painel (compromissosFuturos): parcelas ativas em cada mês, assinaturas que se repetem e compras já feitas
-// para a fatura seguinte (depois do fechamento, em faturaProximoCiclo). O gasto do dia a dia ainda vai somar.
-// v9.30: o número da parcela num mês futuro (o painel manda o "atual" de hoje, que não muda de mês para mês)
-export function parcelaNoMes(p, chave) {
-  const [, tot] = String(p.atual || '').split('/').map(Number);
-  return tot && p.ultimaParcela ? { num: tot - mesesEntre(chave, p.ultimaParcela), tot } : null;
-}
-const mesesEntre = (a, b) => { const [a1, m1] = a.split('-').map(Number), [a2, m2] = b.split('-').map(Number); return (a2 - a1) * 12 + (m2 - m1); };
 // v9.5: Carteira › Ativos — cada investimento é uma linha tocável (abre o ativo: aporte, resgate, dividendo, valor).
 // Substitui a tabela do painel (Ativo · valor · % · Δ), que só dava para ler.
 // v9.9.8: variação = valor de agora × fechamento do mês anterior (o Bruno: "o bom é comparar com o fechamento do mês
@@ -105,54 +96,6 @@ export function variacaoAtivos(cart) {
   const lista = listaAtivos(cart);
   const total = lista.reduce((t, a) => t + (a.valor || 0), 0) || 1;
   return lista.map(a => ({ ...a, pct: (a.valor || 0) / total, var: base ? base.var(a.chave, a.valor || 0) : null }));
-}
-
-function proximasFaturas({ cf }, dados, abertos = new Set(), gh = false) {
-  if (!cf?.meses?.length) return '';
-  const lista = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau')?.parcelamentos || [];
-  // v9.5: a parcela do agente abre o editor (o nome que o painel mostra é o começo do texto do parcelamento)
-  const indiceDe = (nome, valor) => indiceParcelamento(lista, nome, valor);
-  const fpc = dados.faturaProximoCiclo;
-  const venc = (dados.obrigacoesCaixa || []).find(o => /fatura/i.test(`${o.id} ${o.descricao}`))?.dia;
-  const itens = cf.meses.map(m => ({ rotulo: MES3[m.mes - 1], valor: m.total, dica: `${MES3[m.mes - 1]}/${String(m.ano).slice(2)}: ${brl(m.total)} já comprometidos` }));
-  const primeiro = cf.meses[0];
-  const meses = cf.meses.map((m, i) => {
-    const chave = `fatura:${m.chave}`;
-    const compras = fpc?.ciclo === m.chave ? fpc.comprasNovas || [] : [];
-    const ultimo = new Date(m.ano, m.mes, 0).getDate();
-    const pag = new Date(m.ano, m.mes, 1);
-    const parcelas = [...m.ativas].map(p => {
-      const ipD = indiceDe(p.nome, p.valor), orig = ipD >= 0 ? lista[ipD] : null;
-      return { p, data: orig ? orig.dataCompra || dataDaCompra(orig.item, dados.periodo, orig.atual) : '' };
-    }).sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.p.valor - a.p.valor).map(({ p, data }) => {
-      const { num, tot } = parcelaNoMes(p, m.chave) || {};
-      const ultima = p.ultimaParcela === m.chave;
-      const dentro = `<span>${esc(nomeCurto(p.nome))} ${num ? `<small class="suave">${num}/${tot}</small>` : ''}${data ? ` <small class="suave">compra ${esc(quandoCompra(data))}</small>` : ''}${ultima ? ' <small class="selo-ultima">última</small>' : ''}</span><b>${brl(p.valor)}</b>`;
-      const ip = gh ? indiceDe(p.nome, p.valor) : -1;
-      return { data, html: ip >= 0 ? `<li class="tocavel"><button type="button" class="linha-botao" data-parcelamento="${ip}">${dentro}</button></li>` : `<li>${dentro}</li>` };
-    });
-    // v11.12 (o Bruno: "como na planilha, da compra mais recente até as mais antigas"): compras e parcelas juntas, por data
-    const itensMes = [...compras.map(c => ({ data: c.data || '', html: `<li><span class="com-ic">${iconeCategoria(c.cat, 'peq')}${esc(c.descricao)} <small class="suave">${esc(c.data.slice(8, 10))}/${esc(c.data.slice(5, 7))}</small></span><b>${brl(c.valor)}</b></li>` })), ...parcelas]
-      .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-    return `<details class="dobra fatura-mes" data-chave="${chave}"${abertos.has(chave) || i === 0 ? ' open' : ''}>
-      <summary><div><h3>${maiuscula(MESES[m.mes - 1])}${m.ano !== primeiro.ano || i === 0 ? ` <small class="suave">${m.ano}</small>` : ''}</h3>
-        <p class="cartao-sub">fecha ${ultimo}/${String(m.mes).padStart(2, '0')}${venc ? ` · vence ${venc}/${String(pag.getMonth() + 1).padStart(2, '0')}` : ''}</p></div><b class="fatura-total">${brl(m.total)}</b></summary>
-      <ul class="linhas fatura-itens">
-        ${itensMes.map(x => x.html).join('')}
-      </ul>
-      ${(cf.recorrentes || []).length ? `<details class="dobra recorrentes-mes"><summary><span>Recorrentes <small class="suave">${cf.recorrentes.length} · iguais todo mês</small></span><b>${brl(cf.recorrentes.reduce((t, r) => t + (r.media ?? r.valor ?? 0), 0))}</b></summary>
-        <ul class="linhas fatura-itens">${[...cf.recorrentes].sort((a, b) => (b.dia || 0) - (a.dia || 0)).map(r => `<li><span>${esc(nomeCurto(r.cat || r.nome || 'Recorrente'))} <small class="suave">${r.dia ? `dia ${r.dia}` : ''}</small></span><b>${brl(r.media ?? r.valor ?? 0)}</b></li>`).join('')}</ul>
-        <p class="nota">Para mudar ou cancelar: <b>Recorrentes no cartão</b>, logo abaixo.</p></details>` : ''}
-      ${m.queEncerraram?.length ? `<p class="nota">${m.queEncerraram.length === 1 ? 'Uma parcela termina' : `${m.queEncerraram.length} parcelas terminam`} nesta fatura.</p>` : ''}
-    </details>`;
-  }).join('');
-  return `<section class="cartao hero">
-    <p class="rotulo">Próximas faturas · já comprometido</p>
-    <p class="hero-valor">${brl(primeiro.total)}</p>
-    <p class="hero-sub">na fatura de <b>${MESES[primeiro.mes - 1]}</b>: parcelas, assinaturas${fpc?.ciclo === primeiro.chave && fpc.comprasNovas?.length ? ' e compras já feitas' : ''}. O gasto do dia a dia ainda vai somar.</p>
-    ${itens.length > 1 ? `<div class="hero-grafico">${colunas(itens, { altura: 150, rotularValores: [0, itens.length - 1] })}</div>` : ''}
-  </section>
-  <section class="cartao faturas-lista">${meses}</section>`;
 }
 
 // ---------- v7: Caixa › Contas — todas as contas do mês, editáveis no celular de quem publica ----------
@@ -237,7 +180,7 @@ function botoesContas(ctx, gh, onde) {
 // ---------- as sub-abas de cada aba ----------
 export const SUBABAS = {
   mes: [['geral', 'Visão geral'], ['agenda', 'Agenda'], ['contas', 'Contas'], ['meses', '12 meses']],
-  cartao: [['fatura', 'Fatura'], ['gastos', 'Gastos'], ['parcelas', 'Parcelas']],
+  cartao: [['fatura', 'Fatura'], ['gastos', 'Por categoria'], ['parcelas', 'Recorrentes']],
   carteira: [['visao', 'Visão'], ['aloc', 'Alocação'], ['ativos', 'Ativos'], ['renda', 'Renda'], ['futuro', 'Evolução']],
   analises: [['saude', 'Saúde'], ['mercado', 'Mercado'], ['historico', 'Histórico'], ['conferir', 'Conferir']],
 };
@@ -611,10 +554,13 @@ export function htmlAba(aba, m, dados, opcoes = {}) {
   if (!TELAS_CV[aba]) return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
   // v12.7: Mês, Patrimônio e Plano têm a chave "Resumo · Detalhes" no topo; o Detalhes é só daquela aba (detalhes.js)
   if (!ABAS_DETALHES.includes(aba)) return TELAS_CV[aba](m, dados, ctx, opcoes);
-  const assuntos = assuntosDetalhes(m, dados, opcoes.carteira, { github: !!opcoes.github }).filter(a => a.aba === aba);
-  if (!assuntos.length) return TELAS_CV[aba](m, dados, ctx, opcoes);
-  const det = !!opcoes.abertos?.has(`detalhes-${aba}`);
-  return chaveDetalhes(aba, det) + (det ? htmlDetalhesDaAba(aba, assuntos, opcoes.abertos) : TELAS_CV[aba](m, dados, ctx, opcoes));
+  // v14.4: no Mês a chave tem também o Cartão. Com outro mês escolhido (opcoes.mesVer) o Resumo e o Cartão mostram aquele mês
+  const assuntos = assuntosDetalhes(m, dados, opcoes.carteira).filter(a => a.aba === aba), mes = aba === 'mes';
+  if (!assuntos.length && !mes) return TELAS_CV[aba](m, dados, ctx, opcoes);
+  const vista = mes && opcoes.abertos?.has('cartao-mes') ? 'cartao' : assuntos.length && !opcoes.mesVer && opcoes.abertos?.has(`detalhes-${aba}`) ? 'detalhes' : 'resumo';
+  return chaveDetalhes(aba, vista, ['resumo', ...(mes ? ['cartao'] : []), ...(assuntos.length ? ['detalhes'] : [])])
+    + (vista === 'cartao' ? cartaoDoMesCv(m, dados, ctx, opcoes) : vista === 'detalhes' ? htmlDetalhesDaAba(aba, assuntos, opcoes.abertos)
+      : mes && opcoes.mesVer ? telaDoMes(opcoes.mesVer, m, dados, opcoes) : TELAS_CV[aba](m, dados, ctx, opcoes));
 }
 
  // o bloco "steps" do painel, trocado por roteiroCarteira
@@ -629,7 +575,6 @@ const semanaDe = iso => DIAS_SEM[new Date(`${iso}T12:00:00`).getDay()];
 const tomTile = tom => `<span class="ic-tile tom-${tom}">${tom === 'ideia' ? svg(ICONE_IDEIA) : icTom(tom)}</span>`;
 const tile = d => `<span class="ic-tile">${svg(d)}</span>`;
 const PAGAVEIS = ['receitas', 'despesasFixas', 'despesasVariaveis', 'obrigacoesCaixa'];
-const ABRIR_FATURA = { compra: 'data-compra', compraFatura: 'data-compra-fatura', parcelamento: 'data-parcelamento', assinatura: 'data-assinatura' };
 // A folha de detalhe de um cartão (só leitura, serve à Rafael também): o conteúdo vai num <template> ao lado do
 // cartão e o toque (data-detalhe) abre ele numa folha. Quem publica continua com as folhas que gravam onde já existiam.
 const detalheCv = (id, titulo, corpo) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2>${corpo}</template>`;
@@ -715,91 +660,6 @@ function investimentosCv(m, dados, ctx, o) {
   return partes.join('');
 }
 
-// v14.1: a observação da compra diz que outra pessoa paga e ninguém marcou
-const avisoDeOutros = dados => {
-  const l = parecemDeOutros(dados), quem = [...new Set(l.map(x => x.pessoa))].join(' e ');
-  return `<button type="button" class="aviso11" data-marcar-outros><span><b>${l.length === 1 ? `${esc(nomeLoja(l[0].descricao))}: ${esc(quem)} paga?` : `${l.length} compras que ${esc(quem)} ${quem.includes(' e ') ? 'pagam' : 'paga'}?`}</b><small>pela sua observação · marcando, saem da sua meta e entram em "a receber"</small></span><em>Marcar</em></button>`;
-};
-function cartaoTelaCv(m, dados, ctx, o) {
-  const gh = !!o.github, c = m.c || {};
-  const limite = limiteDoCartao(dados);
-  const partes = ['<span id="v10-cartao-fatura"></span>'], modelos = [];
-  const itens = composicaoFatura(dados).grupos.filter(g => g.k === 'compra' || g.k === 'fatura').flatMap(g => g.itens)
-    .sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-  const linhaCompra = (i, editar) => {
-    const [k, v] = Object.entries(i.abrir || {})[0] || [];
-    return linhaCv({
-      icone: iconeCategoria(i.categoria || 'Others', 'peq'), titulo: i.descricao,
-      sub: esc([i.data ? ddmm(i.data) : '', i.categoria ? nomeCategoria(i.categoria) : ''].filter(Boolean).join(' · ')),
-      valor: `${i.valor > 0 ? '−' : ''}${esc(brl(Math.abs(i.valor)))}`, valorSub: i.valor > 0 ? 'estorno' : '',
-      attr: editar && gh && ABRIR_FATURA[k] ? `${ABRIR_FATURA[k]}="${esc(v)}"` : '',
-    });
-  };
-  // v9.27: as próximas faturas (o que já está comprometido) — a aberta saiu do carrossel: o topo já mostra o valor e o
-  // vencimento, e a composição e as compras vêm logo abaixo (pedido do Bruno: estava duplicado)
-  const futuras = (m.cf?.meses || []).slice(0, 6);
-  futuras.forEach((f, i) => modelos.push(detalheCv(`det-fatura-${i + 1}`, `Fatura de ${MESES[f.mes - 1]} ${f.ano}`,
-    // v11.6 (pedido do Bruno): as compras que já caem nesta fatura e as recorrentes uma por uma, como nas telas antigas
-    // v11.12 (o Bruno: "da compra mais recente até as mais antigas, como na planilha"): compras e parcelas juntas, por data
-    `<p class="cv-resumo"><b>${esc(brl(f.total))}</b> já comprometido</p>${listaCv([
-      ...[...(dados.faturaProximoCiclo?.ciclo === f.chave ? dados.faturaProximoCiclo.comprasNovas || [] : []).map(cp => ({ data: cp.data || '', html: linhaCv({ icone: iconeCategoria(cp.cat || 'Others', 'peq'), titulo: nomeLoja(cp.descricao), sub: esc(`compra ${String(cp.data || '').slice(8, 10)}/${String(cp.data || '').slice(5, 7)}`), valor: esc(brl(cp.valor)) }) })),
-        ...f.ativas.map(pc => { const d = dataDaParcela(dados, pc.nome, pc.valor); return { data: d, html: linhaCv({ titulo: nomeLoja(nomeCurto(pc.nome)), sub: esc([(n => (n ? `parcela ${n.num}/${n.tot}${n.num === n.tot ? ' · última' : ''}` : pc.atual ? `parcela ${pc.atual}` : ''))(parcelaNoMes(pc, f.chave)), d ? `compra ${quandoCompra(d)}` : ''].filter(Boolean).join(' · ')), valor: esc(brl(pc.valor)) }) }; })]
-        .sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(x => x.html),
-      ...[...(m.cf.recorrentes || [])].sort((a, b) => (b.dia || 0) - (a.dia || 0)).map(r => linhaCv({ titulo: nomeCurto(r.cat || r.nome || 'Recorrente'), sub: esc(`todo mês${r.dia ? ` · dia ${r.dia}` : ''}`), valor: esc(brl(r.media ?? r.valor ?? 0)) })),
-    ])}`)));
-  // v11.22: a mesma compra duas vezes na fatura aberta (cobrada ou lançada em dobro) — tocar mostra as duas, que abrem o editor
-  const dobro = ctx.mesPassou ? [] : cobrancasEmDobro(dados);
-  if (dobro.length) {
-    partes.push(`<button type="button" class="aviso11" data-detalhe="det-dobro"><span><b>${dobro.length === 1 ? `${esc(nomeCurto(dobro[0].descricao))} pode estar em dobro` : `${dobro.length} compras podem estar em dobro`}</b><small>${dobro.length === 1 ? `${esc(textoDobro(dobro[0]))} — ` : ''}confira na fatura do Itaú: se foi cobrada uma vez só, apague ${dobro.every(x => x.pendente) ? 'a provisória' : 'a repetida'}</small></span><em>Ver</em></button>`);
-    modelos.push(detalheCv('det-dobro', 'Pode estar em dobro', listaCv(dobro.flatMap(x => x.itens.map(i => linhaCompra(i, true))))));
-  }
-  if (gh && !ctx.mesPassou && parecemDeOutros(dados).length) partes.push(avisoDeOutros(dados));
-  partes.push(secao(() => htmlComposicaoV10({ c, limite })));
-  // v14.1: o que outra pessoa paga nesta fatura (cartao.js)
-  const outros = deOutros(dados), aReceber = (dados.entradasFuturasApp || []).filter(e => e.faturaDe === dados.periodo);
-  if (outros.length) partes.push(blocoCv(listaCv([...new Set(outros.map(x => x.pessoa))].map(p => {
-    const e = aReceber.find(x => x.quemPaga === p), total = outros.filter(x => x.pessoa === p).reduce((s, x) => s + x.valor, 0);
-    return linhaCv({ titulo: `${p} paga`, sub: esc(`fora da sua meta · ${e ? `${Math.abs(e.valor - total) > 0.004 ? `faltam ${brl(e.valor)}, ` : ''}a receber até ${pad(e.dia)}/${e.mes.slice(5)}` : 'já recebido'}`), valor: esc(brl(total)), attr: gh && e ? `data-entrada-futura="${esc(e.id)}"` : '' });
-  }))));
-  const faturas = futuras.map((f, i) => cartaoCv({
-    codigo: maiuscula(MESES[f.mes - 1]), nome: String(f.ano), valor: esc(brl(f.total)), classe: 'fatura', destaque: i === 0, attr: `data-detalhe="det-fatura-${i + 1}"`,
-    rodape: `<span>já comprometido · ${f.ativas.length} ${f.ativas.length === 1 ? 'parcela' : 'parcelas'}</span>`,
-  }));
-  if (faturas.length) partes.push(secaoCv('Próximas faturas', { link: linkCv('Planilha', 'data-planilha-fatura') }), carrosselCv(faturas, 'Próximas faturas'));
-  // compras: as mais novas, cada uma abre o editor (quem publica)
-  if (itens.length) partes.push(secaoCv('Compras', { contagem: itens.length, link: linkCv('Ver todas', 'data-extrato-abrir') }), blocoCv(listaCv(itens.slice(0, 4).map(i => linhaCompra(i, true)))));
-  // por categoria, com o orçamento como o traço do alvo
-  const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
-  const cats = (it?.categorias || []).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
-  if (cats.length) {
-    let orc = [];
-    try { orc = orcamentoDoMes(dados, ctx); } catch { /* sem orçamento */ }
-    const todas = o.abertos?.has('cats-mes');
-    const compras = comprasDaFatura(dados);
-    const linhas = cats.slice(0, todas ? cats.length : 5).map((x, i) => {
-      const ob = orc.find(z => z.cat === x.cat || z.nome === nomeCategoria(x.cat));
-      modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-catc-${i}`, gh, compras));
-      return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, detalhe: `det-catc-${i}`,
-        tom: ob ? (ob.pct >= 1 ? 'ruim' : ob.pct >= 0.8 ? 'atencao' : '') : '',
-        nota: ob ? (ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}${comPix(ob)}` : `orçamento ${brl(ob.limite)} · sobram ${brl(ob.sobra)}${comPix(ob)}`) : '' };
-    });
-    partes.push(secaoCv('Por categoria', { id: 'v10-cartao-gastos', contagem: cats.length, link: gh ? linkCv('Orçamento', 'data-orcamento') : '' }),
-      blocoCv(`${barrasAlvoCv(linhas)}${cats.length > 5 && !todas ? linkCv(`Ver todas (${cats.length})`, 'data-abrir="cats-mes"') : ''}${orc.length ? '<p class="cv-legenda"><i></i>gasto<em></em>orçamento</p>' : ''}`));
-  }
-  // recorrentes
-  // v11.12 (T3): todas aqui, editáveis (antes só 3, e o "ver todas" ia para o Tudo do painel, onde não dava para mudar o valor)
-  const rec = (it?.assinaturas || []).map((a, i) => ({ ...a, i })).sort((x, y) => (y.dia ?? 0) - (x.dia ?? 0));
-  if (rec.length || gh) {
-    const total = rec.reduce((s, a) => s + a.valor, 0), doMes = a => compraDaRecorrente(it, a)?.valor ?? valorNoMes(a, dados.periodo);
-    partes.push(secaoCv('Recorrentes', { id: 'v10-cartao-parcelas', contagem: rec.length || null, link: rec.length ? linkCv('Revisar', 'data-revisar-assinaturas') : gh ? linkCv('Adicionar', 'data-nova-recorrente') : '' }),
-      blocoCv(`${rec.length ? `<p class="cv-resumo"><b>${esc(brl(total))}</b> por mês · ${esc(brl(total * 12))} por ano</p>` : '<p class="cv-nota">Nenhuma cobrança recorrente.</p>'}
-        ${listaCv(rec.map(a => linhaCv({ icone: iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq'), titulo: a.nome, sub: `dia ${esc(a.dia ?? '?')}${a.foraDoMes === dados.periodo ? ' · fora deste mês' : doMes(a) !== a.valor ? ` · ${esc(brl(doMes(a)))} nesta fatura` : ''}`, valor: esc(brl(a.valor)), attr: gh ? `data-assinatura="${a.i}"` : '' })))}
-        ${gh ? `<p class="cv-nota">Toque numa recorrente para mudar o valor ou cancelar. ${linkCv('+ Nova recorrente', 'data-nova-recorrente')}</p>` : ''}`));
-  }
-  partes.push(...modelos);
-  return partes.join('');
-}
-
 // v11.1: as contas daqui em diante (com Paguei/Recebi), os botões de lançar e o extrato — do Caixa e do Mês
 function contasCv(m, dados, ctx, o) {
   const gh = !!o.github, partes = [];
@@ -851,7 +711,7 @@ function mesesCv(m, modelos) {
 
 // ---------- v11.1 (Repaginação 360, Meia-noite): o Mês — Caixa e Cartão juntos ----------
 // Em cima, o aviso do cheque especial (descasamento); depois a vista (Calendário, Linha, 12 meses), os três baldes do
-// mês e os filtros (Próximos, Cartão, Categorias, Conta). Vista e filtro são rádios (o CSS mostra o painel escolhido, sem
+// mês e os filtros (Próximos e Conta). Vista e filtro são rádios (o CSS mostra o painel escolhido, sem
 // JS); a escolha fica em o.mesSel para sobreviver ao redesenho (app.js guarda no change). As peças de antes entram como
 // estão: as contas com Paguei/Recebi, a tela do Cartão inteira (faturas, compras com edição, recorrentes), os 12 meses.
 const k1 = v => `${v < 0 ? '−' : ''}${(Math.abs(v) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: Math.abs(v) < 10000 ? 1 : 0 })}k`;
@@ -907,29 +767,9 @@ function mesCv(m, dados, ctx, o) {
       return linhaCv({ icone: tomTile(p.tom), titulo: p.titulo, sub: esc(p.texto), attr: `data-detalhe="det-pad-${i}"` });
     }))}${pads.length > 4 && !todos ? linkCv(`Ver todos (${pads.length})`, 'data-abrir="padroes-mes"') : ''}<p class="cv-legenda">comparando com os seus meses fechados · atualiza sozinho</p>`));
   }
-  // 4. os filtros: Próximos (contas com Paguei), Cartão (a tela do cartão inteira), Categorias (no ritmo), Conta
-  let orc = [];
-  try { orc = orcamentoDoMes(dados, ctx); } catch { /* sem orçamento */ }
-  const it = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
-  const cats = (it?.categorias || []).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor);
-  const compras = cats.length ? comprasDaFatura(dados) : [];
-  const linhasCat = cats.map((x, i) => {
-    const ob = orc.find(z => z.cat === x.cat || z.nome === nomeCategoria(x.cat));
-    const tom = !ob ? '' : ob.pct >= 1 ? 'ruim' : ob.ritmo > ob.limite ? 'atencao' : '';
-    modelos.push(detalheCategoria(dados, x.cat, x.valor, `det-cat-${i}`, !!o.github, compras));
-    return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, tom, detalhe: `det-cat-${i}`,
-      nota: !ob ? '' : ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}${comPix(ob)}` : ob.ritmo > ob.limite ? `vai passar: no ritmo fecha em ${brl(ob.ritmo)} (orçamento ${brl(ob.limite)}${comPix(ob)})` : `no ritmo · sobram ${brl(ob.sobra)}${comPix(ob)}` };
-  });
-  const k = cartaoDoMes(c, dados);
-  const resumoCartao = blocoCv(listaCv([
-    linhaCv({ titulo: 'Fatura até agora', sub: dados.calendario?.faturaCartao ? `vence dia ${dados.calendario.faturaCartao}` : '', valor: esc(brl(k.fatura)) }),
-    k.ritmo ? linhaCv({ titulo: 'No ritmo de hoje', sub: k.limite && k.ritmo > k.limite ? `passa ${esc(brl(k.ritmo - k.limite))} da meta de ${esc(brl(k.limite))}` : 'dentro da meta', valor: `<span class="${k.limite && k.ritmo > k.limite ? 'cai' : ''}">${esc(brl(k.ritmo))}</span>` }) : '',
-    k.limite ? linhaCv({ titulo: k.passou ? 'Passou da meta' : 'Cabe ainda', sub: k.porDia ? `${esc(brl(k.porDia))} por dia até o fechamento` : '', valor: esc(brl(k.passou || k.cabe)) }) : '',
-  ].filter(Boolean)));
-  partes.push(`<section class="mes11-filtros"><div class="chips11" role="radiogroup" aria-label="Mostrar">${radio('mes-filtro', 'prox', 'Próximos', 'prox')}${radio('mes-filtro', 'cartao', 'Cartão', 'prox')}${cats.length ? radio('mes-filtro', 'cat', 'Categorias', 'prox') : ''}${radio('mes-filtro', 'conta', 'Conta', 'prox')}</div>
+  // 4. os filtros: Próximos (contas com Paguei) e Conta. O Cartão e as Categorias viraram a vista Cartão (v14.4)
+  partes.push(`<section class="mes11-filtros"><div class="chips11" role="radiogroup" aria-label="Mostrar">${radio('mes-filtro', 'prox', 'Próximos', 'prox')}${radio('mes-filtro', 'conta', 'Conta', 'prox')}</div>
     <div class="mf11 mf11-prox">${contasCv(m, dados, ctx, o).join('')}</div>
-    <div class="mf11 mf11-cartao">${resumoCartao}${secao(() => cartaoTelaCv(m, dados, ctx, o))}</div>
-    <div class="mf11 mf11-cat">${blocoCv(`${barrasAlvoCv(linhasCat)}${orc.length ? '<p class="cv-legenda"><i></i>gasto<em></em>orçamento · a cor avisa antes: no ritmo, vai passar, passou</p>' : '<p class="cv-nota">Sem orçamento por categoria — defina em menu › Orçamento para o app avisar antes de passar.</p>'}`)}</div>
     <div class="mf11 mf11-conta"><span id="v10-mes-contas"></span>${secao(() => contasDoMes(dados, ctx, o, m))}</div></section>`);
   partes.push(...modelos);
   return partes.join('');
@@ -939,8 +779,6 @@ function mesCv(m, dados, ctx, o) {
 // O mapa (cada classe do tamanho do que vale, acima ou abaixo do alvo; tocar abre a gaveta com os ativos dela), o que
 // mudou no mês em degraus, o futuro com o marco do 13º/PPR (liga e desliga, sem JS), a renda e o aviso do come-cotas. O
 // resto da Carteira de antes (seus ativos, próximo passo, projeção de cada ativo, metas, movimentar) vem logo depois.
-// v12.8: o orçamento soma o Pix da categoria; sem dizer, "R$ 232 de R$ 250" aparecia como estourado
-const comPix = ob => (ob.pix > 0 ? `, contando ${brl(ob.pix)} no Pix` : '');
 const pct1v = v => `${String(Math.round(v * 10) / 10).replace('.', ',')}%`;
 function patrimonioCv(m, dados, ctx, o) {
   const cart = o.carteira;
@@ -1247,8 +1085,8 @@ function fechadosCv(dados) {
     { formato: v => compacto(v), rotulo: 'Sobra de cada mês fechado' });
 }
 
-// v11.1–11.3: as telas da Meia-noite (o Cartão mora no Mês; a tela dele só abre por fora, como antes)
-export const TELAS_CV = { mes: mesCv, cartao: cartaoTelaCv, carteira: patrimonioCv, analises: planoCv };
+// v11.1–11.3: as telas da Meia-noite (o Cartão é uma vista do Mês: telaCartao.js)
+export const TELAS_CV = { mes: mesCv, carteira: patrimonioCv, analises: planoCv };
 
 
 // ---------- v9.11: seletor de mês (Caixa e Cartão; o Início fica sempre em hoje) ----------
@@ -1273,21 +1111,13 @@ export function seletorMes(dados, m, mesVer) {
   </div>${mesVer ? '<button type="button" class="link sm-hoje" data-mes-ver="">Voltar para o mês aberto</button>' : ''}`;
 }
 
-export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
+export function telaDoMes(mes, m, dados, opcoes = {}) {
   const gh = !!opcoes.github, nome = nomeMes(mes);
   if (mes < dados.periodo) {
     const f = (dados.mesesFechados || []).find(x => x.periodo === mes);
     if (!f) return `<section class="cartao"><p class="cartao-sub">${esc(nome)} não está no histórico deste painel.</p></section>`;
     const r = f.resultado || {};
     const corrigir = gh ? `<button type="button" class="botao-sec" data-mes-fechado="${esc(mes)}">Corrigir este mês</button>` : '';
-    if (aba === 'cartao') {
-      const compras = f.lancamentosApp || [];
-      return `<section class="cartao hero"><p class="rotulo">Fatura do Itaú · ${esc(nome)}</p>
-        <p class="hero-valor">${Number.isFinite(f.itau) ? brl(f.itau) : '—'}</p>
-        <p class="hero-sub">Mês fechado${f.editadoApp ? ' · corrigido no app' : ''}. O detalhe por categoria fica em Cartão › Gastos (histórico).</p>${corrigir}</section>
-        ${compras.length ? `<section class="cartao"><div class="cartao-topo"><h2>Lançadas pelo app</h2></div>
-          <ul class="linhas">${compras.map(c => `<li><span class="com-ic">${iconeCategoria(c.cat || 'Others', 'peq')}${esc(c.descricao)} <small class="suave">${esc(String(c.data).slice(8, 10))}/${esc(String(c.data).slice(5, 7))}</small></span><b>${brl(c.valor)}</b></li>`).join('')}</ul></section>` : ''}`;
-    }
     return `<section class="cartao hero"><p class="rotulo">Sobra de ${esc(nome)}</p>
       <p class="hero-valor${(r.saldo ?? 0) < 0 ? ' ruim' : ''}">${brl(r.saldo ?? 0)}</p>
       <p class="hero-sub">Mês fechado${f.fechadoEm ? ` em ${esc(f.fechadoEm.split('-').reverse().join('/'))}` : ''}${f.editadoApp ? ' · corrigido no app' : ''}.</p>${corrigir}</section>
@@ -1297,15 +1127,10 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
       </ul>${f.notas ? `<details class="dobra"><summary><span>Anotação do mês</span></summary><p class="nota">${esc(f.notas)}</p></details>` : ''}</section>`;
   }
   // futuro
-  if (aba === 'cartao') {
-    const cf = m?.cf && { ...m.cf, meses: (m.cf.meses || []).filter(x => x.chave === mes) };
-    return (cf?.meses.length ? proximasFaturas({ cf }, dados, new Set([`fatura:${mes}`]), gh) : `<section class="cartao"><p class="cartao-sub">Nada comprometido ainda na fatura de ${esc(nome)}.</p></section>`)
-      + '<p class="nota">Compras novas entram na fatura do mês em que você comprar; parcelas e recorrentes já aparecem aqui. Toque numa parcela para mudar.</p>';
-  }
   const i = mesesEntre(dados.periodo, mes) - 1;
   const x = m?.p12?.meses?.length ? resumoMeses(m.p12.meses)[i] : null;
   if (!x) return `<section class="cartao"><p class="cartao-sub">A projeção do painel não chega a ${esc(nome)}.</p></section>`;
-  const conhecidos = dados.valoresConhecidos || [];
+  const conhecidos = dados.valoresConhecidos || [], fatura = faturasDoCartao(m, dados).find(f => f.ym === mes);
   const itemDe = desc => {
     for (const lista of ['despesasFixas', 'receitas', 'obrigacoesCaixa']) {
       const it = (dados[lista] || []).find(y => y.descricao === desc);
@@ -1338,47 +1163,5 @@ export function telaDoMes(aba, mes, m, dados, opcoes = {}) {
   <section class="cartao"><div class="cartao-topo"><h2>O que entra e o que sai</h2></div>
     <p class="cartao-sub">${gh ? 'Contas que se repetem: toque para mudar o valor só deste mês.' : 'Previsto para o mês.'}</p>
     <ul class="recorrentes lista-rec">${evs}${foraDoMotor.map(e => `<li class="rec-linha"><span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>lançada no app · entra quando o mês abrir</small></span><b class="bom">+${brl(e.valor)}</b></li>`).join('')}</ul>
-  </section>${cartaoDoMesFuturo(m, dados, mes, nome, gh)}`;
-}
-
-// v11.12 (o Bruno: "gastei ~R$ 1.250 de supermercado: tocar na categoria e ver exatamente onde"): a gaveta de uma
-// categoria do cartão com cada compra, parcela e recorrente dela; o que o Claude registrou só como total fecha a conta
-// v11.19 (A1): `compras` = os itens da fatura, calculados uma vez por desenho (antes cada categoria refazia a fatura inteira)
-function detalheCategoria(dados, cat, total, id, gh, compras = comprasDaFatura(dados)) {
-  const nome = nomeCategoria(cat);
-  const itens = compras.filter(i => i.categoria === nome).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-  const soma = itens.reduce((s, i) => s - i.valor, 0), resto = Math.round((total - soma) * 100) / 100;
-  const linhas = itens.map(i => { const [k, v] = Object.entries(i.abrir || {})[0] || []; return linhaCv({ titulo: i.descricao, sub: esc([i.data && !/^parcela/.test(i.detalhe || '') ? `${i.data.slice(8, 10)}/${i.data.slice(5, 7)}` : '', i.detalhe].filter(Boolean).join(' · ')),
-    valor: `${i.valor > 0 ? '−' : ''}${esc(brl(Math.abs(i.valor)))}`, attr: gh && ABRIR_FATURA[k] ? `${ABRIR_FATURA[k]}="${esc(v)}"` : '' }); });
-  return detalheCv(id, nome, `<p class="cv-resumo"><b>${esc(brl(total))}</b> no cartão este mês${itens.length ? ` · ${itens.length} ${itens.length === 1 ? 'lançamento' : 'lançamentos'}` : ''}</p>
-    ${linhas.length ? listaCv(linhas) : ''}${resto > 0.01 ? `<p class="cv-nota">${esc(brl(resto))} o Claude registrou só como total, sem cada compra (vem assim da fatura do Itaú).</p>` : ''}${!linhas.length && resto <= 0.01 ? '<p class="cv-nota">Nenhuma compra nesta categoria.</p>' : ''}${gh && linhas.length ? '<p class="cv-nota">Toque numa compra para corrigir.</p>' : ''}`);
-}
-
-const comprasDaFatura = dados => composicaoFatura(dados).grupos.flatMap(g => g.itens);
-
-// a data da compra de uma parcela do painel (o nome dela é o começo do texto do parcelamento guardado)
-// v11.20: duas compras com o mesmo nome (as duas da Samsung): o valor da parcela decide qual é — antes valia sempre a primeira
-function indiceParcelamento(lista, nome, valor) {
-  const base = String(nome || '').replace(/\s*—\s*parcela.*$/i, '');
-  const cands = lista.map((x, i) => [x, i]).filter(([x]) => String(x.item || '').startsWith(base));
-  if (cands.length > 1 && Number.isFinite(valor)) {
-    const v = Number(valor).toFixed(2).replace('.', ',');
-    const certo = cands.find(([x]) => (Number.isFinite(x.valor) ? Math.abs(x.valor - valor) < 0.005 : String(x.item).replace(/\./g, '').includes(v)));
-    if (certo) return certo[1];
-  }
-  return cands.length ? cands[0][1] : -1;
-}
-function dataDaParcela(dados, nome, valor) {
-  const lista = (dados.despesasVariaveis || []).find(x => x.id === 'var-itau')?.parcelamentos || [];
-  const p = lista[indiceParcelamento(lista, nome, valor)];
-  return p ? p.dataCompra || dataDaCompra(p.item, dados.periodo, p.atual) : '';
-}
-
-// v11.12 (o Bruno: "seleciono dezembro, que é projeção, cadê as informações do cartão?"): o mês que vem no Mês também mostra
-// a fatura dele — compras já feitas (depois do fechamento), parcelas e recorrentes — com o mesmo desenho das próximas faturas
-function cartaoDoMesFuturo(m, dados, mes, nome, gh) {
-  const cf = m?.cf && { ...m.cf, meses: (m.cf.meses || []).filter(x => x.chave === mes) };
-  if (!cf?.meses?.length) return `<section class="cartao"><div class="cartao-topo"><h2>Cartão</h2></div><p class="cartao-sub">Nada comprometido ainda na fatura de ${esc(nome)}.</p></section>`;
-  return `<div class="cartao-topo" style="margin-top:18px"><h2>Cartão · fatura de ${esc(nome)}</h2></div>${proximasFaturas({ cf }, dados, new Set([`fatura:${mes}`]), gh)}
-    <p class="nota">Compras novas entram na fatura do mês em que você comprar; o gasto do dia a dia ainda vai somar.</p>`;
+  </section>${fatura ? blocoCv(listaCv([linhaCv({ titulo: `Fatura de ${nome.toLowerCase()}`, sub: 'o que já está comprometido no cartão', valor: esc(brl(fatura.valor)), attr: 'data-ver-cartao' })])) : ''}`;
 }

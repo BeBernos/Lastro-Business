@@ -30,7 +30,7 @@ html.lastro{
 .lastro :is(.conta-valor,.pn-dia-v b,.linhas b,.tile-valor,.mini-valor,.hero-valor,.pn-grande,.legenda b,.bh-topo b,.rec-linha b,.mam-linha b){font-variant-numeric:tabular-nums}
 
 /* ===== tipografia ===== */
-.lastro :is(.topo h1,.hero-valor,.folha h2,.cartao h2,.cartao h3,.mini-valor,.tile-valor,.pn-grande,.score-anel b,.est-valor,.tela h1,.fatura-mes h3,.mercado-topo b){font-family:var(--display);font-optical-sizing:auto}
+.lastro :is(.topo h1,.hero-valor,.folha h2,.cartao h2,.cartao h3,.mini-valor,.tile-valor,.pn-grande,.score-anel b,.est-valor,.tela h1,.mercado-topo b){font-family:var(--display);font-optical-sizing:auto}
 .lastro .cartao h2{font-size:18px;font-weight:650;letter-spacing:-.012em}
 .lastro .cartao h3{font-size:17.5px;font-weight:650;letter-spacing:-.01em;line-height:1.25}
 .lastro .cartao-topo{margin-bottom:6px;align-items:center}
@@ -106,7 +106,7 @@ html.lastro{
 .lastro .dia.hoje span{color:var(--on-accent);opacity:.85}
 
 .lastro .conta-pagar{background:transparent;border-color:color-mix(in srgb, var(--accent-ink) 34%, transparent);font-weight:680;min-height:32px;padding:5px 14px}
-.lastro :is(.linhas li,.alertas li,.pn-alerta,.recorrentes li,.roteiro li,.pn-tab-l,.pn-dobra,.mam-linha,.fatura-mes,.historico-app li,.pn-ordem){border-top-color:var(--line)}
+.lastro :is(.linhas li,.alertas li,.pn-alerta,.recorrentes li,.roteiro li,.pn-tab-l,.pn-dobra,.mam-linha,.historico-app li,.pn-ordem){border-top-color:var(--line)}
 
 .lastro .rec-linha{padding:11px 0}
 .lastro .cat-ic{box-shadow:0 0 0 3px color-mix(in srgb, var(--cat) 18%, transparent)}
@@ -291,14 +291,8 @@ html.lastro{
 /* v9.5: "o valor novo vale para" e campos lado a lado */
 .duas-colunas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .duas-colunas > div{min-width:0}
-.lastro .fatura-itens li.tocavel{padding:0}
-.lastro .linha-botao{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:inherit;padding:8px 0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.lastro .linha-botao:active{opacity:.7}
 
 /* v9.5: orçamento enxuto */
-.lastro .recorrentes-mes{margin-top:6px}
-.lastro .recorrentes-mes summary{display:flex;align-items:center;gap:8px}
-.lastro .recorrentes-mes summary > span{flex:1;min-width:0}
 .lastro .ruim-txt{color:var(--ruim-txt)}
 .lastro .acoes-ativo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .lastro .acoes-ativo .btn{margin:0}
@@ -619,20 +613,6 @@ html.lastro #formLanc #lColar { align-self: center; margin-top: 12px; color: var
 html.lastro #folha .sms-caixa { background: var(--cv-campo); border: 1px solid rgba(var(--cv-ambar-rgb), .25); border-radius: 18px; }
 
 /* v9.20 (etapa 3): o Cartão numa leitura só — composição, ritmo e títulos de seção */
-html.lastro .comp-v10 { background: var(--v10-bloco); border: 1px solid var(--v10-linha); border-radius: 22px; padding: 16px 15px 14px; margin-bottom: 12px; }
-html.lastro .comp-barra-v10 { position: relative; display: flex; gap: 3px; height: 12px; }
-html.lastro .comp-barra-v10 > i { display: block; height: 100%; border-radius: 6px; min-width: 3px; }
-html.lastro .comp-v10 .p1 { background: var(--cv-num3); }
-html.lastro .comp-v10 .p2 { background: var(--cv-brasa); }
-html.lastro .comp-v10 .p3 { background: var(--cv-ambar); }
-html.lastro .comp-v10 .livre { background: rgba(var(--cv-creme-rgb), .1); }
-html.lastro .marca-v10 { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--v10-tx); border-radius: 2px; }
-html.lastro .comp-legenda-v10 { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); /* v12.3: letra grande ou tela estreita = 2 colunas, sem rolar para o lado */ gap: 10px 12px; }
-html.lastro .comp-legenda-v10 li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 7px; font-size: 12.5px; color: var(--v10-tx2); white-space: nowrap; }
-html.lastro .comp-legenda-v10 li.cai { grid-column: 1 / -1; }
-html.lastro .comp-legenda-v10 li > i { flex: none; width: 9px; height: 9px; border-radius: 3px; }
-html.lastro .comp-legenda-v10 b { grid-column: 2; font: 650 14px var(--display); color: var(--v10-tx); font-variant-numeric: tabular-nums; }
-html.lastro .comp-legenda-v10 li.cai, html.lastro .comp-legenda-v10 li.cai b { color: var(--v10-cai); }
 
 /* v9.23 (etapa 6): a abertura — a marca no anel em brasa, a saudação e a digital embaixo */
 html.lastro #trava { background: radial-gradient(120% 70% at 50% 0%, #2a1609 0%, var(--v10-chao) 60%); }
@@ -792,7 +772,6 @@ html.lastro .var-cv.sobe { color: var(--v10-sobe); } html.lastro .var-cv.cai { c
 html.lastro .cartao-cv.brasa .var-cv { color: #fff; }
 html.lastro .ic-cv { width: 16px; height: 16px; flex: none; }
 html.lastro .var-cv .ic-cv { width: 13px; height: 13px; }
-html.lastro .cartao-cv.fatura { width: 196px; }
 html.lastro .cartao-cv.mes { width: 152px; min-height: 124px; }
 html.lastro .cartao-cv.mes .cv-codigo { font-size: 22px; }
 html.lastro .cartao-cv.negativo .cv-valor { color: var(--v10-cai); }
@@ -912,7 +891,6 @@ html.lastro .cv-resumo b.sobe { color: var(--v10-sobe); }
 html.lastro .cv-texto { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--v10-tx2); }
 html.lastro .cv-texto b { color: var(--v10-tx); }
 html.lastro #folha .detalhe-cv .detalhe-titulo { margin: 2px 0 12px; text-align: left; text-transform: none; font: 700 21px/1.2 var(--display); letter-spacing: -.015em; color: var(--v10-tx); }
-html.lastro .detalhe-cv .comp-v10 { margin-bottom: 4px; }
 
 /* v9.27: o seletor de mês (Caixa e Cartão) menor — uma pílula estreita no centro, setas redondas */
 html.lastro .folha-v10 .seletor-mes { max-width: 260px; margin: 2px auto 8px; padding: 4px; gap: 6px; border-radius: 99px; background: var(--v10-bloco); border: 1px solid var(--v10-linha); }
@@ -921,7 +899,6 @@ html.lastro .folha-v10 .sm-seta { width: 34px; height: 34px; border-radius: 50%;
 html.lastro .folha-v10 .sm-seta svg { width: 16px; height: 16px; }
 html.lastro .folha-v10 .sm-mes b { font-size: 14.5px; }
 html.lastro .folha-v10 .sm-mes small { font-size: 12px; }
-html.lastro .cartao-cv.fatura { width: 176px; }
 html.lastro .cartao-cv.meta { width: 196px; }
 
 /* v9.27 — "Tudo do painel" como índice: um bloco escuro por assunto, uma linha por bloco do painel (ícone, título,
@@ -1299,7 +1276,7 @@ html.lastro .aviso11 span { flex: 1; min-width: 0; } html.lastro .aviso11 b { di
 html.lastro .aviso11 small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--cv-coral); }
 html.lastro .aviso11 em { flex: none; font-style: normal; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 99px; background: var(--v10-fundo2); color: var(--cv-tx); }
 html.lastro .seg11 { display: flex; padding: 4px; border-radius: 99px; background: var(--cv-bloco); border: 1px solid var(--v10-linha); }
-html.lastro .seg11-op { flex: 1; position: relative; cursor: pointer; }
+html.lastro .seg11-op { flex: 1; position: relative; margin: 0; cursor: pointer; }
 html.lastro :is(.seg11-op, .chips11 label) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 html.lastro .seg11-op span { display: block; padding: 9px 0; border-radius: 99px; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--cv-tx2); }
 html.lastro .seg11-op:has(input:checked) span { background: var(--cv-brasa); color: var(--cv-tinta); }
@@ -1307,8 +1284,7 @@ html.lastro :is(.seg11-op, .chips11 label):has(input:focus-visible) span { outli
 html.lastro .mv11, html.lastro .mf11 { display: none; margin-top: 14px; }
 html.lastro .mes11-vista:has(input[value="cal"]:checked) .mv11-cal, html.lastro .mes11-vista:has(input[value="linha"]:checked) .mv11-linha,
 html.lastro .mes11-vista:has(input[value="meses"]:checked) .mv11-meses,
-html.lastro .mes11-filtros:has(input[value="prox"]:checked) .mf11-prox, html.lastro .mes11-filtros:has(input[value="cartao"]:checked) .mf11-cartao,
-html.lastro .mes11-filtros:has(input[value="cat"]:checked) .mf11-cat, html.lastro .mes11-filtros:has(input[value="conta"]:checked) .mf11-conta { display: block; }
+html.lastro .mes11-filtros:has(input[value="prox"]:checked) .mf11-prox, html.lastro .mes11-filtros:has(input[value="conta"]:checked) .mf11-conta { display: block; }
 html.lastro .cal11 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 html.lastro .cal11-sem { padding-bottom: 2px; text-align: center; font-size: 12px; color: var(--cv-mut); }
 html.lastro .cal11-dia { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; min-height: 54px; padding: 6px 2px 5px;
@@ -2020,18 +1996,6 @@ html.esconder body > .dica{display:none}
 .opcional{font-weight:500;color:var(--muted)}
 .aviso-data{color:var(--atencao-txt);margin:-6px 0 12px}
 .folha [hidden]{display:none!important}
-.faturas-lista{padding-top:6px;padding-bottom:6px}
-.fatura-mes{border-top:1px solid var(--line);padding:4px 0}
-.fatura-mes:first-child{border-top:0}
-.fatura-mes summary{padding:10px 0;gap:12px}
-.fatura-mes summary > div{flex:1;min-width:0}
-.fatura-mes h3{margin:0;font-size:16.5px;font-weight:680}
-.fatura-mes h3 small{font-weight:500}
-.fatura-mes .cartao-sub{margin:2px 0 0}
-.fatura-total{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fatura-itens{margin-top:2px}
-.fatura-itens small{font-size:12px}
-.selo-ultima{display:inline-block;padding:1px 7px;border-radius:99px;background:var(--bom-soft);color:var(--bom-txt);font-weight:650}
 .com-ic{display:flex;align-items:center;gap:10px;min-width:0}
 .cat-desc{display:block;color:var(--muted);font-size:12.5px;font-weight:500;margin-top:1px}
 .cat-ic.emoji{font-size:21px;line-height:1}
@@ -2159,7 +2123,7 @@ html.esconder body > .dica{display:none}
   /* v11.31: encaixarColunas (carvao.js) põe cada seção na coluna mais curta, numa grade de linhas de 1 px */
   html.lastro .app-aba.encaixe { display: grid; columns: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; row-gap: 0; grid-auto-rows: 1px; align-items: start; }
   html.lastro .app-aba > :is(.secao-cv, span[id], .gr11, .prog11), html.lastro .app-aba > :has(+ .cv-legenda) { break-after: avoid; }
-  html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .chave-det), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .chave-det)) { column-span: all; }
+  html.lastro .app-aba > :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .chave-det, .ct14), html.lastro .app-aba > .secao-cv:has(+ :is(.hoje-cv, .aviso11, .sinais11, .tudo-cv, .seletor-mes, .sm-hoje, .chave-det, .ct14)) { column-span: all; }
   html.lastro .hoje-cv.hj11 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: start; }
   html.lastro .hj11 > :is(.hj11-frase, .hj11-sub, .rl11, .rl11-org), html.lastro .hj11 > .hj11-sec:has(.hj11-prox) { grid-column: 1 / -1; }
   html.lastro .hj11-prox { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: visible; margin: 12px 0 0; padding: 0; } /* v11.32: os dias que houver ocupam a linha toda */
@@ -2343,7 +2307,7 @@ html.lastro .discar-op em { display: none; }
   html.lastro .folha-discar .discar-op, html.lastro .folha-discar.saindo .discar-op, html.lastro .veu[hidden] ~ .aviso.na-barra { animation: none; }
 }
 /* v12.7: o Detalhes dentro da aba (detalhes.js) — a chave "Resumo · Detalhes" no topo; o número de cada assunto ao lado do título */
-html.lastro .seg11.chave-det { padding: 0 4px; margin: 0; background: none; border: 0; border-bottom: 1px solid var(--v10-linha); border-radius: 0; }
+html.lastro .seg11.chave-det { padding: 0 4px; margin: 0 0 10px; background: none; border: 0; border-bottom: 1px solid var(--v10-linha); border-radius: 0; }
 html.lastro .chave-det .seg11-op { flex: 0 0 auto; }
 html.lastro .chave-det .seg11-op span { padding: 10px 14px 9px; margin-bottom: -1px; border-radius: 0; border-bottom: 2px solid transparent; font-size: 14.5px; color: var(--v10-mut); }
 html.lastro .chave-det .seg11-op:has(input:checked) span { background: none; color: var(--v10-tx); border-bottom-color: var(--cv-brasa); }
@@ -2353,3 +2317,71 @@ html.lastro .num-det b { font: 800 15px var(--display); font-variant-numeric: ta
 html.lastro .num-det b.cai { color: var(--v10-cai); }
 html.lastro .det-cv > .cv-texto { margin: 0 0 10px; }
 html.lastro .det-cv > .cv-resumo:not(:nth-child(2)) { margin-top: 16px; }
+@media (max-width: 959px) { html.lastro .chave-det:has(> :nth-child(3)) .seg11-op { flex: 1; } } /* v14.4: três vistas no Mês, a largura toda */
+
+/* v14.4 — o Cartão (telaCartao.js): as faturas em barras, a fatura do mês escolhido e a lista dela. Um bloco só na largura
+   toda; com 720 px ou mais (container query de .app-aba > *) os pares ficam lado a lado e a lista em duas colunas. */
+html.lastro .ct14 { --ct-parcela: var(--cv-num2); --ct-rec: #8FA9FF; --ct-compra: var(--cv-card1); --ct-fechada: #4A5578; padding-top: 14px; }
+html.lastro .ct14 > * { margin: 0; } html.lastro .ct14 > * + * { margin-top: 14px; }
+html.lastro .ct14 p { margin: 0; }
+html.lastro .ct-dois { display: grid; gap: 14px; scroll-margin-top: 76px; }
+html.lastro .ct-q { min-width: 0; padding: 16px; background: var(--v10-bloco); border: 1px solid var(--v10-linha); border-radius: 22px; }
+html.lastro .ct14 .ct-parcela { background: var(--ct-parcela); } html.lastro .ct14 .ct-rec { background: var(--ct-rec); } html.lastro .ct14 .ct-compra { background: var(--ct-compra); }
+/* as barras: a altura de cada uma é --ct-alt; o nome do mês ocupa --ct-pe embaixo */
+html.lastro .ct-barras { --ct-alt: 112px; --ct-pe: 32px; padding: 16px 12px 14px; }
+html.lastro .ct-topo { display: flex; justify-content: space-between; gap: 10px; padding: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--v10-tx2); }
+html.lastro .ct-leg-meta::before { content: ''; display: inline-block; width: 16px; margin-right: 6px; vertical-align: middle; border-top: 2px dashed var(--cv-coral); }
+html.lastro .ct-meses { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } html.lastro .ct-meses::-webkit-scrollbar { display: none; }
+html.lastro .ct-faixa { position: relative; display: flex; width: max-content; min-width: 100%; }
+html.lastro .ct-faixa button { flex: 1 0 40px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 8px 0 0; background: none; border: 0; border-radius: 12px; color: var(--v10-tx2); cursor: pointer; }
+html.lastro .ct-faixa button[aria-pressed="true"] { background: rgba(var(--cv-brasa-rgb), .16); color: var(--v10-tx); }
+html.lastro .ct-faixa button:focus-visible { outline: 2px solid var(--cv-brasa-tx); outline-offset: -2px; }
+html.lastro .ct-faixa small { height: var(--ct-pe); font: 700 12px/var(--ct-pe) var(--sans); }
+html.lastro .ct-col { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; width: 22px; height: var(--ct-alt); }
+html.lastro .ct-col i { display: block; min-height: 3px; border-radius: 5px; } html.lastro .ct-col i:not([class]) { background: var(--ct-fechada); }
+html.lastro .ct-faixa button[aria-pressed="true"] .ct-col i:not([class]) { background: #7F8DB8; }
+html.lastro .ct-meta { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(var(--ct-pe) + var(--ct-alt) * var(--v)); border-top: 2px dashed var(--cv-coral); pointer-events: none; }
+html.lastro .ct-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 4px 0; font-size: 12.5px; color: var(--v10-tx2); }
+html.lastro .ct-leg i, html.lastro .ct-tipos i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; } html.lastro .ct-leg i:not([class]) { background: var(--ct-fechada); }
+/* a fatura do mês escolhido */
+html.lastro .ct-fatura { padding: 20px 18px; background: linear-gradient(160deg, #1A2756, var(--v10-bloco) 62%); border-color: rgba(var(--cv-brasa-rgb), .28); }
+html.lastro .ct-rot { font-size: 13px; font-weight: 600; color: var(--v10-tx2); }
+html.lastro .ct-num { display: block; margin: 4px 0; font: 800 40px/1.1 var(--display); letter-spacing: -.035em; white-space: nowrap; color: var(--v10-tx); }
+html.lastro .ct-sub { font-size: 13.5px; line-height: 1.45; color: var(--v10-tx2); } html.lastro .ct-sub b { color: var(--v10-tx); }
+html.lastro .ct-sub + .ct-sub { margin-top: 6px; }
+html.lastro .ct-fatura .botao-sec { width: auto; margin-top: 16px; padding: 0 20px; }
+html.lastro .ct-comp { display: flex; gap: 3px; height: 12px; margin: 14px 0 12px; } html.lastro .ct-comp i { min-width: 3px; border-radius: 6px; } html.lastro .ct-comp .ct-livre { flex: 1; min-width: 0; background: rgba(var(--cv-creme-rgb), .12); }
+html.lastro .ct-tipos { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+html.lastro .ct-tipos button { min-height: 52px; padding: 7px 9px; text-align: left; font: 500 12px var(--sans); color: var(--v10-tx2); background: rgba(9, 13, 24, .35); border: 1px solid rgba(var(--cv-creme-rgb), .12); border-radius: 14px; cursor: pointer; }
+html.lastro .ct-tipos span { display: block; white-space: nowrap; } html.lastro .ct-tipos b { display: block; margin-top: 2px; font: 700 13.5px var(--display); white-space: nowrap; color: var(--v10-tx); }
+html.lastro .ct-tipos button[aria-pressed="true"] { background: #26356F; border-color: var(--cv-brasa); }
+html.lastro .ct-tipos button:focus-visible { outline: 2px solid var(--cv-brasa-tx); outline-offset: 2px; }
+html.lastro .ct-dois-num { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(var(--cv-creme-rgb), .12); }
+html.lastro .ct-dois-num span { display: block; font-size: 12.5px; line-height: 1.4; color: var(--v10-mut); } html.lastro .ct-dois-num b { display: block; margin: 1px 0; font: 750 18px var(--display); color: var(--v10-tx); } html.lastro .ct-dois-num b.cai { color: var(--v10-cai); }
+/* a busca, o jeito de juntar e a lista */
+html.lastro .ct-busca { margin: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; background: var(--v10-bloco); border: 1px solid var(--v10-linha); border-radius: 99px; }
+html.lastro .ct-busca:focus-within { border-color: var(--cv-brasa); } html.lastro .ct-busca svg { flex: none; width: 18px; height: 18px; color: var(--cv-brasa-tx); }
+html.lastro .ct-busca input { flex: 1; min-width: 0; height: 46px; padding: 0; font: 500 16px var(--sans); color: var(--v10-tx); background: none; border: 0; outline: 0; appearance: none; } html.lastro .ct-busca input::placeholder { color: var(--v10-mut); opacity: 1; }
+html.lastro .ct-filtros .seg11-op { display: grid; } html.lastro .ct-filtros .seg11-op span { display: grid; place-items: center; min-height: 40px; padding: 0; }
+html.lastro .ct14 > .ct-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 28px; padding: 0 4px; font-size: 13px; color: var(--v10-tx2); } html.lastro .ct-cab b { color: var(--v10-tx); }
+html.lastro .ct14 > .ct-cab + .ct-itens { margin-top: 8px; }
+html.lastro .ct-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 18px; }
+html.lastro .ct-itens { padding: 8px 16px; } html.lastro .ct14 .ct-itens > .cv-resumo { padding: 8px 0 10px; } html.lastro .ct14 .ct-itens > :is(.cv-nota, .cv-legenda) { padding: 10px 0 8px; }
+html.lastro .ct-lista { list-style: none; margin: 0; padding: 0; } html.lastro .ct-lista .linha-cv { border-top: 0; } html.lastro .ct-lista .li-corpo { min-height: 48px; padding: 7px 0; }
+html.lastro .ct-g { padding: 6px 0; border-top: 1px solid rgba(var(--cv-creme-rgb), .14); break-inside: avoid; } html.lastro .ct-g:first-child { border-top: 0; }
+html.lastro .ct-g h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; padding: 7px 0 3px; font: 700 13.5px var(--sans); color: var(--cv-num2); } html.lastro .ct-g h3 b { color: var(--v10-tx2); }
+html.lastro .ct-abre { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 7px 0; font: inherit; text-align: left; color: var(--v10-tx); background: none; border: 0; cursor: pointer; }
+html.lastro .ct-abre:focus-visible { outline: 2px solid var(--cv-brasa-tx); outline-offset: 2px; border-radius: 12px; }
+html.lastro .ct-abre-txt { flex: 1; min-width: 0; } html.lastro .ct-abre-l { display: flex; justify-content: space-between; gap: 12px; } html.lastro .ct-abre-l b { font-size: 14.5px; font-weight: 650; overflow-wrap: anywhere; } html.lastro .ct-abre-l .num { white-space: nowrap; }
+html.lastro .ct-trilho { position: relative; display: block; height: 6px; margin: 7px 0 5px; border-radius: 6px; background: rgba(var(--cv-creme-rgb), .08); } html.lastro .ct-trilho > i { display: block; height: 100%; border-radius: 6px; background: var(--cv-ambar); }
+html.lastro .ct-trilho > em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--v10-tx); }
+html.lastro .ct-abre small { display: block; font-size: 12.5px; line-height: 1.4; color: var(--v10-mut); }
+html.lastro .ct-abre.tom-atencao .ct-trilho > i { background: var(--cv-coral); } html.lastro .ct-abre.tom-ruim .ct-trilho > i { background: var(--v10-cai); } html.lastro .ct-abre.tom-ruim small { color: var(--v10-cai); }
+html.lastro .ct-g > .ct-abre + .ct-lista { margin-left: 14px; padding: 2px 0 6px 14px; border-left: 2px solid rgba(var(--cv-brasa-rgb), .3); }
+@container (min-width: 720px) {
+  html.lastro .ct-dois { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  html.lastro .ct-barras { display: flex; flex-direction: column; --ct-alt: 176px; } html.lastro .ct-meses { margin: auto 0; } html.lastro .ct-faixa button { flex-basis: 32px; }
+  html.lastro .ct-num { font-size: 46px; }
+  html.lastro .ct-grupos { clip-path: inset(2px -4px 0); /* o traço de cima da segunda coluna não sobra sozinho */ columns: 2; column-gap: 32px; column-rule: 1px solid var(--v10-linha); }
+}
+@media (hover: hover) { html.lastro .ct-faixa button:not([aria-pressed="true"]):hover { background: rgba(var(--cv-creme-rgb), .05); } html.lastro .ct-tipos button:hover { border-color: rgba(var(--cv-brasa-rgb), .6); } html.lastro .ct-meses { scrollbar-width: thin; } }
