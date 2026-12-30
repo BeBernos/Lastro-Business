@@ -5,6 +5,7 @@
 //   modo "digital": a chave da família, a senha e o token do GitHub cifrados (AES-GCM) com uma chave
 //                   que só a digital libera (extensão PRF da chave de acesso). Nada legível no aparelho.
 //                   { v: 2, modo, sal, iteracoes, cred, salPrf, iv, segredos }
+//   (aparelho: tipo do aparelho, só nas chaves criadas ou escolhidas desde a v14.2; sem ele, é uma das antigas)
 //   (provedor: onde a chave de acesso ficou — 'Google', 'Samsung Pass', 'outro' ou null — só para explicar)
 //   modo "porta":   o celular não libera chave pela digital (sem PRF): a chave e a senha ficam guardadas
 //                   como até a v4 e a digital só destrava a tela. { v: 2, modo, sal, iteracoes, cred, chave, senha }
@@ -17,7 +18,7 @@
 //   token: undefined = ainda guardado com a digital (destrancou pela senha); null = não há.
 
 import { b64, decifrar, derivarBruta, importarChave } from './cofre.js';
-import { conferirDigital, criarDigital } from './trava.js';
+import { acharDigital, conferirDigital, criarDigital, tipoDoAparelho } from './trava.js';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -71,21 +72,24 @@ export async function abrirComDigital(salvo, signal) {
 }
 
 // Cria a proteção para o cofre (com `bruta`, ou `senha` para refazê-la). modo 'digital' tenta o PRF e, se o celular
-// não tiver, fica em 'porta'; 'senha' não guarda nada. Devolve { salvo, cofre }.
-export async function criarProtecao(cofre, modo) {
+// não tiver, fica em 'porta'; 'existente' usa uma chave que já está no celular; 'senha' não guarda nada.
+// `tentativa` guarda a chave já criada: se a conferência falhar, tocar de novo confere a mesma (antes criava outra,
+// e o Bruno juntou 5 no iPhone). Devolve { salvo, cofre }.
+export async function criarProtecao(cofre, modo, tentativa = {}) {
   // destrancado no modo "porta" a chave veio guardada, sem os bytes: refaz pela senha
   if (!cofre.bruta && cofre.senha) cofre = { ...cofre, bruta: await derivarBruta(cofre.senha, b64.para(cofre.sal), cofre.iteracoes) };
   const base = { v: 2, sal: cofre.sal, iteracoes: cofre.iteracoes };
   if (modo === 'senha') return { salvo: { ...base, modo: 'senha' }, cofre };
-  const salPrf = crypto.getRandomValues(new Uint8Array(32));
-  const cred = await criarDigital(salPrf);
+  const existente = modo === 'existente';
+  const salPrf = (tentativa.salPrf ??= crypto.getRandomValues(new Uint8Array(32)));
+  const cred = existente ? await acharDigital(salPrf) : (tentativa.cred ??= await criarDigital(salPrf));
   // alguns celulares só entregam o PRF numa verificação, não na criação: pede a digital mais uma vez
-  const saida = cred.saida || (await conferirDigital(cred.id, salPrf));
-  const provedor = cred.provedor;
-  if (!saida) return { salvo: { ...base, modo: 'porta', provedor, cred: b64.de(cred.id), chave: cofre.chave, senha: cofre.senha }, cofre };
+  const saida = cred.saida || (existente ? null : await conferirDigital(cred.id, salPrf));
+  const { provedor } = cred, aparelho = tipoDoAparelho();
+  if (!saida) return { salvo: { ...base, modo: 'porta', provedor, aparelho, cred: b64.de(cred.id), chave: cofre.chave, senha: cofre.senha }, cofre };
   const embrulho = await chaveDaDigital(saida);
   const novo = { ...cofre, embrulho };
-  return { salvo: { ...base, modo: 'digital', provedor, cred: b64.de(cred.id), salPrf: b64.de(salPrf), ...(await selar(embrulho, novo)) }, cofre: novo };
+  return { salvo: { ...base, modo: 'digital', provedor, aparelho, cred: b64.de(cred.id), salPrf: b64.de(salPrf), ...(await selar(embrulho, novo)) }, cofre: novo };
 }
 
 // Grava de novo depois de trocar a senha ou o token. No modo digital, sem a chave da digital na

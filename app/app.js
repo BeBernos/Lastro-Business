@@ -24,7 +24,7 @@ import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
 import { pendentesDaVirada, virarMes } from './virada.js';
 import { chaveLoja, marcaSms, separarSms } from './sms.js';
 import { adivinharCategoria, definirCategorias, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, nomeLoja } from './categorias.js';
-import { digitalDisponivel } from './trava.js';
+import { digitalDisponivel, tipoDoAparelho } from './trava.js';
 import { abrirComDigital, abrirComSenha, criarProtecao, protegido, regravarProtecao } from './protecao.js';
 import { ligarEscolhas } from './escolha.js';
 import { DEMO } from './modo.js';
@@ -44,7 +44,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '14.1.0';
+const VERSAO_APP = '14.2.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -221,7 +221,7 @@ function ligarNovaSenha(raiz, aoSalvar) {
     try {
       await salvarCofre({ chave: await importarChave(bruta), bruta, sal: b64.de(sal), iteracoes: ITERACOES, senha: s1.value });
     } catch {
-      erro.textContent = 'A digital foi cancelada — a senha não foi trocada.';
+      erro.textContent = 'Não confirmou no celular: a senha não foi trocada.';
       btn.disabled = false;
       btn.textContent = 'Tentar de novo';
       return;
@@ -1095,8 +1095,8 @@ async function publicarAgora(opcoes = {}) {
   try {
     gh = await lerGithub();
   } catch {
-    await anotarPublicacao(false, 'a digital não foi confirmada (o token do GitHub fica guardado com ela)');
-    return silencioso ? false : aviso('Publicar precisa da digital (o token do GitHub fica guardado com ela).', { erro: true });
+    await anotarPublicacao(false, 'o celular não confirmou que é você (o token do GitHub fica guardado assim)');
+    return silencioso ? false : aviso(`Publicar precisa d${DIGITAL} (é onde fica guardado o token do GitHub).`, { erro: true });
   }
   if (!gh) {
     await anotarPublicacao(false, 'a publicação não está configurada neste celular (falta o token do GitHub)');
@@ -1194,7 +1194,7 @@ async function publicarCarteira() {
   try {
     gh = await lerGithub();
   } catch {
-    return aviso('Publicar precisa da digital (o token do GitHub fica guardado com ela).', { erro: true });
+    return aviso(`Publicar precisa d${DIGITAL} (é onde fica guardado o token do GitHub).`, { erro: true });
   }
   if (!gh) return abrirConfigGithub(true);
   fecharFolha();
@@ -1399,7 +1399,7 @@ async function abrirConfigGithub(publicarDepois = false) {
   gh.token ||= estado.cofre?.token || '';
   const folha = abrirFolha(`
     <h2>Publicação no GitHub</h2>
-    <p class="meta">Só no celular de quem publica. O token fica guardado apenas neste aparelho (protegido pela digital) e precisa de acesso <b>Contents: Read and write</b> ao repositório.</p>
+    <p class="meta">Só no celular de quem publica. O token fica guardado apenas neste aparelho (protegido ${NO_IPHONE ? 'pelo Face ID' : 'pela digital'}) e precisa de acesso <b>Contents: Read and write</b> ao repositório.</p>
     <form id="form" autocomplete="off">
       <label for="token">Token do GitHub</label>
       <input class="campo mono" id="token" type="password" placeholder="github_pat_…" value="${esc(gh.token)}" autocapitalize="off" spellcheck="false" required>
@@ -1503,7 +1503,7 @@ async function configHtml() {
     <p class="grupo">Neste celular</p>
     ${suportaAvisos() && !DEMO ? itemChave('avisos', 'avisos', 'Avisos de atualização', 'Notifica quando sai painel novo', !!estado.avisos) : ''}
     ${DEMO || !suportaAvisos() ? '' : itemChave('lembretes', 'sino', 'Lembretes de contas', 'Na véspera, às 18h, mesmo com o app fechado', !!estado.lembretes)}
-    ${itemMenu('protecao', 'cadeado', 'Proteção do app', estado.salvo?.modo === 'senha' ? 'Senha da família a cada abertura' : 'Digital a cada abertura · trancar agora')}
+    ${itemMenu('protecao', 'cadeado', 'Proteção do app', estado.salvo?.modo === 'senha' ? 'Senha da família a cada abertura' : `${NO_IPHONE ? 'Face ID' : 'Digital'} a cada abertura · trancar agora`)}
     ${itemMenu('senha', 'chave', 'Senha da família', estado.cofre?.senha ? 'Ver, copiar ou enviar para o outro celular' : 'Criar uma nova senha')}
     ${DEMO ? '' : estado.github || estado.pluggy || estado.binance ? itemMenu('levar', 'enviar', 'Levar para outro aparelho', 'Publicação, Itaú e Binance, com um código') : ''}
     ${DEMO ? '' : itemMenu('trazer', 'atualizar', 'Trazer de outro aparelho', 'Digite o código do aparelho já configurado')}
@@ -1593,11 +1593,16 @@ const TEMPO_FORA = 60 * 1000; // fora do app por mais que isso: tranca e apaga d
 const ehComputador = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 const tempoFora = () => (ehComputador() ? 15 * 60 * 1000 : TEMPO_FORA);
 const TEMPO_PARADO = 30 * 60 * 1000;
+const NO_IPHONE = tipoDoAparelho() === 'iPhone';
+const DIGITAL = NO_IPHONE ? 'o Face ID' : 'a digital'; // v14.2: no iPhone ninguém chama de digital
 const MODOS = {
-  digital: 'a digital guarda a chave dos dados',
-  porta: 'a digital tranca o app',
+  digital: `${DIGITAL} guarda a chave dos dados`,
+  porta: `${DIGITAL} tranca o app`,
   senha: 'senha da família a cada abertura',
 };
+const ONDE_SALVAR = NO_IPHONE
+  ? 'Se o iPhone perguntar onde salvar a <b>chave de acesso</b> (passkey), escolha o app <b>Senhas</b> (Passwords), da Apple, e não o Chrome: é o que abre direto no Face ID.'
+  : 'Se o aparelho perguntar onde salvar a <b>chave de acesso</b>, prefira o <b>Google</b>. O <b>Samsung Pass</b> também serve; o app confere sozinho o que cada um consegue guardar.';
 const ondeSalvou = salvo => (salvo?.provedor && salvo.provedor !== 'outro' ? ` (chave de acesso no ${salvo.provedor})` : '');
 
 // O diálogo da digital pode esconder a página por um instante: enquanto ele está na tela,
@@ -1614,8 +1619,9 @@ async function comDigital(fn) {
 
 function htmlProteger() {
   return estado.digital
-    ? `<button type="button" class="btn prim" id="usarDigital">Usar a digital</button>
+    ? `<button type="button" class="btn prim" id="usarDigital">Usar ${DIGITAL}</button>
       <p class="erro" id="erroProteger"></p>
+      <button type="button" class="link" id="usarExistente">Já tenho a chave "Lastro · ${tipoDoAparelho()}"</button>
       <button type="button" class="link" id="usarSenhaSempre">Prefiro digitar a senha da família toda vez</button>`
     : `<p class="texto">Este celular não tem digital, rosto ou PIN liberado para apps. Sem isso, o Lastro pede a <b>senha da família</b> a cada abertura (ou configure o bloqueio de tela do Android e abra o app de novo).</p>
       <button type="button" class="btn prim" id="usarSenhaSempre">Usar a senha da família</button>
@@ -1626,18 +1632,21 @@ function htmlProteger() {
 function ligarProteger(raiz, cofre) {
   return new Promise(resolve => {
     const erro = raiz.querySelector('#erroProteger');
-    const botoes = [...raiz.querySelectorAll('#usarDigital, #usarSenhaSempre')];
+    const botoes = [...raiz.querySelectorAll('#usarDigital, #usarExistente, #usarSenhaSempre')];
+    const tentativa = {}; // a chave criada vale para as próximas tentativas (protecao.js)
     const criar = async modo => {
       erro.textContent = '';
       botoes.forEach(b => { b.disabled = true; });
       try {
-        resolve(await comDigital(() => criarProtecao(cofre, modo)));
+        resolve(await comDigital(() => criarProtecao(cofre, modo, tentativa)));
       } catch {
-        erro.textContent = 'A digital foi cancelada. Toque de novo para tentar.';
+        erro.textContent = modo === 'existente' ? `Nenhuma chave foi escolhida. Se não aparecer "Lastro · ${tipoDoAparelho()}" na lista, toque em Usar ${DIGITAL}.`
+          : tentativa.cred ? `A chave foi criada, falta confirmar. Toque em Usar ${DIGITAL} mais uma vez.` : 'Não confirmou. Toque de novo para tentar.';
         botoes.forEach(b => { b.disabled = false; });
       }
     };
     raiz.querySelector('#usarDigital')?.addEventListener('click', () => criar('digital'));
+    raiz.querySelector('#usarExistente')?.addEventListener('click', () => criar('existente'));
     raiz.querySelector('#usarSenhaSempre').addEventListener('click', () => criar('senha'));
   });
 }
@@ -1647,12 +1656,12 @@ async function configurarProtecao(cofre) {
   const t = tela(`
     <p class="olho">Lastro · segurança</p>
     <h1>Proteja o Lastro</h1>
-    <p class="texto">A partir de agora o app <b>sempre abre trancado</b>. A digital (ou o rosto/PIN do celular) destranca — e é ela que guarda a chave dos dados neste aparelho.</p>
-    <p class="texto">Se o celular perguntar onde salvar a <b>chave de acesso</b>, pode ser no <b>Google</b> ou no <b>Samsung Pass</b> — o app confere sozinho o que cada um consegue guardar.</p>
+    <p class="texto">A partir de agora o app <b>sempre abre trancado</b>. ${NO_IPHONE ? 'O Face ID' : 'A digital (ou o rosto/PIN do celular)'} destranca e guarda a chave dos dados neste aparelho.</p>
+    <p class="texto">${ONDE_SALVAR}</p>
     ${htmlProteger()}`);
   const { salvo, cofre: novo } = await ligarProteger(t, cofre);
   telaCarregando();
-  if (salvo.modo === 'porta') setTimeout(() => aviso('Protegido. Neste celular a digital tranca o app; detalhes em menu → Proteção do app.', { duracao: 9000 }), 4000);
+  if (salvo.modo === 'porta') setTimeout(() => aviso(`Protegido. Neste celular ${DIGITAL} tranca o app; detalhes em menu → Proteção do app.`, { duracao: 9000 }), 4000);
   return gravarProtecao(salvo, novo);
 }
 
@@ -1704,15 +1713,17 @@ async function migrar(antigo) {
   return configurarProtecao(cofre);
 }
 
-function abrirProtecao() {
+function abrirProtecao({ refazer = false } = {}) {
   const folha = abrirFolha(`
     <h2>Proteção do app</h2>
     <p class="meta">O Lastro sempre abre trancado e tranca de novo depois de ${ehComputador() ? '15 minutos fora dele, ou 30 minutos sem uso com ele aberto (no computador)' : '1 minuto fora dele'} — o que foi decifrado sai da memória. Neste celular: <b>${MODOS[estado.salvo?.modo] || '—'}</b>${esc(ondeSalvou(estado.salvo))}.</p>
-    ${estado.salvo?.modo === 'porta' ? `<p class="meta">Sem a digital ou a senha da família ninguém abre o Lastro. A diferença para o modo completo: ${estado.salvo.provedor === 'Samsung Pass' ? 'o Samsung Pass' : 'o gerenciador onde a chave de acesso ficou'} não guarda a chave dos dados, então ela fica no armazenamento do app, como até a v4 — só alguém com acesso técnico ao celular (cabo e modo desenvolvedor) chegaria a ela. Para o modo completo, refaça a proteção salvando a chave de acesso no <b>Google</b>.</p>` : ''}
+    ${estado.salvo?.modo === 'porta' ? `<p class="meta">Sem ${DIGITAL} ou a senha da família ninguém abre o Lastro. A diferença para o modo completo: ${estado.salvo.provedor === 'Samsung Pass' ? 'o Samsung Pass' : 'o gerenciador onde a chave de acesso ficou'} não guarda a chave dos dados, então ela fica no armazenamento do app, como até a v4 — só alguém com acesso técnico ao celular (cabo e modo desenvolvedor) chegaria a ela. Para o modo completo, refaça a proteção salvando a chave de acesso ${NO_IPHONE ? 'no app <b>Senhas</b>, da Apple' : 'no <b>Google</b>'}.</p>` : ''}
     <button type="button" class="btn prim" id="trancarJa">Trancar agora</button>
-    <details class="refazer">
+    <details class="refazer"${refazer ? ' open' : ''}>
       <summary>Refazer a proteção</summary>
-      <p class="meta">Cria uma chave de acesso nova — use se trocou a digital do celular ou se a antiga sumiu.</p>
+      <p class="meta">Cria a chave "Lastro · ${tipoDoAparelho()}" e passa a usar só ela. ${ONDE_SALVAR}</p>
+      <p class="meta">Depois de refazer em cada aparelho, as chaves antigas, com o nome <b>Lastro · família</b>, podem ser apagadas do gerenciador de senhas.</p>
+      ${estado.salvo?.modo === 'digital' && estado.github && estado.cofre?.token === undefined ? `<p class="meta erro-txt">Você entrou com a senha. Refazendo agora, este aparelho deixa de enviar para a família até você colar o token do GitHub de novo. Se ${DIGITAL} ainda abre o app, toque antes em Trancar agora e entre com ${NO_IPHONE ? 'ele' : 'ela'}.</p>` : ''}
       ${htmlProteger()}
     </details>`);
   folha.querySelector('#trancarJa').onclick = () => trancarEVoltar();
@@ -1721,6 +1732,13 @@ function abrirProtecao() {
     fecharFolha();
     aviso('Proteção refeita.');
   });
+}
+
+// v14.2: iPhone com uma chave antiga (o Bruno tinha 5 iguais, no Chrome): oferece trocar por uma só. Uma vez por aparelho.
+function sugerirChaveNova() {
+  if (!NO_IPHONE || !estado.salvo?.cred || estado.salvo.aparelho || estado.travado || !$('veu').hidden || !$('aviso').hidden) return;
+  try { if (localStorage.getItem('lastro-chave-nova')) return; localStorage.setItem('lastro-chave-nova', '1'); } catch { return; }
+  aviso({ titulo: 'Um Face ID só', detalhe: 'Troque as chaves repetidas deste iPhone por uma só, sem passar pelo Chrome.' }, { fixo: true, acao: { rotulo: 'Trocar', fn: () => abrirProtecao({ refazer: true }) } });
 }
 
 // Apaga tudo o que foi decifrado: painéis, telas, números e a chave (os arquivos cifrados ficam).
@@ -1811,7 +1829,7 @@ function mostrarTrava() {
   const t = $('trava');
   const soSenha = estado.salvo?.modo === 'senha';
   t.hidden = false;
-  t.innerHTML = htmlAberturaV10({ soSenha, usuario: USUARIO_SENHA });
+  t.innerHTML = htmlAberturaV10({ soSenha, usuario: USUARIO_SENHA, rosto: NO_IPHONE });
   t.querySelector('#destravar')?.addEventListener('click', destravar);
   t.querySelector('#usarSenha')?.addEventListener('click', () => {
     t.querySelector('#formTrava').hidden = false;
@@ -1869,7 +1887,8 @@ async function destravar() {
     const cofre = await comDigital(() => abrirComDigital(estado.salvo, pedido.signal));
     if (pedidoDigital === pedido) liberar(cofre);
   } catch {
-    // cancelou: fica na tela de bloqueio com o botão e a senha
+    // cancelou ou a chave sumiu: fica na tela de bloqueio, com o que fazer
+    if (pedidoDigital === pedido) $('avisoTrava')?.removeAttribute('hidden');
   } finally {
     if (pedidoDigital === pedido) pedidoDigital = null;
   }
@@ -2975,6 +2994,7 @@ async function textoDiagnostico() {
     cacheServiceWorker: caches_.filter(n => n.startsWith('painel-app-')),
     controlado: !!navigator.serviceWorker?.controller,
     protecao: estado.salvo?.modo || 'nenhuma',
+    chaveDeAcesso: estado.salvo?.cred ? estado.salvo.aparelho || 'antiga (Lastro · família)' : null,
     provedor: estado.salvo?.provedor || null,
     publica: estado.github,
     github: gh ? { repo: gh.repo, branch: gh.branch, caminho: gh.caminho, token: tokenAqui, tokenVence: (await banco.ler('tokenVence')) || 'não informado' } : null,
@@ -3939,6 +3959,7 @@ async function iniciar() {
   await buscarCarteira({ silencioso: !veioDoAviso });
   if (atalho && estado.cofre) await abrirAtalho(atalho);
   prepararAvisos();
+  setTimeout(sugerirChaveNova, 3000);
 }
 
 // Lastro Demo (vitrine): cada abertura gera a família fictícia do dia (app/demo/gerar.js) e o molde do painel da carteira.
