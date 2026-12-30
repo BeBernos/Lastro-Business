@@ -25,7 +25,8 @@ import { ABAS_DETALHES, assuntosDetalhes, chaveDetalhes, htmlDetalhesDaAba } fro
 
 import { pendentesDaVirada } from './virada.js';
 import { paraFazer } from './fazer.js';
-import { deOutros, limiteDoCartao, parecemDeOutros } from './cartao.js';
+import { cartaoDoMes, deOutros, limiteDoCartao, parecemDeOutros } from './cartao.js';
+import { compraDaRecorrente, valorNoMes } from './fatura.js';
 import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, livreDeVerdade, mesCurto, mesARevisar, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -789,10 +790,10 @@ function cartaoTelaCv(m, dados, ctx, o) {
   // v11.12 (T3): todas aqui, editáveis (antes só 3, e o "ver todas" ia para o Tudo do painel, onde não dava para mudar o valor)
   const rec = (it?.assinaturas || []).map((a, i) => ({ ...a, i })).sort((x, y) => (y.dia ?? 0) - (x.dia ?? 0));
   if (rec.length || gh) {
-    const total = rec.reduce((s, a) => s + a.valor, 0);
+    const total = rec.reduce((s, a) => s + a.valor, 0), doMes = a => compraDaRecorrente(it, a)?.valor ?? valorNoMes(a, dados.periodo);
     partes.push(secaoCv('Recorrentes', { id: 'v10-cartao-parcelas', contagem: rec.length || null, link: rec.length ? linkCv('Revisar', 'data-revisar-assinaturas') : gh ? linkCv('Adicionar', 'data-nova-recorrente') : '' }),
       blocoCv(`${rec.length ? `<p class="cv-resumo"><b>${esc(brl(total))}</b> por mês · ${esc(brl(total * 12))} por ano</p>` : '<p class="cv-nota">Nenhuma cobrança recorrente.</p>'}
-        ${listaCv(rec.map(a => linhaCv({ icone: iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq'), titulo: a.nome, sub: `dia ${esc(a.dia ?? '?')}${a.foraDoMes === dados.periodo ? ' · fora deste mês' : ''}`, valor: esc(brl(a.valor)), attr: gh ? `data-assinatura="${a.i}"` : '' })))}
+        ${listaCv(rec.map(a => linhaCv({ icone: iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq'), titulo: a.nome, sub: `dia ${esc(a.dia ?? '?')}${a.foraDoMes === dados.periodo ? ' · fora deste mês' : doMes(a) !== a.valor ? ` · ${esc(brl(doMes(a)))} nesta fatura` : ''}`, valor: esc(brl(a.valor)), attr: gh ? `data-assinatura="${a.i}"` : '' })))}
         ${gh ? `<p class="cv-nota">Toque numa recorrente para mudar o valor ou cancelar. ${linkCv('+ Nova recorrente', 'data-nova-recorrente')}</p>` : ''}`));
   }
   partes.push(...modelos);
@@ -919,11 +920,11 @@ function mesCv(m, dados, ctx, o) {
     return { icone: iconeCategoria(x.cat, 'micro'), rotulo: nomeCategoria(x.cat), valor: brl(x.valor), atual: x.valor, alvo: ob ? ob.limite : null, tom, detalhe: `det-cat-${i}`,
       nota: !ob ? '' : ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}${comPix(ob)}` : ob.ritmo > ob.limite ? `vai passar: no ritmo fecha em ${brl(ob.ritmo)} (orçamento ${brl(ob.limite)}${comPix(ob)})` : `no ritmo · sobram ${brl(ob.sobra)}${comPix(ob)}` };
   });
-  const limite = limiteDoCartao(dados);
+  const k = cartaoDoMes(c, dados);
   const resumoCartao = blocoCv(listaCv([
-    linhaCv({ titulo: 'Fatura até agora', sub: dados.calendario?.faturaCartao ? `vence dia ${dados.calendario.faturaCartao}` : '', valor: esc(brl(c.itau || 0)) }),
-    c.itauProjetado ? linhaCv({ titulo: 'No ritmo de hoje', sub: limite && c.itauProjetado > limite ? `passa ${esc(brl(c.itauProjetado - limite))} da meta de ${esc(brl(limite))}` : 'dentro da meta', valor: `<span class="${limite && c.itauProjetado > limite ? 'cai' : ''}">${esc(brl(c.itauProjetado))}</span>` }) : '',
-    limite ? linhaCv({ titulo: (c.itau || 0) > limite ? 'Passou da meta' : 'Cabe ainda', sub: c.tetoPorDia && (c.itau || 0) <= limite ? `${esc(brl(c.tetoPorDia))} por dia até o fechamento` : '', valor: esc(brl(Math.abs(limite - (c.itau || 0)))) }) : '',
+    linhaCv({ titulo: 'Fatura até agora', sub: dados.calendario?.faturaCartao ? `vence dia ${dados.calendario.faturaCartao}` : '', valor: esc(brl(k.fatura)) }),
+    k.ritmo ? linhaCv({ titulo: 'No ritmo de hoje', sub: k.limite && k.ritmo > k.limite ? `passa ${esc(brl(k.ritmo - k.limite))} da meta de ${esc(brl(k.limite))}` : 'dentro da meta', valor: `<span class="${k.limite && k.ritmo > k.limite ? 'cai' : ''}">${esc(brl(k.ritmo))}</span>` }) : '',
+    k.limite ? linhaCv({ titulo: k.passou ? 'Passou da meta' : 'Cabe ainda', sub: k.porDia ? `${esc(brl(k.porDia))} por dia até o fechamento` : '', valor: esc(brl(k.passou || k.cabe)) }) : '',
   ].filter(Boolean)));
   partes.push(`<section class="mes11-filtros"><div class="chips11" role="radiogroup" aria-label="Mostrar">${radio('mes-filtro', 'prox', 'Próximos', 'prox')}${radio('mes-filtro', 'cartao', 'Cartão', 'prox')}${cats.length ? radio('mes-filtro', 'cat', 'Categorias', 'prox') : ''}${radio('mes-filtro', 'conta', 'Conta', 'prox')}</div>
     <div class="mf11 mf11-prox">${contasCv(m, dados, ctx, o).join('')}</div>

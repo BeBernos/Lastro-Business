@@ -13,14 +13,15 @@
 import { b64, cifrar, decifrar, importarChave, salDo } from '../app/cofre.js';
 import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial, conferirGravacaoCarteira, errosNovos, textoRecusa } from '../app/parcial.js';
 import { anotar } from '../app/lancamentos.js';
-import { deOutros, metasDoCartao } from '../app/cartao.js';
+import { acertarCaixa, deOutros, metasDoCartao } from '../app/cartao.js';
+import { seguirLista } from '../app/fatura.js';
 import { aplicarDados, extrairDados } from '../app/painel.js';
 import { aplicarCarteira, extrairCarteira } from '../app/carteira.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
-const VERSAO = '14.2.0'; // a do app: sobe junto (o rodar.mjs confere)
+const VERSAO = '14.3.0'; // a do app: sobe junto (o rodar.mjs confere)
 const TITULO_COMMIT = 'Lastro: dados atualizados pelo conector'; // neutro: o título não é cifrado (v13.0)
-const ARQ = { caixa: { ler: extrairDados, gravar: (_, d) => aplicarDados(d) }, carteira: { ler: extrairCarteira, gravar: aplicarCarteira } };
+const ARQ = { caixa: { ler: html => acertarCaixa(extrairDados(html)), gravar: (_, d) => aplicarDados(d) }, carteira: { ler: extrairCarteira, gravar: aplicarCarteira } };
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const hojeBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -264,7 +265,7 @@ function resumoCaixa(d) {
     receitas: (d.receitas || []).map(linha), despesasFixas: (d.despesasFixas || []).map(linha),
     despesasVariaveis: (d.despesasVariaveis || []).filter(x => x.id !== 'var-itau').map(linha),
     obrigacoesCaixa: (d.obrigacoesCaixa || []).map(linha), resgates: (d.resgates || []).map(linha), ajustesCaixa: (d.ajustesCaixa || []).map(linha),
-    cartao: itau && { total: itau.valor, meta_do_mes: metasDoCartao(d)[0], de_outras_pessoas: deOutros(d).map(x => `${x.pessoa}: ${x.descricao} R$ ${x.valor}`), composicao: itau.composicao, categorias: itau.categorias, parcelamentos: (itau.parcelamentos || []).map(p => `${p.item} (${p.atual})`), recorrentes: (itau.assinaturas || []).map(a => `${a.nome} R$ ${a.valor} dia ${a.dia}${a.foraDoMes ? ' (fora deste mês)' : ''}`) },
+    cartao: itau && { total: itau.valor, total_e_a_soma_de: 'lançamentos, parcelas e recorrentes (mude a lista; o total acompanha)', meta_do_mes: metasDoCartao(d)[0], de_outras_pessoas: deOutros(d).map(x => `${x.pessoa}: ${x.descricao} R$ ${x.valor}`), composicao: itau.composicao, categorias: itau.categorias, parcelamentos: (itau.parcelamentos || []).map(p => `${p.item} (${p.atual})`), recorrentes: (itau.assinaturas || []).map(a => `${a.nome} R$ ${a.valor} dia ${a.dia}${a.valorNoMes ? ` (R$ ${a.valorNoMes.valor} em ${a.valorNoMes.mes})` : ''}${a.foraDoMes ? ' (fora deste mês)' : ''}`) },
     totais: { receitas: soma(d.receitas), despesasFixas: soma(d.despesasFixas) },
     patrimonio: d.patrimonio, pendencias: d.pendencias, orcamentos: d.orcamentos, valoresConhecidos: d.valoresConhecidos, cartaoFechaDia: d.cartaoFechaDia,
   };
@@ -340,6 +341,7 @@ async function fechamento(cfg, armazem, { arquivo, dados, mudancas, acrescentar,
   let novo = dados;
   if (typeof novo === 'string') { try { novo = JSON.parse(novo); } catch { return { valido: false, erros: ['o JSON veio cortado ou inválido'] }; } }
   novo = aplicarMudancas(base, { dados: novo, mudancas, acrescentar });
+  if (arquivo === 'caixa' && !errosNovos(atual.dados, novo, arquivo).length) seguirLista(novo, base); // a fatura é a soma da lista (v14.3)
   const c = conferirFechamento(atual.dados, novo, arquivo, hojeBR());
   if (c.erros.length) return { valido: false, erros: c.erros, proximo_passo: 'Corrija e chame de novo (nada foi guardado).' };
   if (so_validar) return { valido: true, vai_mudar: c.resumo, ...(guardado ? { soma_ao_rascunho_de: guardado.em } : {}), proximo_passo: 'Mostre ao Bruno e chame de novo com so_validar=false depois do "pode gravar".' };

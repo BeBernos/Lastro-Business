@@ -9,7 +9,7 @@ const L = await import(R + 'lancamentos.js');
 const { virarMes, pendentesDaVirada } = await import(R + 'virada.js');
 const { rodarMotor, faturaCartao } = await import(R + 'motor.js');
 const { errosNovos } = await import(R + 'parcial.js');
-const { espelharDeOutros } = await import(R + 'cartao.js');
+const { acertarCaixa } = await import(R + 'cartao.js');
 const { conciliar } = await import(R + 'conciliar.js');
 const { gerarDemo } = await import(R + 'demo/gerar.js');
 
@@ -28,7 +28,7 @@ const lista = (evs, fora) => evs.filter(e => Math.abs(e.valor) > 0.004 && !fora(
 function provar(rotulo, inicio, meses) {
   let { cf, cart } = inicio;
   for (let i = 0; i < meses; i++) {
-    cf = espelharDeOutros(cf); // como o app faz ao abrir
+    cf = acertarCaixa(cf); // como o app faz ao abrir
     // fim do mês, tudo aconteceu: a projeção do dia 31 é a promessa
     const fim = structuredClone(cf); fim.ultimaAtualizacao = fimDe(cf.periodo); cartao(fim).atualizadoDia = 31;
     const antes = motor(fim), prox = L.somaMeses(cf.periodo, 1), onde = `${rotulo} ${prox}`;

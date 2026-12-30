@@ -12,7 +12,8 @@ import { dolarizacao, listaAtivos, nomeAtivo, planoDoMes } from './investimentos
 import { posicao, reserva } from './carteira.js';
 import { emTransito } from './liquidez.js';
 import { brl0 } from './graficos.js';
-import { deOutros, limiteDoCartao } from './cartao.js';
+import { cartaoDoMes, deOutros, limiteDoCartao } from './cartao.js';
+import { fixoNaCategoria } from './fatura.js';
 
 const centavos = v => Math.round(v * 100) / 100;
 const proximoDia = iso => new Date(Date.parse(`${iso}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
@@ -24,20 +25,21 @@ const mesesEntre = (de, ate) => { const [a1, m1] = de.split('-').map(Number); co
 // ---------- orçamento por categoria ----------
 // Gasto do mês por categoria = fatura do cartão (var-itau.categorias) + Pix/débito variável com a mesma categoria. v12.8: as
 // contas fixas ficam de fora (aluguel e condomínio estouravam o limite de "Casa", que é do dia a dia).
-// ritmo: projeção para o fim do mês no passo atual (só para o que é gasto livre; recorrentes já entram inteiras).
+// ritmo: projeção para o fim do mês no passo atual (só para o que é gasto livre; parcelas e recorrentes já entram inteiras).
 export function gastoNaCategoria(dados, cat) {
   const vars = dados.despesasVariaveis || [];
   const cartao = (vars.find(x => x.id === 'var-itau')?.categorias || []).filter(c => mesmaCategoria(c.cat, cat)).reduce((s, c) => s + c.valor, 0);
   const pix = vars.filter(x => x.id !== 'var-itau' && x.categoria && x.status === 'confirmado' && mesmaCategoria(x.categoria, cat)).reduce((s, x) => s + Math.abs(x.valor), 0);
-  const outros = deOutros(dados).filter(x => x.cat && mesmaCategoria(x.cat, cat)).reduce((s, x) => s + x.valor, 0); // v14.1: o que outra pessoa paga não gasta o orçamento da casa
-  return { gasto: centavos(cartao + pix - outros), pix: centavos(pix) };
+  const soma = l => l.reduce((s, x) => s + x.valor, 0), dela = deOutros(dados).filter(x => x.cat && mesmaCategoria(x.cat, cat)); // v14.1: o que outra pessoa paga não gasta o orçamento da casa
+  const gasto = centavos(cartao + pix - soma(dela));
+  return { gasto, pix: centavos(pix), fixo: Math.min(gasto, Math.max(0, centavos(fixoNaCategoria(dados, cat) - soma(dela.filter(x => !x.livre))))) };
 }
 export function orcamentoDoMes(dados, { diaHoje, dias }) {
   const lista = (dados.orcamentos || []).filter(o => o && o.cat && o.limite > 0);
   if (!lista.length) return [];
   return lista.map(o => {
-    const { gasto, pix } = gastoNaCategoria(dados, o.cat);
-    const ritmo = diaHoje > 0 && dias ? centavos((gasto / diaHoje) * dias) : gasto;
+    const { gasto, pix, fixo } = gastoNaCategoria(dados, o.cat);
+    const ritmo = diaHoje > 0 && dias ? centavos(fixo + ((gasto - fixo) / diaHoje) * dias) : gasto;
     const pct = gasto / o.limite;
     return { cat: o.cat, nome: nomeCategoria(o.cat), limite: o.limite, gasto, pix, pct, ritmo, sobra: centavos(o.limite - gasto), tom: pct >= 1 ? 'ruim' : pct >= 0.8 ? 'atencao' : 'bom' };
   }).sort((a, b) => b.pct - a.pct);
@@ -322,7 +324,7 @@ export function agendaClaude(cf, cart, hoje) {
 // "seguro para gastar" dos bancos digitais: o que dá para gastar no cartão até o limite saudável e, no caixa, o pior dia
 // dos 12 meses da projeção menos os aportes do plano que ainda não saíram. m: motor (c, tl, p12); ctx: contexto().
 export function livreDeVerdade(m, dados, cart, ctx) {
-  const c = m?.c || {}, limite = limiteDoCartao(dados);
+  const c = m?.c || {}, k = cartaoDoMes(c, dados);
   // v12.5: os aportes e o "cabe?" vêm do aportePlanejado (a mesma resposta do Hoje, do Patrimônio, do Plano e do Mais)
   const ap = aportePlanejado(m, dados, cart, ctx || {});
   const aportes = ap?.valor || 0, folga = folgaDoCaixa(dados);
@@ -332,7 +334,7 @@ export function livreDeVerdade(m, dados, cart, ctx) {
   const pior = piorAFrente(m), pisos = (ctx?.mesPassou ? [] : daqui).map(p => p.saldo).filter(Number.isFinite);
   const piso = pior ? pior.saldo : pisos.length ? Math.min(...pisos) : null;
   const caixa = piso == null ? null : centavos(piso - aportes);
-  const cartao = limite ? { cabe: centavos(Math.max(0, limite - (c.itau || 0))), passou: centavos(Math.max(0, (c.itau || 0) - limite)), porDia: centavos(c.tetoPorDia || 0) } : null;
+  const cartao = k.limite ? { cabe: k.cabe, passou: k.passou, porDia: k.porDia } : null;
   // o número: o que cabe no cartão (o gasto do dia a dia passa por ele); sem limite cadastrado, o que sobra no caixa
   const valor = cartao ? cartao.cabe : Math.max(0, caixa ?? 0);
   // planoPassa = quanto dos aportes não cabe mantendo a folga (0 = cabe; ap.dia = a partir de quando)
@@ -370,8 +372,8 @@ export function comeCotas(hoje, cart) {
 // v12.9: passada a meta do mês, o que ainda dá para fazer: gastar metade do que o ritmo ainda gastaria. → { alvo, porDia,
 // ritmo } ou null (a meta ainda vale, ou a fatura fechou). A meta de cada mês é metasDoCartao (cartao.js).
 export function metaDoCartao(c, dados) {
-  const limite = limiteDoCartao(dados), fatura = c?.itau || 0, ritmo = c?.itauProjetado || 0, dias = c?.diasRest || 0;
-  if (!limite || fatura <= limite || !(dias > 0)) return null;
+  const { fatura, ritmo, passou } = cartaoDoMes(c, dados), dias = c?.diasRest || 0;
+  if (!passou || !(dias > 0)) return null;
   const alvo = Math.max(fatura, Math.round((fatura + Math.max(0, ritmo - fatura) / 2) / 50) * 50);
   return { alvo, porDia: Math.floor((alvo - fatura) / dias), ritmo };
 }
@@ -399,7 +401,7 @@ export function revisaoDoMes(m, dados, cart, ctx, hoje = ctx?.ano ? `${ctx.ano}-
   const custos = (dados?.mesesFechados || []).map(x => x?.resultado).filter(x => Number.isFinite(x?.fixasTotal) && Number.isFinite(x?.variaveisTotal)).slice(-6).map(x => x.fixasTotal + x.variaveisTotal);
   const custo = custos.length ? centavos(custos.reduce((s, v) => s + v, 0) / custos.length) : 0;
   if (r && c.fixas > 0) { const meses = r.atual / (custo || c.fixas); out.push({ id: 'res', rotulo: 'Reserva', meses, custo, sub: custo ? 'do custo da família' : 'das contas fixas', atual: r.atual, alvo: r.alvo, tom: meses >= 3 ? 'bom' : 'atencao' }); }
-  if (limite) { const p = (c.itau || 0) / limite; out.push({ id: 'cart', rotulo: 'Cartão', pct: p, sub: 'da meta', tom: p > 1 ? 'ruim' : p > 0.8 ? 'atencao' : 'bom' }); }
+  if (limite) { const p = cartaoDoMes(c, dados).uso; out.push({ id: 'cart', rotulo: 'Cartão', pct: p, sub: 'da meta', tom: p > 1 ? 'ruim' : p > 0.8 ? 'atencao' : 'bom' }); }
   const rt = ritmoLivre(c, limite, ctx);
   // v11.32: "+R$ 1.290 contra o ritmo" não dizia se era sobra ou estouro — o valor sai sem sinal e a frase diz o lado
   if (rt) out.push({ id: 'ritmo', rotulo: 'Gasto livre', dif: rt.dif, sub: rt.dif > 0 ? 'acima do ritmo: sai da sobra' : 'abaixo do ritmo: sobrando', tom: rt.dif > 0 ? 'ruim' : 'bom', ...rt });

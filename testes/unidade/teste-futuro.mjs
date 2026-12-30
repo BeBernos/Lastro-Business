@@ -29,12 +29,13 @@ const { htmlAba, seletorMes, telaDoMes, mesesDoSeletor } = await import(R + 'tel
 const { numerosDoTopo, htmlTopoCarvao, opcoesDoMais } = await import(R + 'v10.js');
 const { agendaDeContas, contexto, proximasContas } = await import(R + 'resumo.js');
 const { errosNovos } = await import(R + 'parcial.js');
-const { espelharDeOutros } = await import(R + 'cartao.js');
+const { acertarCaixa, cartaoDoMes } = await import(R + 'cartao.js');
 const { tirarPendencia } = await import(R + 'fazer.js');
+const { lojaDaParcela } = await import(R + 'fatura.js');
 const { conferirNumeros } = await import(R + 'conferencia.js');
 const { virarMes } = await import(R + 'virada.js');
 const { conciliar, categorizar } = await import(R + 'conciliar.js');
-const { cobrancasEmDobro } = await import(R + 'extrato.js');
+const { cobrancasEmDobro, planilhaFatura } = await import(R + 'extrato.js');
 const { gerarDemo } = await import(R + 'demo/gerar.js');
 
 const falhas = new Map(); let contas = 0;
@@ -46,6 +47,11 @@ const RUIM = /\bNaN\b|undefined|\bInfinity\b|∞|\[object|Invalid Date|R\$ ?null
 
 // ---------- os dados de cada caso ----------
 const cartaoDe = d => d.despesasVariaveis.find(x => x.id === 'var-itau');
+// v14.3: a fatura é o mesmo número na lista, na planilha, nas categorias e na tela, seja qual for a mexida
+const faturaBate = (nome, d, onde, m = rodarMotor(L.conhecidosNaProjecao(d))) => {
+  const it = cartaoDe(d), pl = planilhaFatura(d), n = [pl.total, m.c.itau, cartaoDoMes(m.c, d).fatura, it.categorias.reduce((s, x) => s + x.valor, 0), pl.abas[1].linhas.reduce((s, l) => s + l[1], 0), it.composicao.parcelas + it.composicao.agendado + it.composicao.gastoLivre];
+  confere(`${nome}: a fatura é o mesmo número em todo lugar`, n.every(v => Math.abs(v - it.valor) < 0.005), `${onde}: ${it.valor} × ${n.map(c2)}`);
+};
 const comprar = (d, hoje, c) => L.lancarCartao(d, { cat: 'Clothing', data: hoje, ...c }, hoje);
 const VARIANTES = {
   normal: x => x,
@@ -78,6 +84,7 @@ const VARIANTES = {
 // ---------- desenhar tudo ----------
 function desenhar({ cf, cart }, hoje, onde) {
   const m = rodarMotor(L.conhecidosNaProjecao(cf)), ctx = contexto(cf, new Date()), n0 = avisos.length;
+  faturaBate('Abrir o app', cf, onde, m);
   const op = { github: true, hoje, carteira: cart, ligados: { itau: true, binance: true } };
   for (const aba of ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais']) for (const abertos of [new Set(), new Set([`detalhes-${aba}`, 'contas-mes', 'cats-mes', 'retro', 'cortar', 'resumo-mes', 'conferir', 'fazer'])]) {
     let html = '';
@@ -109,7 +116,8 @@ function usar({ cf, cart }, hoje, onde) {
   const longe = virou && hoje.slice(0, 7) > L.somaMeses(cf.periodo, 1); // 2 meses sem fechar: o cartão espera o fechamento
   const faz = (nome, fn, dif, { carteira = false } = {}) => {
     let d;
-    try { d = fn(cf); } catch (e) { confere(`${nome}: grava`, false, `${onde}: ${e.message}`); return null; }
+    try { d = acertarCaixa(fn(cf)); } catch (e) { confere(`${nome}: grava`, false, `${onde}: ${e.message}`); return null; }
+    faturaBate(nome, d, onde);
     const erros = errosNovos(cf, d, 'caixa');
     confere(`${nome}: os dados continuam inteiros`, !erros.length, `${onde}: ${erros[0]}`);
     if (dif != null) confere(`${nome}: o saldo de hoje muda ${dif}`, Math.abs(c2(caixa(d) - antes) - dif) < 0.005, `${onde}: mudou ${c2(caixa(d) - antes)}`);
@@ -137,11 +145,11 @@ function usar({ cf, cart }, hoje, onde) {
   if (longe) return;
 
   // v14.1: outra pessoa paga — a entrada nasce sozinha, o saldo de hoje não muda, e receber entra na conta
-  const dela = faz('Compra que outra pessoa paga', d => espelharDeOutros(comprar(d, hoje, { valor: 60, descricao: 'Teste de outro', quemPaga: 'Pessoa Nova' })), 0);
+  const dela = faz('Compra que outra pessoa paga', d => acertarCaixa(comprar(d, hoje, { valor: 60, descricao: 'Teste de outro', quemPaga: 'Pessoa Nova' })), 0);
   if (dela) {
     const e = dela.entradasFuturasApp.find(x => x.quemPaga === 'Pessoa Nova');
     confere('Compra que outra pessoa paga: nasce a entrada', e?.valor === 60 && e.faturaDe === (virou ? L.somaMeses(cf.periodo, 1) : cf.periodo), `${onde}: ${JSON.stringify(e)}`);
-    if (e) faz('Recebi de quem pagou', () => espelharDeOutros(L.receberDeOutros(dela, { id: e.id, valor: 60, data: hoje }, hoje, T)), 60);
+    if (e) faz('Recebi de quem pagou', () => acertarCaixa(L.receberDeOutros(dela, { id: e.id, valor: 60, data: hoje }, hoje, T)), 60);
   }
   const temMercado = cartaoDe(cf).categorias.some(c => c.cat === 'Supermarket' && c.valor > 5);
   for (const [nome, extra] of [['Compra no cartão', {}], ['Compra em 3x', { parcelas: 3 }], ['Assinatura', { recorrente: true }], ...(temMercado ? [['Estorno', { estorno: true, valor: 5 }]] : [])]) {
@@ -154,6 +162,17 @@ function usar({ cf, cart }, hoje, onde) {
       confere(`${nome}: apagar volta ao que era`, Math.abs(a.valor - b.valor) < 0.005 && (a.assinaturas || []).length === (b.assinaturas || []).length && (a.parcelamentos || []).length === (b.parcelamentos || []).length && (z.faturaProximoCiclo?.comprasNovas || []).length === (cf.faturaProximoCiclo?.comprasNovas || []).length, onde);
     } catch (e) { confere(`${nome}: apagar volta ao que era`, false, `${onde}: ${e.message}`); }
     else confere(`${nome}: aparece na lista de compras`, false, onde);
+  }
+  // v14.3: mexer numa recorrente e numa parcela, com cada alcance; a fatura deste mês só muda quando o alcance inclui este mês
+  const it0 = cartaoDe(cf), iA = (it0.assinaturas || []).findIndex(a => a.foraDoMes !== cf.periodo), a0 = it0.assinaturas?.[iA], p0 = (it0.parcelamentos || [])[0];
+  for (const alcance of ['mes', 'todos', 'proximos']) {
+    if (a0) { const d = faz(`Recorrente, valor (${alcance})`, x => L.editarAssinatura(x, { indice: iA, nomeAntes: a0.nome, nome: a0.nome, valor: c2(a0.valor + 7), dia: a0.dia || 1, cat: a0.cat, alcance }, hoje), 0);
+      if (d && alcance === 'proximos') confere('Recorrente, só as próximas: a fatura deste mês não muda', Math.abs(cartaoDe(d).valor - it0.valor) < 0.005, onde);
+      faz(`Recorrente, tirar (${alcance})`, x => L.removerAssinatura(x, { indice: iA, nomeAntes: a0.nome, cat: a0.cat, alcance }, hoje), 0); }
+    if (p0) { const [k, n] = String(p0.atual).split('/').map(Number);
+      const d = faz(`Parcela, valor (${alcance})`, x => L.editarParcelamento(x, { indice: 0, itemAntes: p0.item, loja: lojaDaParcela(p0), valor: 33.33, atual: k, total: n, cat: p0.cat || 'Others', alcance }, hoje), 0);
+      if (d && alcance === 'proximos') confere('Parcela, só as próximas: a fatura deste mês não muda', Math.abs(cartaoDe(d).valor - it0.valor) < 0.005, onde);
+      if (alcance !== 'mes') faz(`Parcelamento, tirar (${alcance})`, x => L.excluirParcelamento(x, { indice: 0, itemAntes: p0.item, alcance }, hoje), 0); }
   }
 
 }
@@ -174,7 +193,7 @@ function virarEUsar(d, hoje, onde) {
 // ---------- as datas: mês aberto (começo, meio, fim) e virado sem fechar ----------
 const casos = [];
 if (reais) {
-  const cf = JSON.parse(readFileSync(process.argv[2], 'utf8')), cart = JSON.parse(readFileSync(process.argv[3], 'utf8')), base = cf.ultimaAtualizacao;
+  const cf = acertarCaixa(JSON.parse(readFileSync(process.argv[2], 'utf8'))), cart = JSON.parse(readFileSync(process.argv[3], 'utf8')), base = cf.ultimaAtualizacao;
   for (const h of [base, fimDe(cf.periodo), ...[1, 4, 7, 20, 31, 35, 62].map(n => maisDias(fimDe(cf.periodo), n))]) casos.push({ dados: { cf, cart }, base, hoje: h });
 } else for (const base of ['2026-12-01', '2026-12-10', '2026-12-31', '2027-01-15', '2027-02-28', '2027-04-30', '2027-10-20', '2028-02-29']) {
   const fim = fimDe(base.slice(0, 7));
@@ -182,7 +201,7 @@ if (reais) {
 }
 for (const { dados, base, hoje } of casos.filter((_, i) => reais || i % 3 === parte)) for (const [nome, mudar] of Object.entries(VARIANTES)) {
   const onde = `dados de ${base}, hoje ${hoje}, ${nome}`;
-  irPara(base); const d = mudar(structuredClone(dados), base);
+  irPara(base); const d = mudar(structuredClone(dados), base); acertarCaixa(d.cf); // como o app faz ao abrir
   irPara(hoje);
   try { desenhar(d, hoje, onde); usar(d, hoje, onde); virarEUsar(d, hoje, onde); } catch (e) { confere('roda até o fim', false, `${onde}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
   if (nome === 'provisoria') confere('a cobrança provisória e a final são avisadas', cobrancasEmDobro(d.cf).some(x => x.pendente), onde);

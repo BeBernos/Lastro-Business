@@ -12,7 +12,8 @@ import { dataDaCompra, extratoDoMes, filtrarExtrato, TIPOS } from './extrato.js'
 import { aportePlanejado, livreDeVerdade } from './indicadores.js';
 import { icTom, ligarDicas } from './graficos.js';
 import { paraFazer, tirarPendencia } from './fazer.js';
-import { deOutros, espelharDeOutros, limiteDoCartao, metasDoCartao, mudarMetaDoCartao, parecemDeOutros, pessoasQuePagam, quemPagaDaNota } from './cartao.js';
+import { cartaoDo, compraDaParcela, compraDaRecorrente, valorNoMes, valorParcela } from './fatura.js';
+import { acertarCaixa, deOutros, limiteDoCartao, metasDoCartao, mudarMetaDoCartao, parecemDeOutros, pessoasQuePagam, quemPagaDaNota } from './cartao.js';
 import { conciliar, juntarParcial, lerParcial } from './conciliar.js';
 import { alertasPlano, rendimentoRendaFixa, textoEstrategia, textoPesquisa } from './estrategia.js';
 import { conferirNumeros } from './conferencia.js';
@@ -44,7 +45,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '14.2.0';
+const VERSAO_APP = '14.3.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -439,7 +440,7 @@ async function abrirDiagnostico() {
 // ---------- App com abas ----------
 function montarResumo() {
   try {
-    estado.dados = espelharDeOutros(extrairDados(estado.conteudo.html));
+    estado.dados = acertarCaixa(extrairDados(estado.conteudo.html));
     // v11.6.5: o valor de um mês que vem informado no app entra na projeção (só no cálculo; os dados não mudam)
     estado.motor = feriasNoSalario(rodarMotor(conhecidosNaProjecao(estado.dados)), estado.dados);
     sincronizarCategorias();
@@ -831,7 +832,7 @@ async function importar(arquivo) {
   { let quebrou; try { quebrou = errosNovos(estado.dados, extrairDados(html), 'caixa'); } catch { quebrou = ['o arquivo não tem os dados do caixa (cashflow-data)']; }
     if (quebrou.length) return aviso({ titulo: 'Arquivo não importado', detalhe: `${textoRecusa(quebrou)} Peça ao Claude o arquivo de novo.` }, { erro: true, fixo: true }); }
   // v11.6.5: chegou o mês seguinte — o pago de cada conta que varia entra no histórico e os próximos meses usam a média de 3
-  if (estado.dados) { try { const novo = extrairDados(html), d2 = espelharDeOutros(levarFeitos(estado.dados, guardarComposicao(estado.dados, mediaDasContas(estado.dados, novo)))); if (d2 !== novo) html = aplicarDados(d2); } catch { /* fica o arquivo como veio */ } }
+  if (estado.dados) { try { const novo = extrairDados(html), d2 = acertarCaixa(levarFeitos(estado.dados, guardarComposicao(estado.dados, mediaDasContas(estado.dados, novo)))); if (d2 !== novo) html = aplicarDados(d2); } catch { /* fica o arquivo como veio */ } }
   const conteudo = { html: estado.cofre ? patrimonioDaCarteira(html) : html, arquivo: arquivo.name || null, importadoEm: new Date().toISOString() };
   if (!estado.cofre) {
     if (estado.remoto === undefined) await consultarRemoto();
@@ -2009,12 +2010,13 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
     const cart0 = baseCart ? extrairCarteira(baseCart.html) : null;
     if (cart0 && !cart0.metas && estado.metasCopia?.length) cart0.metas = estado.metasCopia;
     if (cart0 && !cart0.fichas_ativos && estado.fichasCopia) cart0.fichas_ativos = estado.fichasCopia;
+    acertarCaixa(dados0); // depois da lista de categorias, que diz o que é a mesma categoria
     let r = alterar(dados0, cart0); // lança erro de validação sem mudar nada
     if (!r?.cf) r = { cf: r, cart: cart0 };
     // v12.9: conta paga conclui o passo dela no plano; o que as metas tiram da conta vai para a projeção do caixa
     // v14.0: a virada do mês já faz os dois lados; comparar os aportes do mês velho com os do novo os desfaria
     if (!r.virada) r = { ...r, cart: concluirPassosPagos(dados0, r.cf, r.cart, hoje) };
-    r.cf = espelharDeOutros(espelharGastos(r.cf, r.cart)); // v14.1: e o que outra pessoa paga no cartão vira entrada a receber
+    r.cf = acertarCaixa(espelharGastos(r.cf, r.cart)); // v14.1: e o que outra pessoa paga no cartão vira entrada a receber
     sinc = r.virada ? { cart: r.cart } : sincronizar(dados0, r.cf, r.cart, hoje);
     const cartNovo = sinc.cart;
     const cartMudou = !!cartNovo && cartNovo !== cart0;
@@ -3040,6 +3042,9 @@ function abrirCompra(indice) {
   if (!podeLancar({ cartao: true })) return;
   const r = comprasApp(estado.dados).find(x => x.indice === indice);
   if (!r) return aviso('Essa compra não está mais no painel — busque a atualização.', { erro: true });
+  // v14.3: a cobrança deste mês de uma recorrente abre a recorrente, que pergunta de quando vale (antes mudava tudo sem perguntar)
+  const itC = cartaoDo(estado.dados), ia = r.recorrente ? (itC.assinaturas || []).findIndex(a => compraDaRecorrente(itC, a) === itC.lancamentosApp[indice]) : -1;
+  if (ia >= 0) return abrirAssinatura(ia);
   const n = Number(String(r.parcelas || '').match(/^1\/(\d+)/)?.[1]) || 1;
   const total = n > 1 ? lerValor(String(r.parcelas).split(' de ')[1] || '') || Math.round(r.valor * n * 100) / 100 : Math.abs(r.valor);
   const alvo = { indice, descricao: r.descricao, valor: r.valor };
@@ -3054,7 +3059,7 @@ function abrirCompra(indice) {
     <p class="erro" id="cErro"></p>`);
   folha.querySelector('#cEditar')?.addEventListener('click', () => abrirLancar('cartao', {
     editar: alvo, origem: r.origem, valor: virgula(total.toFixed(2)), desc: r.descricao, cat: r.cat, data: r.data, parcelas: n,
-    recorrente: !!r.recorrente, proxima: !!r.proximaFatura, pontual: undefined, nota: r.nota || '', quemPaga: r.quemPaga ?? (quemPagaDaNota(r.nota) || undefined),
+    recorrente: !!r.recorrente && !r.ultima, proxima: !!r.proximaFatura, pontual: undefined, nota: r.nota || '', quemPaga: r.quemPaga ?? (quemPagaDaNota(r.nota) || undefined),
   }));
   folha.querySelector('#cQuem')?.addEventListener('click', () => abrirQuemPaga(r.descricao, r.quemPaga ?? quemPagaDaNota(r.nota), pessoa => ({ compras: [{ ...alvo, pessoa }] }), n > 1));
   folha.querySelector('#cParcela')?.addEventListener('click', () => abrirParcelaCompra(r, alvo, n));
@@ -3240,7 +3245,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '14.1.0';
+const VERSAO_PROJETO = '14.3.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
@@ -3507,21 +3512,21 @@ function abrirPesquisa(ativo, { estrategia = false, fichas = false, passo = 0, n
   });
 }
 
-// v9.5: parcelamento do agente (Samsung, Leiturinha…) — muda as próximas faturas; a deste mês já veio do Itaú
+// v9.5: parcelamento (Samsung, Leiturinha…). v14.3: mudou o valor, pergunta de quando vale; a fatura deste mês acompanha
 function abrirParcelamento(i, rascunho = null) {
   if (!podeLancar()) return;
   const it = (estado.dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
   const p = it?.parcelamentos?.[i];
   if (!p) return aviso('Esse parcelamento não está mais no painel — busque a atualização.', { erro: true });
   const lojaP = String(p.item || '').replace(/\s*—\s*parcela.*$/i, '');
-  const valorP = Number((String(p.item).match(/R\$\s*([\d.]+,\d{2})/) || [])[1]?.replace(/\./g, '').replace(',', '.')) || 0;
+  const valorP = compraDaParcela(it, p)?.valor ?? valorNoMes(p, estado.dados.periodo), sempreP = valorParcela(p); // o desta fatura e o das próximas
   const [nP, tP] = String(p.atual || '1/1').split('/').map(Number);
   // v9.6: categoria (rascunho = o que estava digitado antes de abrir o seletor de categorias)
   const r = rascunho || { loja: lojaP, valor: valorP, n: nP, t: tP, cat: p.cat || adivinharCategoria(lojaP.replace(/\s*\(compra.*$/, '')) || '', data: p.dataCompra || dataDaCompra(p.item, estado.dados.periodo) };
   const { loja, valor, n, t } = r;
   const folha = abrirFolha(`
     <h2>Parcelamento no cartão</h2>
-    <p class="meta">A parcela desta fatura já veio do Itaú. O que você mudar aqui vale para as próximas faturas.</p>
+    <p class="meta">Já está na fatura de ${MESES_LONGOS[Number(estado.dados.periodo.slice(5)) - 1]}.${Math.abs(valorP - sempreP) >= 0.005 ? ` Nas próximas, ${esc(brlTexto(sempreP))}.` : ''}</p>
     <form id="formLanc">
       <label for="pLoja">Compra</label>
       <input class="campo" id="pLoja" autocomplete="off" value="${esc(loja)}" required>
@@ -3563,13 +3568,19 @@ function abrirParcelamento(i, rascunho = null) {
     const f = estadoP();
     abrirCategorias({ tipo: 'cartao', atual: f.cat, aoEscolher: c => abrirParcelamento(i, { ...f, cat: c }), aoVoltar: () => abrirParcelamento(i, f) });
   };
-  ligarFormLanc(folha, () => {
-    const v = lerValor($p('#lValor').value);
-    return [x => editarParcelamento(x, { indice: i, itemAntes: p.item, loja: $p('#pLoja').value, valor: v, atual: $p('#pAtual').value, total: $p('#pTotal').value, cat: r.cat, dataCompra: $p('#pData').value || undefined }, hojeBrasil()), `Parcelamento: ${$p('#pLoja').value.trim()} ${brlTexto(v)}`];
+  ligarFormLanc(folha, async () => {
+    const f = estadoP(), v = lerValor($p('#lValor').value);
+    let alcance = 'nome';
+    if (Math.abs(v - valorP) >= 0.005) {
+      alcance = f.t > f.n ? await escolherAlcance({ titulo: `Mudar a parcela de ${lojaP} de quando?`, texto: `${brlTexto(valorP)} → ${brlTexto(v)}`, rotulos: ALCANCES_PARCELA }) : 'todos';
+      if (!alcance) { abrirParcelamento(i, f); return null; }
+    }
+    return [x => editarParcelamento(x, { indice: i, itemAntes: p.item, loja: f.loja, valor: v, atual: f.n, total: f.t, cat: f.cat, dataCompra: f.data || undefined, alcance }, hojeBrasil()), `Parcelamento: ${f.loja.trim()} ${brlTexto(v)}`];
   });
   $p('#pExcluir').onclick = async () => {
-    if (!(await confirmar({ titulo: `Tirar ${lojaP}?`, texto: 'Sai das próximas faturas. A desta fatura não muda. Dá para desfazer.', sim: 'Tirar', perigo: true, manter: true }))) return abrirParcelamento(i);
-    try { await aplicarLancamento(x => excluirParcelamento(x, { indice: i, itemAntes: p.item }, hojeBrasil()), `Parcelamento tirado: ${lojaP}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
+    const alcance = await escolherAlcance({ titulo: `Tirar ${lojaP} de quando?`, texto: `${brlTexto(valorP)} por parcela. Dá para desfazer depois.`, opcoes: ['proximos', 'todos'], rotulos: ALCANCES_PARCELA, detalhes: { proximos: 'Já quitei: a desta fatura fica e as próximas saem.', todos: 'Não existe: sai desta fatura também.' } });
+    if (!alcance) return abrirParcelamento(i);
+    try { await aplicarLancamento(x => excluirParcelamento(x, { indice: i, itemAntes: p.item, alcance }, hojeBrasil()), `Parcelamento tirado: ${lojaP}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
   };
 }
 // v12.1 (ideia de 14/12): antecipou as parcelas no app do Itaú → as próximas faturas ficam sem elas e o valor pago entra
@@ -3639,11 +3650,12 @@ function abrirAssinatura(i, rascunho = null) {
   const it = (estado.dados.despesasVariaveis || []).find(x => x.id === 'var-itau');
   const a = it?.assinaturas?.[i];
   if (!a) return aviso('Essa recorrente não está mais no painel — busque a atualização.', { erro: true });
-  const r = rascunho || { nome: a.nome, valor: virgula(a.valor.toFixed(2)), dia: a.dia || 1, cat: a.cat || adivinharCategoria(a.nome) || '', nota: a.nota || '' };
+  const nesta = compraDaRecorrente(it, a)?.valor ?? valorNoMes(a, estado.dados.periodo); // o que foi cobrado nesta fatura; `a.valor` é o das próximas
+  const r = rascunho || { nome: a.nome, valor: virgula(nesta.toFixed(2)), dia: a.dia || 1, cat: a.cat || adivinharCategoria(a.nome) || '', nota: a.nota || '' };
   const [, mesP] = estado.dados.periodo.split('-').map(Number);
   const folha = abrirFolha(`
     <h2>Recorrente no cartão</h2>
-    <p class="meta">Já está na fatura de ${MESES_LONGOS[mesP - 1]} e se repete nas próximas.</p>
+    <p class="meta">${a.foraDoMes === estado.dados.periodo ? `Fora da fatura de ${MESES_LONGOS[mesP - 1]}; volta` : `Já está na fatura de ${MESES_LONGOS[mesP - 1]} e se repete`} nas próximas${Math.abs(nesta - a.valor) >= 0.005 ? `, com ${esc(brlTexto(a.valor))}` : ''}.</p>
     <form id="formLanc">
       <label for="aNome">Nome</label>
       <input class="campo" id="aNome" autocomplete="off" value="${esc(r.nome)}" required>
@@ -3666,7 +3678,7 @@ function abrirAssinatura(i, rascunho = null) {
   const estadoA = () => ({ nome: $a('#aNome').value, valor: $a('#aValor').value, dia: $a('#aDia').value, cat: r.cat, nota: $a('#aNota').value });
   const dif = () => {
     const v = lerValor($a('#aValor').value);
-    const delta = Math.round((v - a.valor) * 100) / 100;
+    const delta = Math.round((v - nesta) * 100) / 100;
     $a('#aDif').hidden = !(Math.abs(delta) >= 0.01 && v > 0);
     if (!$a('#aDif').hidden) $a('#aDif').textContent = `Diferença de ${delta > 0 ? '+' : '−'}${brlTexto(Math.abs(delta))} por mês${r.cat ? `, em ${nomeCategoria(r.cat)}` : ''}.`;
   };
@@ -3679,10 +3691,10 @@ function abrirAssinatura(i, rascunho = null) {
   ligarFormLanc(folha, async () => {
     const f = estadoA();
     const v = lerValor(f.valor);
-    let alcance = 'todos';
-    if (Math.abs(v - a.valor) >= 0.005) {
+    let alcance = 'nome';
+    if (Math.abs(v - nesta) >= 0.005) {
       const mes = MESES_LONGOS[mesP - 1];
-      alcance = await escolherAlcance({ titulo: `Mudar ${a.nome} de quando?`, texto: `${brlTexto(a.valor)} → ${brlTexto(v)} por mês.`, rotulos: ALCANCES_EDITAR, detalhes: { mes: `Só na fatura de ${mes}; nas próximas volta a ${brlTexto(a.valor)}.`, todos: `Na fatura de ${mes} e nas próximas.`, proximos: `A fatura de ${mes} fica como está.` } });
+      alcance = await escolherAlcance({ titulo: `Mudar ${a.nome} de quando?`, texto: `${brlTexto(nesta)} → ${brlTexto(v)} por mês.`, rotulos: ALCANCES_EDITAR, detalhes: { mes: `Só na fatura de ${mes}; nas próximas, ${brlTexto(a.valor)}.`, todos: `Na fatura de ${mes} e nas próximas.`, proximos: `A fatura de ${mes} fica como está.` } });
       if (!alcance) { abrirAssinatura(i, f); return null; }
     }
     return [x => editarAssinatura(x, { indice: i, nomeAntes: a.nome, nome: f.nome, valor: v, dia: f.dia, cat: f.cat, nota: f.nota, alcance }, hojeBrasil()), `Recorrente: ${f.nome.trim()} ${brlTexto(v)}`];

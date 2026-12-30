@@ -7,7 +7,7 @@ import { resultadoDoMes, valorPorFonte } from './investimentos.js';
 import { emTransito } from './liquidez.js';
 import { contexto, mesDeHoje } from './resumo.js';
 import { livreDeVerdade, metaDoCartao } from './indicadores.js';
-import { limiteDoCartao } from './cartao.js';
+import { cartaoDoMes } from './cartao.js';
 import { caixaHoje, hojeBrasil } from './lancamentos.js';
 import { planoSalario } from './v12.js';
 
@@ -68,11 +68,11 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
       pilulas: [...(s.estado ? [{ texto: { Saudável: 'Carteira saudável', Atenção: 'Carteira pede atenção' }[s.estado] || s.estado, tom }] : []), { texto: `${brl(Math.abs(mercado))} no mês`, seta: mercado < 0 ? 'cai' : 'sobe' }, ...(s.fiel != null ? [`${s.fiel}% fiel ao alvo`] : []), ...(liq.aporte ? [`${brl(liq.aporte)} a liquidar`] : [])] }; // v11.6.2: rótulos que dizem de quê
   }
   if (aba === 'cartao') {
-    const limite = limiteDoCartao(dados);
+    const k = cartaoDoMes(c, dados);
     const dia = dados.calendario?.faturaCartao;
     const prox = ctx.mes === 12 ? 1 : ctx.mes + 1;
     return { ...base, titulo: 'Cartão', eyebrow: `Fatura de ${MESES[ctx.mes - 1]} até agora`, valor: c.itau,
-      pilulas: [limite && c.itau > limite ? { texto: `${brl(c.itau - limite)} acima da meta`, tom: 'ruim' } : `Cabem ${brl(Math.max(0, limite - c.itau))}`, ...(dia ? [`Vence ${pad(dia)}/${pad(prox)}`] : [])] };
+      pilulas: [k.passou ? { texto: `${brl(k.passou)} acima da meta`, tom: 'ruim' } : `Cabem ${brl(k.cabe)}`, ...(dia ? [`Vence ${pad(dia)}/${pad(prox)}`] : [])] };
   }
   if (aba === 'mes' && Array.isArray(m?.tl?.porDia) && m.tl.porDia.length && Number.isFinite(c.caixa)) {
     // v9.25: o Caixa também responde no topo — o saldo de hoje, o pior ponto daqui em diante e como o mês fecha

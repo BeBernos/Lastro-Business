@@ -6,6 +6,7 @@
 // lancamentos.js), e sai { c, tl, p12, plp, cf, alertas }. "Hoje" é a data dos dados (ultimaAtualizacao).
 import { brlTexto } from './formato.js';
 import { foraDoRitmo, limiteDoCartao, totalDeOutros } from './cartao.js';
+import { itensDaFatura, valorParcela } from './fatura.js';
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const MESES_LONGOS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -46,15 +47,16 @@ function ajustaDia(d, ano, mes, dia, tipo, status, metodo) {
 // ---------- cartão ----------
 const itau = d => (d.despesasVariaveis || []).find(x => x.id === 'var-itau');
 
-// A fatura sai das listas (a soma das categorias manda; os totais digitados são só o plano B). Três blocos: parcelas de
-// compras antigas, assinaturas do mês (`agendado`) e o gasto livre, que é o que resta. `recorrentes` = todas as
-// assinaturas, também as que ficam fora só deste mês (foraDoMes): é o que as próximas faturas levam.
+// A fatura sai da cópia guardada, que só fatura.js escreve a partir da lista de compras (refazerFatura). Três blocos:
+// parcelas de compras antigas, recorrentes do mês (`agendado`) e o gasto livre, que é o que resta. `recorrentes` = todas as
+// recorrentes, também as que ficam fora só deste mês (foraDoMes): é o que as próximas faturas levam.
 export function faturaCartao(d) {
   const it = itau(d);
   if (!it) return { valor: 0, parcelas: 0, agendado: 0, recorrentes: 0, gastoLivre: 0, comprometido: 0 };
   const comp = it.composicao || {}, assin = it.assinaturas || [];
   const valor = it.categorias?.length ? cent(soma(it.categorias, x => x.valor)) : it.valor || 0;
-  const agendado = assin.length ? cent(soma(assin.filter(a => a.foraDoMes !== d.periodo), a => a.valor)) : comp.agendado || 0;
+  const doMes = itensDaFatura(d).filter(i => i.bloco === 'agendado');
+  const agendado = assin.length || doMes.length ? cent(soma(doMes)) : comp.agendado || 0;
   const recorrentes = assin.length ? cent(soma(assin, a => a.valor)) : agendado;
   const parcelas = comp.parcelas || 0;
   return { valor, parcelas, agendado, recorrentes, gastoLivre: cent(valor - parcelas - agendado), comprometido: parcelas + agendado };
@@ -62,9 +64,8 @@ export function faturaCartao(d) {
 
 // "Samsung — parcela R$169,90" → nome, valor, parcela atual e a partir de quando sai da fatura
 const parcelamentos = d => (itau(d)?.parcelamentos || []).map(p => {
-  const v = /R\$\s*([\d.,]+)/.exec(p.item || '');
   const n = Number((/\/(\d+)/.exec(p.atual || '') || [])[1]); // "3/10": a 1ª caiu 9 meses antes da última
-  return { nome: (p.item || '').split(' — ')[0], valor: v ? parseFloat(v[1].replace(/\./g, '').replace(',', '.')) : 0, atual: p.atual, saiA_partir: p.saiDaFaturaA_partir_de, ultimaParcela: p.ultimaParcela,
+  return { nome: (p.item || '').split(' — ')[0], valor: valorParcela(p), atual: p.atual, saiA_partir: p.saiDaFaturaA_partir_de, ultimaParcela: p.ultimaParcela,
     inicio: n && p.ultimaParcela ? maisMeses(p.ultimaParcela, 1 - n) : '' };
 });
 const ativasEm = (lista, ym) => lista.filter(p => !p.saiA_partir || ym < p.saiA_partir);

@@ -12,8 +12,8 @@ import { listaAtivos, nomeAtivo } from './investimentos.js';
 import { prazoResgate } from './liquidez.js';
 import { mesmaCategoria, nomeCategoria, nomeLoja } from './categorias.js';
 import { ordemAportes, textoItem } from './ficha.js';
-import { valorParcela } from './extrato.js';
-import { limiteDoCartao, metasDoCartao, totalDeOutros } from './cartao.js';
+import { valorParcela } from './fatura.js';
+import { cartaoDoMes, limiteDoCartao, metasDoCartao, totalDeOutros } from './cartao.js';
 import { htmlRetro, retrospectiva } from './retro.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -448,16 +448,16 @@ export function htmlResumoMes(res, curto = false) {
 
 // v14.1: a meta do mês, como ela foi feita e os próximos degraus até o limite saudável
 export function htmlLimite(m, dados, ctx, { github = false } = {}) {
-  const c = m?.c || {}, limite = limiteDoCartao(dados), outros = totalDeOutros(dados);
+  const c = m?.c || {}, k = cartaoDoMes(c, dados), { limite, uso: usado, ritmo: proj } = k, outros = totalDeOutros(dados);
   if (!limite || ctx.mesPassou) return '';
   const iso = dataQueFecha(dados), fecha = ddmm(iso), recomeca = recomecaEm(iso), metas = metasDoCartao(dados, 13), { meta, destino, comprometido, livre, mediaLivre, fixa } = metas[0];
-  const usado = (c.itau || 0) / limite, proj = c.itauProjetado, dica = metaDoCartao(c, dados), mes = MESES[ctx.mes - 1];
+  const dica = metaDoCartao(c, dados), mes = MESES[ctx.mes - 1];
   const chega = metas.findIndex(x => x.meta <= destino), degraus = metas.slice(1, chega > 0 ? Math.min(chega, 6) + 1 : 5), corte = mediaLivre ? 1 - livre / mediaLivre : 0;
   const como = fixa ? `Você fixou a meta em ${brl0(meta)}.` : meta <= destino ? `A meta já é o seu limite saudável, ${brl0(destino)}.`
     : `Já entram ${brl0(comprometido)} de parcelas e recorrentes; sobram ${brl0(livre)} para gastar${corte >= 0.03 ? `, ${Math.round(corte * 100)}% menos que a sua média de ${brl0(mediaLivre)}` : ''}.`;
   return `${secaoCv('Meta do cartão', { id: 'v10-mais-cartao', link: github ? linkCv('Mudar', 'data-meta-cartao') : '' })}${blocoCv(`
-    <div class="v12-meta"><span>Fatura até agora <b class="num">${esc(brl0(c.itau || 0))}</b></span><span>Meta de ${esc(mes)} <b class="num">${esc(brl0(limite))}</b></span></div>${barra(usado, usado > 1 ? 'acima' : usado > 0.8 ? 'perto' : '')}
-    <p class="cv-texto">${usado > 1 ? `Passou ${esc(brl0((c.itau || 0) - limite))} da meta.` : `Usado ${esc(pct(usado))}; cabem ${esc(brl0(limite - (c.itau || 0)))}${c.diasRest ? ` (${esc(brl0((limite - (c.itau || 0)) / c.diasRest))} por dia)` : ''}.`}${Number.isFinite(proj) && proj > 0 ? ` No ritmo, fecha em ${esc(brl0(proj))}.` : ''} ${esc(fechaRecomeca(fecha, recomeca))}</p>
+    <div class="v12-meta"><span>Fatura até agora <b class="num">${esc(brl0(k.fatura))}</b></span><span>Meta de ${esc(mes)} <b class="num">${esc(brl0(limite))}</b></span></div>${barra(usado, usado > 1 ? 'acima' : usado > 0.8 ? 'perto' : '')}
+    <p class="cv-texto">${usado > 1 ? `Passou ${esc(brl0(k.passou))} da meta.` : `Usado ${esc(pct(usado))}; cabem ${esc(brl0(k.cabe))}${k.porDia ? ` (${esc(brl0(k.porDia))} por dia)` : ''}.`}${proj > 0 ? ` No ritmo, fecha em ${esc(brl0(proj))}.` : ''} ${esc(fechaRecomeca(fecha, recomeca))}</p>
     ${dica ? `<p class="sugestao11"><b>O que ainda dá:</b> gastar até ${esc(brl0(dica.porDia))} por dia e fechar em ${esc(brl0(dica.alvo))}${dica.ritmo > dica.alvo ? ` em vez de ${esc(brl0(dica.ritmo))}` : ''}.</p>` : ''}
     <p class="cv-texto">${esc(como)}${outros ? ` A meta já soma os ${esc(brl0(outros))} que outra pessoa paga.` : ''}</p>
     ${degraus.length && !fixa && meta > destino ? `<p class="gr11">Próximos degraus</p>${linhasDet(degraus.map(x => [maiuscula(nomeDoPeriodo(x.ym)), esc(brl0(x.meta)), x.meta <= destino ? 'o seu limite saudável' : esc(`${brl0(x.livre)} para gastar`)]))}

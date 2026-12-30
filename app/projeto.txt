@@ -140,7 +140,7 @@ Se perceber que o outro lado precisa de um ajuste (uma data, um valor, um status
   imposto, câmbio e liquidez.
 
 **Campos do Lastro que não podem sumir.** No cashflow: `categoriasApp`, `ordemApp` (ordem que o Marina arrastou), `descricoesApp` (descrições já usadas, sugeridas em todos os aparelhos), `lancamentosApp`, `faturaProximoCiclo`,
-`valoresConhecidos`, `cartaoFechaDia` (o dia em que o cartão fecha: compra desse dia em diante já é da fatura seguinte), `valoresPagos` nas contas fixas (histórico do que foi pago, para a média de 3 meses), `capacidadeAporte`, `orcamentos`, `composicao` em cada mês de `historicoItau` (parcelas e assinaturas daquela fatura; o app grava na virada do mês), `feitoEm` nas entradas e nos Pix de mês futuro (o que já foi pago ou recebido antes de o mês abrir), `fechadoApp` e `revisadoEm` nos meses fechados (`fechado_app` na carteira), `var-itau.compras`, `origem`, `editadoApp`, `cat`, `nota` e `foraDoMes` nas assinaturas, `cat` e `antecipadoApp` nos parcelamentos (parcelas antecipadas no banco: o valor pago entrou de uma vez como "Antecipação …" na fatura e o parcelamento termina no mês da antecipação), `parcelamentosExternos` (Pix/débito parcelado pelo app: uma despesa por mês, no `dia`, de
+`valoresConhecidos`, `cartaoFechaDia` (o dia em que o cartão fecha: compra desse dia em diante já é da fatura seguinte), `valoresPagos` nas contas fixas (histórico do que foi pago, para a média de 3 meses), `capacidadeAporte`, `orcamentos`, `composicao` em cada mês de `historicoItau` (parcelas e assinaturas daquela fatura; o app grava na virada do mês), `feitoEm` nas entradas e nos Pix de mês futuro (o que já foi pago ou recebido antes de o mês abrir), `fechadoApp` e `revisadoEm` nos meses fechados (`fechado_app` na carteira), `var-itau.compras`, `origem`, `editadoApp`, `cat`, `nota` e `foraDoMes` nas assinaturas, `valorNoMes` nas assinaturas e nos parcelamentos, `ultima` nas compras recorrentes, `cat` e `antecipadoApp` nos parcelamentos (parcelas antecipadas no banco: o valor pago entrou de uma vez como "Antecipação …" na fatura e o parcelamento termina no mês da antecipação), `parcelamentosExternos` (Pix/débito parcelado pelo app: uma despesa por mês, no `dia`, de
 `primeiraParcela` a `ultimaParcela`; a 1ª já está nas despesas do mês do lançamento), `recorrenteApp` nas `despesasFixas`
 (Pix/débito recorrente: repete todo mês), `ativo` nos aportes
 (`ajustesCaixa`) e resgates. Na carteira: `atualizacoesApp`, `fluxos` com `idCaixa`, `fontes_app` (no mês da posição), `meta_dolarizacao`, `plano_aportes`, `metas`, `fichas_ativos`, `projecao_ativos`.
@@ -156,8 +156,11 @@ o salário normal**, o recibo como `extraordinaria` com "Férias" no nome e, se 
 `valoresConhecidos`. Sem o `valorBase`, o salário menor vira o de todos os meses da projeção. O mesmo vale para o dia: `diaBase` = mudou de dia só naquele mês
 (inclusive quando foi paga num dia diferente do vencimento: conta paga fica no dia em que foi paga) — no mês seguinte
 use o `diaBase`; `diaProximos` = dia novo do mês seguinte em diante. Apague os dois e `diaAntesApp` ao gerar o mês. Ao
-marcar uma conta como paga, use o dia em que foi paga de verdade, não o vencimento. Assinatura editada "só nesta fatura" já ficou com o valor de
-sempre. Assinatura com `foraDoMes` igual ao período foi tirada **só da fatura daquele mês** (o app já tirou o valor da
+marcar uma conta como paga, use o dia em que foi paga de verdade, não o vencimento. Assinatura ou parcelamento mudado "só nesta
+fatura" (v14.3) guarda o valor de sempre em `valor` (ou no `item`) e o deste mês em `valorNoMes: { mes: "AAAA-MM", valor }`, que só vale
+naquele mês. **A fatura é a soma da lista (v14.3):** compras, parcelas e assinaturas mandam, e `valor`, `categorias` e `composicao` do
+`var-itau` são só uma cópia que o app refaz. Para corrigir a fatura, mude o item da lista, nunca só o total. Compra recorrente com
+`ultima: true` já foi cobrada e cancelada: fica nesta fatura e não volta. Assinatura com `foraDoMes` igual ao período foi tirada **só da fatura daquele mês** (o app já tirou o valor da
 categoria e do agendado): nesse mês ela não entra no agendado, na soma das assinaturas nem no que falta cobrar; no mês
 novo apague o campo e ela volta normal. Parcelamento com `editadoApp` foi corrigido pelo Marina (nome, valor, contagem): mantenha como está. Em todo
 parcelamento escreva a data da compra no `item`, como o app faz: `"Loja (compra dd/mm, Nx) — parcela R$X"` (o Lastro
