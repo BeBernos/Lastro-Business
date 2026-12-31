@@ -2,6 +2,11 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.4.0': [
+    ['Menos avisos de "Lastro atualizado"', 'Quem lança não recebe mais aviso das próprias mudanças, em nenhum dos seus aparelhos. Quem só consulta recebe um aviso só para tudo o que foi lançado, no máximo um a cada 3 horas, das 8h às 22h, e nenhum se já abriu o app e viu.', 'correcao'],
+    ['Investimento não gera aviso', 'A carteira se atualiza sozinha todo dia. O aviso agora é só do caixa, que muda quanto dá para gastar.', 'melhoria'],
+    ['Chave de acesso no iPhone', 'A tela de proteção agora explica como criar a chave no app Senhas sem deixar de usar o Chrome para o resto.', 'melhoria'],
+  ],
   '15.3.0': [
     ['Ligou num, vale em todos', 'GitHub, Itaú e Binance agora se ligam uma vez só. O que você ligar, trocar ou desligar num aparelho que lança passa sozinho para os outros. Só um aparelho novo pede o código de 6 números, em Configurações, Trazer de outro aparelho.', 'nova'],
     ['Refazer o Face ID não derruba mais o envio', 'A permissão de enviar ficava presa à chave de acesso: apagou a chave, ela ia junto. Agora fica guardada à parte, cifrada com a senha da família.', 'correcao'],

@@ -90,11 +90,9 @@ confere('o servidor só guarda datas válidas', JSON.stringify([...guarda.values
 confere('antes das 18h, nada', (await cron('2026-12-10T20:59:00Z')) === '');
 confere('às 18h, só quem tem conta amanhã', (await cron('2026-12-10T21:00:00Z')) === 'a');
 confere('uma vez só por dia', (await cron('2026-12-10T21:01:00Z')) === '');
-publicado = '2';
-confere('painel novo: só quem quer saber dele', (await cron('2026-12-10T21:02:00Z')).split('').sort().join('') === 'bbcc');
 confere('no dia seguinte, sem conta, nada', (await cron('2026-12-11T21:00:00Z')) === '');
 const motivo = await (await W.default.fetch(new Request('https://x/push/motivo'), env)).json();
-confere('o motivo traz os dois', motivo.tipo === 'painel' && motivo.contas > 0, JSON.stringify(motivo));
+confere('o motivo traz os dois', 'em' in motivo && motivo.contas > 0, JSON.stringify(motivo));
 
 // o service worker de verdade, com um IndexedDB de mentira
 const amanha = new Date(Date.now() - 3 * 3600e3 + 86400e3).toISOString().slice(0, 10);

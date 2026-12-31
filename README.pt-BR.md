@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="versão" src="https://img.shields.io/badge/vers%C3%A3o-15.3-FFB08A?style=flat-square">
+  <img alt="versão" src="https://img.shields.io/badge/vers%C3%A3o-15.4-FFB08A?style=flat-square">
   <img alt="testes" src="https://img.shields.io/badge/testes-400%2B%20regress%C3%A3o%20%2B%2068%20ponta%20a%20ponta-FFB08A?style=flat-square">
   <img alt="dependências" src="https://img.shields.io/badge/depend%C3%AAncias-0-FFB08A?style=flat-square">
   <img alt="criptografia" src="https://img.shields.io/badge/criptografia-AES--256--GCM-FFB08A?style=flat-square">

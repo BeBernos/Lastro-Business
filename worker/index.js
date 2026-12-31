@@ -1,10 +1,10 @@
-// "Carteiro" do app no Cloudflare: avisa os celulares quando sai um painel novo.
+// "Carteiro" do app no Cloudflare: avisa quem só consulta que o caixa mudou.
 //
 // - Os arquivos do app (pasta app/) continuam sendo servidos direto pelo Cloudflare;
 //   este código só roda para as rotas /push/* e /cotacoes (cotações para a estimativa da carteira, cotacoes.js).
-// - A cada minuto (cron) ele lê o data/painel.enc e o data/carteira.enc que estão no ar. Se o "publicadoEm" de um deles mudou,
-//   manda um Web Push vazio para os celulares inscritos; o service worker do app busca o
-//   painel e mostra a notificação. Nenhum dado financeiro passa por aqui: o push não leva
+// - A cada minuto (cron) ele lê o data/painel.enc que está no ar. Se o "publicadoEm" mudou, junta as mudanças (ver `verificar`)
+//   e manda um Web Push vazio para os celulares inscritos; o service worker do app busca o
+//   painel e mostra a notificação. Quem lança não recebe (v15.4). Nenhum dado financeiro passa por aqui: o push não leva
 //   conteúdo e o painel continua cifrado. Para o lembrete da véspera, o aparelho conta só os DIAS com conta (sem nome nem valor).
 // - Inscrições, chaves VAPID e o último aviso ficam num Durable Object (grátis, SQLite).
 
@@ -18,6 +18,9 @@ const MAX_INSCRICOES = 20;
 // v9.16.1: resumo da semana — domingo a partir das 19h de Brasília (22h UTC; sem horário de verão). Vai pelo cron de minuto:
 // a conta grátis do Cloudflare aceita só 5 crons e os 5 Workers da família já usam um cada (um 6º derrubou a montagem).
 const ehHoraDaSemana = d => d.getUTCDay() === 0 && d.getUTCHours() >= 22;
+// v15.4: painel novo = um aviso só para tudo o que foi lançado em seguida, no máximo um a cada 3 h, e nunca de noite.
+const SOSSEGO = 10 * 60e3, ENTRE_AVISOS = 3 * 3600e3;
+const ehHoraDeAvisar = ms => { const h = new Date(ms - 3 * 3600e3).getUTCHours(); return h >= 8 && h < 22; }; // Brasília
 const ehHoraDasContas = d => d.getUTCHours() === 21; // v14.1: 18h de Brasília
 // Só serviços de push conhecidos (evita usar o Worker para chamar URLs arbitrárias).
 const SERVICOS_PUSH = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com)\//;
@@ -118,12 +121,12 @@ export class Avisos extends DurableObject {
     return (await this.vapid()).publica;
   }
 
-  // v14.1: `painel` = quer saber de painel novo; `datas` = dias com conta (só a data; o servidor não sabe qual nem quanto)
-  async inscrever(endpoint, { painel = true, datas = [] } = {}) {
+  // v14.1: `painel` = quer saber de painel novo; `semana` = do resumo de domingo (v15.4: quem lança só quer este); `datas` = dias com conta (só a data; o servidor não sabe qual nem quanto)
+  async inscrever(endpoint, { painel = true, semana = painel, datas = [] } = {}) {
     const id = `inscricao:${await idDe(endpoint)}`;
     const atuais = await this.ctx.storage.list({ prefix: 'inscricao:' });
     if (!atuais.has(id) && atuais.size >= MAX_INSCRICOES) throw new Error('limite de aparelhos inscritos');
-    await this.ctx.storage.put(id, { endpoint, inscritoEm: new Date().toISOString(), painel, datas });
+    await this.ctx.storage.put(id, { endpoint, inscritoEm: new Date().toISOString(), painel, semana, datas });
   }
 
   async cancelar(endpoint) {
@@ -167,17 +170,24 @@ export class Avisos extends DurableObject {
     return resultados;
   }
 
-  // Chamado pelo cron com o publicadoEm de cada arquivo que está no ar (painel e carteira).
-  // A chave do painel continua 'ultimoAvisado' para não reenviar um aviso antigo depois do deploy.
-  async verificar(publicadoEm, arquivo = 'painel') {
-    if (!publicadoEm) return { avisou: false };
-    const chave = arquivo === 'painel' ? 'ultimoAvisado' : `ultimoAvisado:${arquivo}`;
-    const ultimo = await this.ctx.storage.get(chave);
-    if (publicadoEm === ultimo) return { avisou: false };
-    await this.ctx.storage.put(chave, publicadoEm);
-    if (!ultimo) return { avisou: false, primeiraVez: true }; // não avisa o painel que já existia
-    await this.ctx.storage.put('motivo', { tipo: 'painel', em: Date.now() });
-    return { avisou: true, resultados: await this.enviarPara(querPainel) };
+  // Chamado pelo cron com o publicadoEm do painel no ar. Até a v15.3 saía um push a cada publicação, para todos: 15 num dia,
+  // inclusive no aparelho que lançou, e o iPhone empilha (não troca o aviso anterior, WebKit 258922). Tem de ser resolvido aqui:
+  // o iPhone cancela a inscrição do app que recebe push e não mostra nada.
+  async verificar(publicadoEm, agora) {
+    if (!publicadoEm) return;
+    const ultimo = await this.ctx.storage.get('ultimoAvisado');
+    if (publicadoEm !== ultimo) {
+      await this.ctx.storage.put('ultimoAvisado', publicadoEm);
+      if (ultimo) await this.ctx.storage.put('mudouEm', agora); // não avisa o painel que já existia
+      return;
+    }
+    const mudou = await this.ctx.storage.get('mudouEm');
+    if (!mudou || agora - mudou < SOSSEGO || !ehHoraDeAvisar(agora) || agora - ((await this.ctx.storage.get('avisadoEm')) || 0) < ENTRE_AVISOS) return;
+    await this.ctx.storage.delete('mudouEm');
+    await this.ctx.storage.put('motivo', { tipo: 'painel', em: agora });
+    // quem abriu o app depois da mudança já viu (a abertura renova a inscrição)
+    const r = await this.enviarPara(i => querPainel(i) && Date.parse(i.inscritoEm) < mudou);
+    if (r.length) await this.ctx.storage.put('avisadoEm', agora);
   }
 
   // v9.16: domingo às 19h. O push continua vazio; o service worker pergunta o motivo em /push/motivo. Uma vez por domingo.
@@ -185,7 +195,7 @@ export class Avisos extends DurableObject {
     if ((await this.ctx.storage.get('semanaAvisada')) === dia) return null;
     await this.ctx.storage.put('semanaAvisada', dia);
     await this.ctx.storage.put('motivo', { tipo: 'semana', em: Date.now() });
-    return this.enviarPara(querPainel);
+    return this.enviarPara(i => i.semana ?? querPainel(i));
   }
 
   // v14.1: às 18h, quem tem conta amanhã. Uma vez por dia; o push vence em 5 h (à meia-noite "amanhã" já seria mentira)
@@ -207,9 +217,9 @@ const caixa = env => env.AVISOS.get(env.AVISOS.idFromName('familia'));
 async function lerInscricao(request) {
   const texto = await request.text();
   if (texto.length > 4096) throw new Error('inscrição grande demais');
-  const { endpoint, painel, datas } = JSON.parse(texto);
+  const { endpoint, painel, semana, datas } = JSON.parse(texto);
   if (typeof endpoint !== 'string' || !SERVICOS_PUSH.test(endpoint)) throw new Error('serviço de push não reconhecido');
-  return { endpoint, painel: painel !== false, datas: (Array.isArray(datas) ? datas : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 60) };
+  return { endpoint, painel: painel !== false, semana: (semana ?? painel) !== false, datas: (Array.isArray(datas) ? datas : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 60) };
 }
 
 const BINANCE_LIBERADO = new Set(['/sapi/v1/account/apiRestrictions', '/api/v3/account', '/api/v3/ticker/price', '/sapi/v1/simple-earn/flexible/position']);
@@ -261,8 +271,8 @@ export default {
         return json({ chave: await caixa(env).chavePublica() });
       }
       if (pathname === '/push/inscrever' && request.method === 'POST') {
-        const { endpoint, painel, datas } = await lerInscricao(request);
-        await caixa(env).inscrever(endpoint, { painel, datas });
+        const { endpoint, ...quer } = await lerInscricao(request);
+        await caixa(env).inscrever(endpoint, quer);
         return json({ ok: true });
       }
       // v9.16: por que o último push saiu (painel novo, resumo da semana ou conta amanhã) — sem dado nenhum, só o tipo e a hora
@@ -306,12 +316,9 @@ export default {
       const agora = new Date(evento?.scheduledTime || Date.now());
       if (ehHoraDaSemana(agora)) await caixa(env).avisarSemana(agora.toISOString().slice(0, 10)).catch(() => {}); // não atrapalha o aviso de painel
       if (ehHoraDasContas(agora)) await caixa(env).avisarContas(agora.toISOString().slice(0, 10), new Date(agora.getTime() + 86400000).toISOString().slice(0, 10)).catch(() => {});
-      for (const arquivo of ['painel', 'carteira']) {
-        const r = await env.ASSETS.fetch(new Request(`https://app.local/data/${arquivo}.enc`));
-        if (!r.ok) continue;
-        const { publicadoEm } = await r.json();
-        await caixa(env).verificar(publicadoEm, arquivo);
-      }
+      // só o caixa: o aviso é sobre quanto dá para gastar, e a carteira se atualiza sozinha todo dia (v15.4)
+      const r = await env.ASSETS.fetch(new Request('https://app.local/data/painel.enc'));
+      if (r.ok) await caixa(env).verificar((await r.json()).publicadoEm, agora.getTime());
     })());
   },
 };
