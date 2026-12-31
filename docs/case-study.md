@@ -2,7 +2,7 @@
 
 *[Leia em português](case-study.pt-BR.md)*
 
-**Role:** product, UX and engineering, end to end · **Period:** Oct 2026 – today, 140+ releases · **Users:** a real
+**Role:** product, UX and engineering, end to end · **Period:** Oct 2026 – today, 150+ releases · **Users:** a real
 family, every day
 
 ## The problem
@@ -54,7 +54,7 @@ investment go?") needed a laptop and twenty minutes.
 
 ## Quality
 
-256 Playwright regression checks, 63 end-to-end checks across two simulated phones with the real Worker, 100+ unit test
+400+ Playwright regression checks, 68 end-to-end checks across two simulated phones with the real Worker, 100+ unit test
 files, a screen sweeper that flags `undefined/NaN`, horizontal overflow, empty cards and anything glued to its neighbour —
 run by CI on every pull request with a fictitious family, and by hand with real months before the big releases. A built-in diagnostics screen (no values) turned "it doesn't work" reports into fixable bugs.
 

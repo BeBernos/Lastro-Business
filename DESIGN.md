@@ -151,19 +151,30 @@ risco pêssego no alvo.
 
 `linhaRegua` e `colunasRegua` (`app/regua.js`): o eixo é uma **régua** de tracinhos de ponta a ponta, com a **agulha** pêssego em hoje.
 Linha de 1,75 px; o que ainda não aconteceu é tracejado. Colunas retas de 10 px; a escolhida clara, as outras apagadas. Um eixo só. Escrito,
-só o ponto que importa; o resto aparece ao tocar (`data-dica`). Todo gráfico tem `aria-label` com a conclusão.
+só o ponto que importa. Todo gráfico tem `aria-label` com a conclusão.
+
+**Com o dedo (v15.2, `ligarDicas`)**: deslizar de lado lê o gráfico inteiro, sempre no ponto mais perto; o valor fica parado em cima do gráfico,
+onde o dedo não tapa. Para cima e para baixo, a tela rola e nada aparece. Ponto mais estreito que o dedo (32 px, um dia do mês) não abre no toque:
+a bolha traz "Ver o dia". Coluna larga (um mês) abre no toque. Gráfico que não cabe rola de lado.
 
 ## 8. Computador (a partir de 960 px)
 
-Menu à esquerda. A partir de 1160 px, duas partes: à esquerda o número, o gráfico e os fatos, parados; à direita as listas, rolando.
-As listas têm largura de leitura, nunca esticam a tela toda. Conferir em 1280 px.
+A janela inteira, sempre (o Bruno, 31/12: "preencha toda a tela e não fique cortado"). Menu à esquerda e duas partes: o número, o gráfico e os
+fatos, parados, com o **gráfico crescendo até encher a altura**; e as listas, rolando, em **uma, duas ou três colunas** de pelo menos 328 px,
+conforme a largura. Encher não é esticar: linha nenhuma atravessa a tela. Cada seção fica inteira numa coluna. A partir de 1560 px as listas
+cortadas mostram 12 linhas. O Hoje, que é curto, ganha as últimas compras e as categorias do cartão. Conferir em 960, 1280, 1920 e 2560 px (R42).
 
-## 9. Movimento
+## 9. Dedo
+
+Tudo o que se toca tem pelo menos **44 px de altura**, mesmo que o desenho seja menor (a área cresce com `::after`). Deslizar de lado em cima do
+número do Mês troca o mês. A bateria mede (R42b).
+
+## 10. Movimento
 
 O que se mexe explica: o destaque escorre até a aba tocada, a barra encolhe ao rolar, o ＋ abre a pilha de opções, a folha segue o dedo.
 Tudo desliga com "reduzir movimento".
 
-## 10. Ícone
+## 11. Ícone
 
 O anel e o pássaro (o Bruno mandou manter), lisos: fundo `--fundo`, anel `--texto` sobre `--dado-fraco`, pássaro `--pessego` e `--texto`. O
 desenho é `app/icons/logo.svg` (`marca.svg` sem o fundo); os PNGs saem dele. PNG novo ganha nome novo (`-v3`…), senão o Android não troca.

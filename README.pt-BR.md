@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <img alt="versão" src="https://img.shields.io/badge/vers%C3%A3o-13.0-7C9CFF?style=flat-square">
-  <img alt="testes" src="https://img.shields.io/badge/testes-256%20regress%C3%A3o%20%2B%2063%20ponta%20a%20ponta-7C9CFF?style=flat-square">
-  <img alt="dependências" src="https://img.shields.io/badge/depend%C3%AAncias-0-7C9CFF?style=flat-square">
-  <img alt="criptografia" src="https://img.shields.io/badge/criptografia-AES--256--GCM-FF8A6B?style=flat-square">
-  <img alt="PWA" src="https://img.shields.io/badge/PWA-funciona%20offline-7C9CFF?style=flat-square">
+  <img alt="versão" src="https://img.shields.io/badge/vers%C3%A3o-15.2-FFB08A?style=flat-square">
+  <img alt="testes" src="https://img.shields.io/badge/testes-400%2B%20regress%C3%A3o%20%2B%2068%20ponta%20a%20ponta-FFB08A?style=flat-square">
+  <img alt="dependências" src="https://img.shields.io/badge/depend%C3%AAncias-0-FFB08A?style=flat-square">
+  <img alt="criptografia" src="https://img.shields.io/badge/criptografia-AES--256--GCM-FFB08A?style=flat-square">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-funciona%20offline-FFB08A?style=flat-square">
 </p>
 
 # Lastro
@@ -27,9 +27,9 @@ cartão em dois toques (ou colando o SMS do banco), o resto da família acompanh
 o app fecha as contas sozinho, e a IA revisa, confere o plano de investimentos e escreve as análises.
 
 **Em números**
-- **142 versões** com notas de lançamento, uso diário desde out/2026
+- **Mais de 150 versões** com notas de lançamento, uso diário desde out/2026
 - **~20 mil linhas, zero dependências** — JavaScript puro, sem framework e sem etapa de build
-- **256 verificações de regressão + 63 de ponta a ponta** (Playwright) e mais de 100 arquivos de teste de unidade, em cada pull request
+- **Mais de 400 verificações de regressão e 68 de ponta a ponta** (Playwright) e mais de 100 arquivos de teste de unidade, em cada pull request
 - **AES-256-GCM no celular**, chave selada pela digital (WebAuthn PRF) — o GitHub e o Cloudflare só veem texto cifrado
 
 > A demonstração roda com uma **família fictícia** (Marina, Rafael, Theo e a gata Mia), gerada na hora, com datas que
@@ -65,7 +65,7 @@ o app fecha as contas sozinho, e a IA revisa, confere o plano de investimentos e
   vai a sobra e se ela cabe no caixa do mês seguinte, metas como "potes" (a que sai da conta já
   entra na projeção), os passos do plano numa linha do tempo (Agora · Esta semana · Depois) — pagar a conta marca o passo —
   e o que vale olhar.
-- **Resumo · Detalhes** — Mês, Patrimônio e Plano têm uma chave no topo: o resumo para decidir, os detalhes para entender.
+- **Resumo · Detalhes** — Patrimônio e Plano têm uma chave no topo: o resumo para decidir, os detalhes para entender.
 - **Mais** — as ferramentas para agir: a meta para o salário pagar o mês sozinho (com onde cortar), onde pôr a sobra
   pela estratégia (ou de onde resgatar), um "e se" que refaz a projeção na hora (trocar de emprego, sem bônus, aportar a
   mais), o resumo do mês que acabou com uma ação só, a retrospectiva do ano e a meta do cartão, que desce um degrau por mês
@@ -74,6 +74,8 @@ o app fecha as contas sozinho, e a IA revisa, confere o plano de investimentos e
   reconhecidos). O que se repete pergunta *de quando vale* a mudança; tudo tem desfazer.
 - **Dois celulares, uma verdade** — quem cuida publica; o celular da família recebe um aviso vazio ("3 lançamentos novos") e
   decifra no próprio aparelho.
+- **Feito para o polegar e para a tela grande** — deslize de lado num gráfico para ler cada ponto, ou em cima do número do mês
+  para trocar de mês. No computador, o gráfico e as listas enchem a janela inteira, de 960 px ao ultrawide.
 
 ### Cada número se explica
 
@@ -140,14 +142,14 @@ completo estão em [SECURITY.md](SECURITY.md).
   gráficos em SVG e o envio de Web Push (VAPID/ES256).
 - **Sem servidor, no plano grátis.** Um app estático e um Worker do Cloudflare com um Durable Object (SQLite) para as
   inscrições de aviso, o cache de cotações e o servidor MCP. O GitHub é o banco de dados.
-- **Testado como produto.** 256 verificações de regressão em Playwright, 63 de ponta a ponta (quem cuida lança e publica,
+- **Testado como produto.** Mais de 400 verificações de regressão em Playwright, 68 de ponta a ponta (quem cuida lança e publica,
   o celular da família recebe, os dois batem), mais de 100 arquivos de teste de unidade, tudo rodado pelo CI com uma
   família fictícia, e uma comparação de telas pixel a pixel,
   antes × depois, nas mudanças de visual.
 - **Funções puras para toda operação financeira** (`JSON → JSON`): o desfazer é exato e toda mudança é auditável.
 - **PWA que funciona offline** — cache no service worker, compartilhar para o app (arquivos e texto de SMS), atalhos,
-  instalável no Android e no computador.
-- **Acessibilidade e cuidado com movimento** — letras ≥ 12 px, contraste ≥ 4,5:1, `prefers-reduced-motion`, rótulos nos
+  instalável no iPhone, no Android e no computador.
+- **Acessibilidade e cuidado com movimento** — alvos de toque de 44 px (medidos pelos testes com toques de verdade), letras ≥ 12 px, contraste ≥ 4,5:1, `prefers-reduced-motion`, rótulos nos
   botões de ícone.
 
 <p align="center"><img src="docs/img/computador-pt.png" alt="O mesmo app no computador" width="100%"></p>

@@ -22,7 +22,7 @@ import { conferirNumeros } from './conferencia.js';
 import { gatilhos, textoItem } from './ficha.js';
 import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar } from './liquidez.js';
-import { cartaoCv as cartaoDoMesCv, faturasDoCartao, mesesEntre } from './telaCartao.js';
+import { cartaoCv as cartaoDoMesCv, faturasDoCartao, mesesEntre, resumoDoCartaoCv } from './telaCartao.js';
 import { ABAS_DETALHES, assuntosDetalhes, htmlDetalhesDaAba } from './detalhes.js';
 
 import { pendentesDaVirada } from './virada.js';
@@ -33,6 +33,8 @@ import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasame
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MES3 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+// as larguras em que a tela muda (as mesmas do estilo.css): duas partes; e duas colunas de listas, que mostram mais linhas
+export const COMPUTADOR = 960, LARGO = 1560;
 const pad = n => String(n).padStart(2, '0');
 const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
 // "Salário — 1ª parcela (adiantamento)" -> "Salário — 1ª parcela"
@@ -127,7 +129,7 @@ function linhaConta({ lista, it, sinal }, dados, ctx, gh, vencida = false) {
 }
 const diaCvVazio = '<span class="dia-cv"><b>–</b></span>';
 // Uma lista que mostra só o começo; "Ver tudo" abre o resto no lugar (data-abrir, estado.abertos)
-const cortada = (linhas, chave, o, cabem = 6) => { const todas = linhas.length <= cabem + 1 || o.abertos?.has(chave); return `${listaCv(todas ? linhas : linhas.slice(0, cabem))}${linhas.length > cabem + 1 ? linkCv(todas ? 'Ver menos' : `Ver tudo (${linhas.length})`, `data-${todas ? 'fechar' : 'abrir'}="${chave}"`) : ''}`; };
+const cortada = (linhas, chave, o, poucas = 6) => { const cabem = o.largura >= LARGO ? Math.max(12, poucas) : poucas, todas = linhas.length <= cabem + 1 || o.abertos?.has(chave); return `${listaCv(todas ? linhas : linhas.slice(0, cabem))}${linhas.length > cabem + 1 ? linkCv(todas ? 'Ver menos' : `Ver tudo (${linhas.length})`, `data-${todas ? 'fechar' : 'abrir'}="${chave}"`) : ''}`; };
 
 function contasCv(m, dados, ctx, o) {
   const gh = !!o.github, partes = [], itens = itensDoMes(dados);
@@ -435,7 +437,8 @@ function hojeV10(m, dados, cart, ctx, opcoes) {
     let salario = null, resumoMes = null;
     try { salario = ctx.mesPassou ? null : planoSalario(m, dados); } catch { /* sem motor */ }
     try { const rm = resumoDoMes(m, dados, cart, ctx); resumoMes = mostrarResumoNoHoje(rm, dados, ctx) ? rm : null; } catch { /* sem meses fechados */ }
-    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: limiteDoCartao(dados), ctx, github: !!opcoes.github, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes });
+    const noCartao = o => { try { return resumoDoCartaoCv(m, dados, o); } catch { return ''; } }; // v15.2: só no computador, onde há lugar
+    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: limiteDoCartao(dados), ctx, github: !!opcoes.github, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes }) + (opcoes.largura >= COMPUTADOR ? noCartao(opcoes) : '');
   } catch (e) {
     console.warn('Hoje indisponível:', e);
     return blocoCv('<p class="cv-nota">Não deu para montar o Hoje com estes dados. O Mês, o Patrimônio e o Plano continuam abertos.</p>');

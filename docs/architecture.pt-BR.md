@@ -90,8 +90,8 @@ O resto é o mesmo código que a família usa.
 ## Testes
 
 - **Unidade** (Node, mais de 100 arquivos): funções puras; o motor é preso por valores de referência tirados do que ele substituiu.
-- **Regressão** (Playwright, 256 verificações): todas as abas, gavetas e folhas, celular e computador (escuro sempre), sem
+- **Regressão** (Playwright, mais de 400 verificações): todas as abas, gavetas e folhas, celular e computador (escuro sempre), sem
   rolagem lateral, sem `undefined/NaN` na tela.
-- **Ponta a ponta** (63 verificações): roda o Worker de verdade com `wrangler dev`, um GitHub falso que entende a API
+- **Ponta a ponta** (68 verificações): roda o Worker de verdade com `wrangler dev`, um GitHub falso que entende a API
   Git Data e um serviço de push falso que valida o JWT VAPID; quem lança publica, fecha e reabre o app, e o segundo
   celular recebe o push e tem de mostrar os mesmos números.
