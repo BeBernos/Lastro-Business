@@ -5,10 +5,10 @@
 // (a versão nova do app passa a valer na próxima abertura).
 // data/ (painel publicado) nunca passa pelo cache — o app guarda a cópia dele cifrada.
 
-const CACHE = 'painel-app-v196';
+const CACHE = 'painel-app-v197';
 const ARQUIVOS = [
   './', 'app.js', 'feedback.js', 'banco.js', 'cofre.js', 'painel.js', 'motor.js', 'cartao.js', 'fatura.js', 'regua.js', 'cabeca.js', 'retro.js', 'fazer.js', 'virada.js', 'arquivo.js', 'resumo.js', 'telas.js', 'graficos.js', 'formato.js', 'avisos.js', 'telaCategorias.js', 'aparelho.js', 'ajuda.js', 'ferramentas.js', 'carteira.js', 'cotacoes.js', 'trava.js', 'protecao.js', 'lancamentos.js', 'sms.js', 'categorias.js', 'investimentos.js', 'movimento.js', 'estilo.css', 'extrato.js', 'conciliar.js', 'conferencia.js', 'binance.js', 'pluggy.js', 'xlsx.js', 'escolha.js', 'ordenar.js', 'parcial.js', 'novidades.js', 'ui.js', 'v10.js', 'v12.js', 'detalhes.js', 'telaCartao.js', 'hoje.js', 'padroes.js', 'carvao.js', 'integracoes.js', 'lancar.js', 'claude.js', 'ficha.js', 'modo.js', 'estrategia.js', 'indicadores.js', 'liquidez.js', 'rendafixa.js', 'projeto.txt', 'fontes/hanken.woff2', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/badge-96.png', 'icons/logo.svg', 'icons/marca.svg',
+  'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/maskable-512-v2.png', 'icons/badge-96.png', 'icons/logo.svg', 'icons/marca.svg',
 ];
 
 self.addEventListener('install', e => {
@@ -152,7 +152,7 @@ async function lembreteDaVespera(em) {
   if (!amanha.length) return null;
   await gravar('lembreteVisto', em);
   const titulo = contas === 1 ? 'Há conta vencendo amanhã' : contas ? `${contas} contas vencem amanhã` : virada ? 'Amanhã o mês vira no Lastro' : 'Amanhã é dia do aporte planejado';
-  return [titulo, { body: `${contas && virada ? 'E o mês vira no Lastro. ' : ''}Toque para ver.`, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'lembrete' }];
+  return [titulo, { body: `${contas && virada ? 'E o mês vira no Lastro. ' : ''}Toque para ver.`, icon: 'icons/icon-192-v2.png', badge: 'icons/badge-96.png', tag: 'lembrete' }];
 }
 
 self.addEventListener('push', e => {
@@ -163,14 +163,14 @@ self.addEventListener('push', e => {
     if (motivo.tipo === 'semana' && Date.now() - motivo.em < 3 * 3600e3) {
       return self.registration.showNotification('Resumo da semana', {
         body: 'Quanto saiu nos últimos 7 dias, o ritmo do mês e o que vence na semana que vem. Toque para ver.',
-        icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'resumo-semana', data: { semana: true },
+        icon: 'icons/icon-192-v2.png', badge: 'icons/badge-96.png', tag: 'resumo-semana', data: { semana: true },
       });
     }
     const d = await descreverPainel();
     const novos = d?.novos || [];
     await self.registration.showNotification(novos.length === 1 ? `Bruno lançou: ${novos[0]}` : novos.length ? `Bruno lançou ${novos.length} coisas` : 'Lastro atualizado', {
       body: novos.length > 1 ? novos.slice(0, 4).join('\n') + (novos.length > 4 ? `\n+ ${novos.length - 4}` : '') : `${d ? `${d.texto}. ` : ''}Toque para ver quanto dá para gastar.`,
-      icon: 'icons/icon-192.png',
+      icon: 'icons/icon-192-v2.png',
       badge: 'icons/badge-96.png',
       tag: 'painel-atualizado',
       data: { atualizar: true },

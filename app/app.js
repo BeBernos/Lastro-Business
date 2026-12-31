@@ -47,7 +47,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '15.0.1';
+const VERSAO_APP = '15.1.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };

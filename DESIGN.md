@@ -163,6 +163,11 @@ As listas têm largura de leitura, nunca esticam a tela toda. Conferir em 1280 p
 O que se mexe explica: o destaque escorre até a aba tocada, a barra encolhe ao rolar, o ＋ abre a pilha de opções, a folha segue o dedo.
 Tudo desliga com "reduzir movimento".
 
+## 10. Ícone
+
+O anel e o pássaro (o Bruno mandou manter), lisos: fundo `--fundo`, anel `--texto` sobre `--dado-fraco`, pássaro `--pessego` e `--texto`. O
+desenho é `app/icons/logo.svg` (`marca.svg` sem o fundo); os PNGs saem dele. PNG novo ganha nome novo (`-v3`…), senão o Android não troca.
+
 ## Tela a tela
 
 | Tela | Número | Gráfico | Fatos |
