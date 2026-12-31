@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-13.0-7C9CFF?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-256%20regression%20%2B%2063%20e2e-7C9CFF?style=flat-square">
-  <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-7C9CFF?style=flat-square">
-  <img alt="encryption" src="https://img.shields.io/badge/encryption-AES--256--GCM-FF8A6B?style=flat-square">
-  <img alt="PWA" src="https://img.shields.io/badge/PWA-offline--first-7C9CFF?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-15.2-FFB08A?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-400%2B%20regression%20%2B%2068%20e2e-FFB08A?style=flat-square">
+  <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-FFB08A?style=flat-square">
+  <img alt="encryption" src="https://img.shields.io/badge/encryption-AES--256--GCM-FFB08A?style=flat-square">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-offline--first-FFB08A?style=flat-square">
 </p>
 
 # Lastro
@@ -27,9 +27,9 @@ It was built for a real family and has been used every day since October 2026. T
 the app closes the books on its own, and the AI reviews them, checks the investment plan and writes the analyses.
 
 **At a glance**
-- **142 releases** with release notes, used daily since Oct 2026
+- **150+ releases** with release notes, used daily since Oct 2026
 - **~20,000 lines, zero dependencies** — plain JavaScript, no framework, no build step
-- **256 regression + 63 end-to-end checks** (Playwright) and 100+ unit-test files, run on every pull request
+- **400+ regression and 68 end-to-end checks** (Playwright) and 100+ unit-test files, run on every pull request
 - **AES-256-GCM on the phone**, key sealed by the fingerprint (WebAuthn PRF) — GitHub and Cloudflare only see ciphertext
 
 > The live demo runs with a **fictitious family** (Marina, Rafael, Theo and Mia the cat) generated on the fly, with dates
@@ -64,7 +64,7 @@ the app closes the books on its own, and the AI reviews them, checks the investm
 - **Plan** — the monthly review (savings rate, net worth, months of reserve, card usage, spending pace), where the surplus
   goes and whether it fits next month's cash, goals as "pots" (one that pays from the account already shows up in the
   projection), plan steps on a timeline (Now · This week · Later) — paying the bill ticks the step — and what is worth a look.
-- **Summary · Details** — Month, Net worth and Plan each have a switch at the top: the summary to decide, the details to dig.
+- **Summary · Details** — Net worth and Plan have a switch at the top: the summary to decide, the details to dig.
 - **More** — tools to act: a target so the salary alone pays the month (and where to cut), where to put the surplus
   according to the strategy (or where to redeem from), a "what if" that redoes the projection instantly (new job, no bonus,
   invest more), last month's recap with a single action, the year in review, and a card goal that steps down month by month from your
@@ -72,6 +72,8 @@ the app closes the books on its own, and the AI reviews them, checks the investm
 - **Logging** — two taps from the ＋, or paste one or several bank SMS at once (installments, refunds and duplicates are
   recognised). Anything that repeats asks *from when* the change applies; everything can be undone.
 - **Two phones, one truth** — the owner publishes; the family phone gets an empty push ("3 new entries") and decrypts locally.
+- **Made for the thumb, and for the big screen** — slide sideways on a chart to read every point, or over the month's number to
+  change month. On a computer the chart and the lists fill the whole window, from 960 px to ultrawide.
 
 ### Every number explains itself
 
@@ -139,13 +141,13 @@ threat model are in [SECURITY.md](SECURITY.md).
   charts and a Web Push (VAPID/ES256) sender.
 - **Serverless on free tiers.** A static app plus one Cloudflare Worker with a Durable Object (SQLite) for push
   subscriptions, the quote cache and the MCP server. GitHub is the database.
-- **Tested like a product.** 256 Playwright regression checks, 63 end-to-end checks (the owner logs and publishes, the
+- **Tested like a product.** 400+ Playwright regression checks, 68 end-to-end checks (the owner logs and publishes, the
   family phone receives, both match), 100+ unit-test files, all run by CI with a fictitious family, plus a pixel-by-pixel before/after screenshot comparison for
   visual refactors.
 - **Pure functions for every financial operation** (`JSON → JSON`), so undo is exact and every change is auditable.
 - **Offline-first PWA** — service worker cache, share target (receives files and SMS text), app shortcuts, installable on
-  Android and desktop.
-- **Accessibility and motion care** — text ≥ 12 px, contrast ≥ 4.5:1, `prefers-reduced-motion`, labels on icon buttons.
+  iPhone, Android and desktop.
+- **Accessibility and motion care** — 44 px touch targets (measured by the tests with real touch events), text ≥ 12 px, contrast ≥ 4.5:1, `prefers-reduced-motion`, labels on icon buttons.
 
 <p align="center"><img src="docs/img/computador-en.png" alt="The same app on a desktop" width="100%"></p>
 

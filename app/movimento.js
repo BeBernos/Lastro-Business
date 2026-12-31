@@ -81,7 +81,7 @@ export function ligarArrastarFolha(folha, fechar) {
 // Puxar a tela para baixo (no topo) busca a versão publicada mais nova — o mesmo que menu → Buscar atualização
 const IC_PUXAR = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/></svg>';
 export function ligarPuxar(resumo, haFolha, buscar) {
-  let y0 = null, d = 0, el = null;
+  let y0 = null, x0 = 0, d = 0, el = null;
   const marca = () => {
     if (!el) {
       el = document.createElement('div');
@@ -92,12 +92,12 @@ export function ligarPuxar(resumo, haFolha, buscar) {
     return el;
   };
   resumo.addEventListener('touchstart', e => {
-    d = 0;
+    d = 0; x0 = e.touches[0].clientX;
     y0 = resumo.scrollTop <= 0 && e.touches.length === 1 && !haFolha() && !el?.classList.contains('buscando') ? e.touches[0].clientY : null;
   }, { passive: true });
   resumo.addEventListener('touchmove', e => {
     if (y0 === null) return;
-    if (resumo.scrollTop > 0) { y0 = null; return; }
+    if (resumo.scrollTop > 0 || (!d && Math.abs(e.touches[0].clientX - x0) > Math.abs(e.touches[0].clientY - y0))) { y0 = null; return; } // de lado é outro gesto (ler o gráfico)
     d = Math.max(0, Math.min(110, (e.touches[0].clientY - y0) * 0.5));
     const m = marca();
     m.classList.remove('solto');
@@ -116,6 +116,22 @@ export function ligarPuxar(resumo, haFolha, buscar) {
       el.classList.remove('buscando');
       el.style.setProperty('--puxar', 0);
     });
+  }, { passive: true });
+}
+
+// Deslizar de lado no alto do Mês (fora do gráfico, que tem o gesto dele) troca o mês, como as setas (v15.2)
+export function ligarLado(resumo) {
+  let x0 = null, y0 = 0;
+  resumo.addEventListener('touchstart', e => {
+    const t = e.touches[0], el = e.target.closest?.('.topo-carvao');
+    x0 = el && e.touches.length === 1 && !e.target.closest('.rg,.ct-leg') && t.clientX > 28 && t.clientX < innerWidth - 28 ? t.clientX : null; // na beirada é o "voltar" do iPhone
+    y0 = t.clientY;
+  }, { passive: true });
+  resumo.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > 2 * Math.abs(dy)) resumo.querySelectorAll('.topo-seta')[dx > 0 ? 0 : 1]?.click();
   }, { passive: true });
 }
 

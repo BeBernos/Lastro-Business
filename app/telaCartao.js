@@ -4,7 +4,7 @@
 // Nenhuma conta da fatura nasce aqui: o valor, a meta e o ritmo vêm de cartao.js, motor.js e fatura.js; este arquivo junta e
 // desenha. Funções puras. Não importa do app.js nem do telas.js.
 import { brl, brl0, esc } from './graficos.js';
-import { acoesCv, blocoCv, linhaCv, linkCv, listaCv, semRS } from './carvao.js';
+import { acoesCv, barrasAlvoCv, blocoCv, linhaCv, linkCv, listaCv, secaoCv, semRS } from './carvao.js';
 import { barraFina, colunasRegua, emMil, valorCv } from './regua.js';
 import { adivinharCategoria, mesmaCategoria, nomeCategoria, nomeLoja } from './categorias.js';
 import { cobrancasEmDobro, composicaoFatura, comTermos, dataDaCompra, filtrarExtrato, quandoCompra, textoDobro } from './extrato.js';
@@ -178,6 +178,15 @@ function lista(todos, f, dados, ctx, o, { modo, tipo, busca }) {
     ${desenho.length ? `<div class="ct-grupos">${desenho.join('')}</div>` : `<p class="cv-nota">${busca.trim() ? 'Nada nesta fatura com esse nome. Apague a busca para ver tudo.' : 'Nada nesta fatura ainda.'}</p>`}
     ${Math.abs(dif) > 0.05 && itens.length ? `<p class="cv-nota">${esc(brl(Math.abs(dif)))} ${dif > 0 ? 'ficaram registrados só como total, sem dizer de quê.' : 'a mais que o total: vieram registrados só como total noutra parte da fatura.'}</p>` : ''}
     ${orc.length ? '<p class="cv-legenda">O risco laranja é o orçamento da categoria.</p>' : ''}</section>`;
+}
+
+// O cartão no Hoje do computador (v15.2): as últimas compras da fatura aberta e as categorias que mais pesam nela
+export function resumoDoCartaoCv(m, dados, { github = false } = {}) {
+  const f = faturasDoCartao(m, dados).find(x => x.tipo === 'aberta'), todos = f ? itensDe(f, m, dados) : [];
+  const compras = todos.filter(i => i.tipo === 'compra' && i.data?.length === 10).sort((a, b) => b.data.localeCompare(a.data)).slice(0, 5);
+  const cats = agrupar(todos, 'cat', { f }).filter(g => g.total > 0).slice(0, 5);
+  return `${compras.length ? secaoCv('Últimas compras', { link: linkCv('A fatura', 'data-aba="cartao"') }) + listaCv(compras.map(i => linhaDoItem(i, { modo: 'loja', gh: github, it: cartaoDo(dados) }))) : ''}
+    ${cats.length ? secaoCv('Onde o cartão foi', { link: linkCv('Por categoria', 'data-ir-aba="cartao/gastos"') }) + barrasAlvoCv(cats.map(g => ({ rotulo: g.nome, valor: brl(g.total), atual: g.total }))) : ''}`;
 }
 
 const LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';

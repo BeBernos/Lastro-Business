@@ -6,7 +6,7 @@ import { aplicarCarteira, ehCarteira, ehDadosCarteira, extrairCarteira, lerArqui
 import { agendaDeContas, contexto } from './resumo.js';
 import { rodarMotor } from './motor.js';
 import { itensDoHistorico, juntarHistorico, semOGuardado } from './arquivo.js';
-import { htmlAba, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, subPadrao, variacaoAtivos } from './telas.js';
+import { COMPUTADOR, htmlAba, LARGO, mesesDoSeletor, nomeRascunho, resumoSemanaHtml, subPadrao, variacaoAtivos } from './telas.js';
 import { faturasDoCartao } from './telaCartao.js';
 import { dataDaCompra, extratoDoMes, filtrarExtrato, TIPOS } from './extrato.js';
 import { aportePlanejado, livreDeVerdade } from './indicadores.js';
@@ -40,14 +40,14 @@ import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mas
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
-import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarPuxar, comTransicao } from './movimento.js';
+import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarLado, ligarPuxar, comTransicao } from './movimento.js';
 import { atalhosCategoria, abrirCategorias, abrirGerenciarCategorias, configurarTelaCategorias } from './telaCategorias.js';
 import { abrirLembretes, enviarAgenda, ligarLembretes, desligarLembretes, suportaAvisos, ligarAvisos, desligarAvisos, prepararAvisos, abrirAvisos, configurarAvisos } from './avisos.js';
 import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarAparelho } from './aparelho.js';
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '15.1.0';
+const VERSAO_APP = '15.2.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -529,7 +529,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
   }), { esconder: valoresEscondidos() });
   const html = `<div class="app-conteudo v10">${cabeca}<section class="folha-v10">
     <main class="app-aba">${htmlAba(estado.aba, estado.motor, estado.dados, {
-      github: estado.github, sub, abertos: estado.abertos, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesVer: outroMes, cartaoSel: estado.cartaoSel,
+      github: estado.github, sub, abertos: estado.abertos, assinaturas: estado.assinaturas, hoje: hojeBrasil(), rascunhos: estado.rascunhos, fechamentoAplicado: estado.fechamentoAplicado, mesVer: outroMes, cartaoSel: estado.cartaoSel, largura: innerWidth,
       carteira: estado.cart.dados, estimativa: estimativaAtual(), cdiHist: estado.cdiHist?.cdi, gatilhos: valoresGatilhos(),
       desde: estado.desde, ligados: { itau: !!estado.pluggy, binance: !!estado.binance },
     })}</main></section></div>
@@ -624,6 +624,7 @@ function ligarBarraAbas(r) {
 function ligarApp(r) {
   ligarBarraAbas(r);
   ligarV12(r, { motor: () => estado.motor, aoMudar: () => renderizarApp(estado.aba, { remendo: true }) }); // v12.0: o "e se" da aba Mais e o botão do menu
+  ligarLado(r);
   ligarPuxar(r, () => !$('veu').hidden, () => Promise.all([buscarAtualizacao(), buscarCarteira({ silencioso: false }), atualizarCotacoes({ forcar: true })]));
   ligarArrastarFolha($('folha'), fecharFolha);
   r.addEventListener('change', e => {
@@ -3918,6 +3919,8 @@ function prepararAmbiente() {
     if (estado.resumoOk && aba !== estado.aba) renderizarApp(aba);
   });
   ligarDicas($('resumo'));
+  ligarDicas($('folha'));
+  for (const l of [COMPUTADOR, LARGO]) matchMedia(`(min-width:${l}px)`).addEventListener('change', () => { if (estado.resumoOk && !$('resumo').hidden) renderizarApp(estado.aba, { remendo: true }); });
   ligarApp($('resumo'));
   $('veu').addEventListener('click', e => { if (e.target === $('veu')) fecharFolha(); });
   // ao sair: cobre a tela; 1 minuto fora: tranca e apaga da memória (antes de voltar, se o Android

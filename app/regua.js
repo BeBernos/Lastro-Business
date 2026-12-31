@@ -53,7 +53,7 @@ export function linhaRegua({ pontos, hoje = null, degraus = false, alvo = null, 
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${mn < 0 ? `<path class="rg-zero" d="M0 ${p1(Y(0))}H100"/>` : ''}${alvo ? `<path class="rg-alvo" d="M0 ${p1(Y(alvo[0]))}L100 ${p1(Y(alvo[1]))}"/>` : ''}${outra ? `<path class="rg-linha outra" d="${caminho(0, n - 1, i => outra[i])}"/>` : ''}<path class="rg-linha" d="${caminho(0, h)}"/>${h < n - 1 ? `<path class="rg-linha prev" d="${caminho(h, n - 1)}"/>` : ''}</svg>
     ${hoje == null ? '' : `<i class="rg-agulha" style="left:${p1(X(h))}%"></i>${Number.isFinite(pontos[h].v) ? `<i class="rg-ponto" style="left:${p1(X(h))}%;top:${p1(Y(pontos[h].v))}%"></i>` : ''}`}
     ${textos.map(t => texto(X(t.i), Y(t.v), t.t, t.lado, [t.forte && 'forte', t.baixo && 'baixo', t.cima && 'cima'].filter(Boolean).join(' '))).join('')}${canto ? `<span class="rg-canto">${canto}</span>` : ''}
-    ${pontos.map((p, i) => (p.dica ? botao(p, `left:${p1(X(i) - larg / 2)}%;width:${p1(larg)}%`) : '')).join('')}</div>${html}</div>`;
+    ${pontos.map((p, i) => (p.dica ? botao(p, `left:${p1(X(i) - larg / 2)}%;width:${p1(larg)}%;--y:${p1(Y(p.v))}`) : '')).join('')}</div>${html}</div>`;
 }
 
 // Colunas. itens: [{ rotulo, valor, partes?: [[classe, valor]], dica, attr, marcada, prevista }]; hoje = o índice da agulha; meta = a linha

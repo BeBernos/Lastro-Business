@@ -2,7 +2,7 @@
 
 *[Read in English](case-study.md)*
 
-**Papel:** produto, UX e engenharia, de ponta a ponta · **Período:** out/2026 – hoje, mais de 140 versões · **Usuários:**
+**Papel:** produto, UX e engenharia, de ponta a ponta · **Período:** out/2026 – hoje, mais de 150 versões · **Usuários:**
 uma família de verdade, todo dia
 
 ## O problema
@@ -54,7 +54,7 @@ mês?") pediam um computador e vinte minutos.
 
 ## Qualidade
 
-256 verificações de regressão em Playwright, 63 de ponta a ponta com dois celulares simulados e o Worker de verdade,
+Mais de 400 verificações de regressão em Playwright, 68 de ponta a ponta com dois celulares simulados e o Worker de verdade,
 mais de 100 arquivos de teste de unidade e uma varredura de telas que acusa `undefined/NaN`, rolagem lateral, cartões
 vazios e qualquer peça grudada na vizinha — rodados pelo CI em cada pull request com uma família fictícia e, à mão, com
 meses reais antes das versões grandes. Uma tela de diagnóstico (sem valores) transformou

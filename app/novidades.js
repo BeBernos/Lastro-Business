@@ -2,6 +2,14 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.2.0': [
+    ['A tela do computador inteira', 'O app agora usa a janela toda. O gráfico cresce até embaixo, e as listas ficam em uma, duas ou três colunas, conforme a largura. Com duas colunas ou mais, as listas já mostram até 12 linhas.', 'melhoria'],
+    ['Hoje no computador', 'Ganhou as últimas compras e as categorias que mais pesam no cartão, no espaço que ficava vazio. No celular, o Hoje continua curto.', 'nova'],
+    ['Leia o gráfico com o dedo', 'Deslize de lado em qualquer gráfico: o valor aparece parado em cima, sem o dedo tapar, e um ponto mostra onde você está. Na Conta, toque num dia e depois em "Ver o dia" para abrir.', 'nova'],
+    ['Troque o mês deslizando', 'No Mês, deslize de lado em cima do número para ir ao mês anterior ou ao próximo. As setas continuam lá, com mais área de toque.', 'nova'],
+    ['Faturas antigas ao alcance do dedo', 'As barras do Cartão não andavam para o lado com o dedo. Agora andam.', 'correcao'],
+    ['Botões mais fáceis de acertar', 'Os botões, as chaves e os links do app têm agora pelo menos 44 pontos de altura para tocar, a medida que a Apple recomenda.', 'melhoria'],
+  ],
   '15.1.0': [
     ['Ícone nas cores novas', 'O mesmo anel e o mesmo pássaro, agora nas cores do app. No Android, o Chrome pede para você aceitar o ícone novo. No iPhone, a tela de início continua com o antigo, e o app funciona igual.', 'melhoria'],
   ],

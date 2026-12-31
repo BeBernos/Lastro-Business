@@ -91,8 +91,8 @@ Everything else is the same code the family uses.
 ## Testing
 
 - **Unit** (Node, 100+ files): pure functions; the engine is pinned by golden values taken from the one it replaced.
-- **Regression** (Playwright, 256 checks): every tab, drawer and sheet, phone and desktop (dark only), no horizontal scroll,
+- **Regression** (Playwright, 400+ checks): every tab, drawer and sheet, phone and desktop (dark only), no horizontal scroll,
   no `undefined/NaN` on screen.
-- **End to end** (63 checks): runs the real Worker with `wrangler dev`, a fake GitHub that understands the Git Data API
+- **End to end** (68 checks): runs the real Worker with `wrangler dev`, a fake GitHub that understands the Git Data API
   and a fake push service validating VAPID JWTs; the owner logs, publishes, closes and reopens the app, and the second
   phone receives the push and must show identical numbers.
