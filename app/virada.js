@@ -181,6 +181,19 @@ function virarCarteira(carteira, periodo, hoje) {
   return c;
 }
 
+// v15.3: as três versões que o envio junta (de onde partiu, a deste aparelho, a publicada) no mesmo mês. Quem ficou no
+// mês anterior vira do mesmo jeito que o outro virou: no mesmo dia, com as mesmas contas dadas como feitas. Assim o que foi
+// lançado no mês velho entra na fatura e nas contas certas do novo. null = não dá (o mês não foi virado pelo app).
+export function noMesmoMes(versoes) {
+  const ym = versoes.map(v => v.periodo).sort().at(-1), velho = somaMeses(ym, -1);
+  if (versoes.every(v => v.periodo === ym)) return versoes;
+  const ref = versoes.findLast(v => v.periodo === ym), fechado = (ref.mesesFechados || []).find(m => m.periodo === velho);
+  if (!fechado?.fechadoApp || versoes.some(v => v.periodo < velho)) return null;
+  const tem = (listas, id) => listas.some(l => Array.isArray(l) && l.some(x => x?.id === id));
+  const foi = p => !tem(Object.values(ref), `${p.id}-de-${velho}`) && (tem(Object.values(fechado), p.id) || p.foi);
+  return versoes.map(v => (v.periodo === ym ? v : virarMes(v, null, fechado.fechadoApp, pendentesDaVirada(v).filter(foi).map(p => `${p.lista}|${p.id}`)).cf));
+}
+
 // Vira um mês. Se passou mais de um, cada um tem a sua vez, porque cada um pode ter ficado com contas a conferir.
 export function virarMes(dados, carteira, hoje, foram = pendentesDaVirada(dados).filter(p => p.foi).map(p => `${p.lista}|${p.id}`)) {
   if (!(hoje.slice(0, 7) > dados.periodo)) throw new Error('O mês já virou.');

@@ -2,6 +2,14 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.3.0': [
+    ['Ligou num, vale em todos', 'GitHub, Itaú e Binance agora se ligam uma vez só. O que você ligar, trocar ou desligar num aparelho que lança passa sozinho para os outros. Só um aparelho novo pede o código de 6 números, em Configurações, Trazer de outro aparelho.', 'nova'],
+    ['Refazer o Face ID não derruba mais o envio', 'A permissão de enviar ficava presa à chave de acesso: apagou a chave, ela ia junto. Agora fica guardada à parte, cifrada com a senha da família.', 'correcao'],
+    ['Colar o token funciona com a senha', 'Quem entrava com a senha não conseguia guardar o token do GitHub no iPhone, e o erro aparecia em inglês. Agora ele é guardado sem pedir o Face ID, e os erros vêm em português.', 'correcao'],
+    ['Lançamento parado não se perde', 'Puxar a tela, tocar em Buscar atualização ou abrir pela notificação trocava os dados do aparelho pela versão da família, mesmo com lançamento por enviar. Agora o app envia e junta as duas.', 'correcao'],
+    ['Mês virado noutro aparelho', 'Se um lançamento ficou parado e o mês virou em outro aparelho, ele entra no mês certo, sem você lançar de novo.', 'melhoria'],
+    ['Binance só com leitura', 'O app confere na Binance o que a chave pode fazer e recusa chave que mexe em dinheiro.', 'melhoria'],
+  ],
   '15.2.0': [
     ['A tela do computador inteira', 'O app agora usa a janela toda. O gráfico cresce até embaixo, e as listas ficam em uma, duas ou três colunas, conforme a largura. Com duas colunas ou mais, as listas já mostram até 12 linhas.', 'melhoria'],
     ['Hoje no computador', 'Ganhou as últimas compras e as categorias que mais pesam no cartão, no espaço que ficava vazio. No celular, o Hoje continua curto.', 'nova'],

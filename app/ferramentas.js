@@ -1,7 +1,7 @@
 // Ferramentas do menu (saíram do app.js na v12.3.2): orçamento por categoria, metas, revisão das assinaturas,
 // pacote do Imposto de Renda e vários SMS de uma vez (v8.7–v8.8).
 // Não importa nada do app.js: o que precisa de lá chega por configurarFerramentas, chamado uma vez pelo app.js.
-import { $, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, fecharFolha } from './ui.js';
+import { $, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, fecharFolha, motivo } from './ui.js';
 import { definirOrcamentos, excluirMeta, gastoNaCategoria, pacoteIR, registrarAssinaturas, revisarAssinaturas, salvarMeta, sugestaoOrcamento } from './indicadores.js';
 import { adivinharCategoria, iconeCategoria, nomeCategoria } from './categorias.js';
 import { categoriasCartao, dataQueFecha, definirFechamento, diaQueFecha, hojeBrasil, lancarCartao, lerValor, pareceLancado } from './lancamentos.js';
@@ -87,7 +87,7 @@ export function abrirMeta(id) {
   });
   folha.querySelector('#mExcluir')?.addEventListener('click', async () => {
     if (!(await confirmar({ titulo: `Excluir a meta "${m.nome}"?`, sim: 'Excluir', perigo: true, manter: true }))) return abrirMeta(id);
-    aplicarLancamento((cf, cart) => ({ cf, cart: excluirMeta(cart, id) }), `Meta excluída: ${m.nome}`).catch(e => aviso(e.message, { erro: true, fixo: true }));
+    aplicarLancamento((cf, cart) => ({ cf, cart: excluirMeta(cart, id) }), `Meta excluída: ${m.nome}`).catch(e => aviso(motivo(e), { erro: true, fixo: true }));
   });
 }
 
@@ -262,7 +262,7 @@ export async function abrirLote(texto) {
           try {
             return lancarCartao(dd, { valor: l.valor, descricao: l.loja || 'Compra', cat: l.cat, data: l.data, pontual: l.pontual, parcelas: l.estorno ? 1 : l.parcelas, estorno: l.estorno, proximaFatura: l.proxima, origem: 'sms' }, hojeBrasil());
           } catch (err) {
-            throw new Error(`${l.loja || 'Compra'} de ${brlTexto(l.valor)}: ${err.message}`);
+            throw new Error(`${l.loja || 'Compra'} de ${brlTexto(l.valor)}: ${motivo(err)}`);
           }
         }, x), `${lote.length} ${lote.length === 1 ? 'compra' : 'compras'} pelo SMS`);
         for (const l of lote) if (l.loja && l.cat) lojas[chaveLoja(l.loja)] = l.cat;
@@ -273,7 +273,7 @@ export async function abrirLote(texto) {
         fecharFolha();
       } catch (err) {
         botao.disabled = false;
-        erroNaFolha($('folha').querySelector('#loteErro'), err.message);
+        erroNaFolha($('folha').querySelector('#loteErro'), motivo(err));
       }
     };
   };
