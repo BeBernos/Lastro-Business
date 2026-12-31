@@ -47,7 +47,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '15.0.0';
+const VERSAO_APP = '15.0.1';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -990,12 +990,12 @@ async function enviarGithub(gh, caminho, envelope, sha) {
   const url = `https://api.github.com/repos/${gh.repo}/contents/${caminho}`;
   const cab = { Authorization: `Bearer ${gh.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   if (sha === undefined) {
-    const atual = await fetch(`${url}?ref=${encodeURIComponent(gh.branch)}`, { headers: cab, cache: 'no-store' });
+    const atual = await fetch(`${url}?ref=${encodeURIComponent(gh.branch)}`, { headers: cab, cache: 'no-store', signal: gh.sinal });
     if (!atual.ok && atual.status !== 404) throw erroGithub(atual);
     if (atual.ok) ({ sha } = await atual.json());
   }
   const corpo = { message: TITULO_COMMIT, content: b64.de(new TextEncoder().encode(JSON.stringify(envelope))), branch: gh.branch, ...(sha ? { sha } : {}) };
-  const resp = await fetch(url, { method: 'PUT', headers: cab, body: JSON.stringify(corpo) });
+  const resp = await fetch(url, { method: 'PUT', headers: cab, body: JSON.stringify(corpo), signal: gh.sinal });
   if (!resp.ok) throw erroGithub(resp);
 }
 
@@ -1029,7 +1029,7 @@ async function enviarGithubJuntos(gh, arquivos, mensagem = TITULO_COMMIT) {
   const git = `https://api.github.com/repos/${gh.repo}/git`;
   const cab = { Authorization: `Bearer ${gh.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   const json = async (url, op = {}) => {
-    const r = await fetch(url, { cache: 'no-store', ...op, headers: { ...cab, ...(op.body ? { 'Content-Type': 'application/json' } : {}) } });
+    const r = await fetch(url, { cache: 'no-store', signal: gh.sinal, ...op, headers: { ...cab, ...(op.body ? { 'Content-Type': 'application/json' } : {}) } });
     if (!r.ok) throw Object.assign(erroGithub(r), { status: r.status });
     return r.json();
   };
@@ -1093,11 +1093,16 @@ async function anotarPublicacao(ok, erro = '') {
 
 // opcoes (quando chamado pelo app, não pelo menu): { silencioso: sem avisos, devolve true/false e deixa o motivo em
 // estado.publicacao.erro }
-async function publicar(opcoes = {}) {
+// v15.0.1: todo envio tem prazo (gh.sinal, em cada pedido ao GitHub). Sem ele, um pedido sem resposta prendia a fila e o
+// lançamento seguinte ficava em "Lançando…" sem gravar nem no aparelho
+const PRAZO_ENVIO = 60000;
+async function publicar({ corte = new AbortController(), ...opcoes } = {}) {
   estado.publicando = true;
+  const prazo = setTimeout(() => cortarEnvio(corte), PRAZO_ENVIO);
   try {
-    return await publicarAgora(opcoes);
+    return await publicarAgora({ ...opcoes, sinal: corte.signal });
   } finally {
+    clearTimeout(prazo);
     estado.publicando = false;
     marcarPendencias();
   }
@@ -1125,6 +1130,7 @@ async function publicarAgora(opcoes = {}) {
     if (silencioso) return false;
     return abrirConfigGithub(true);
   }
+  gh = { ...gh, sinal: opcoes.sinal };
   if (!silencioso) {
     fecharFolha();
     aviso('Publicando…', { fixo: true });
@@ -1139,7 +1145,7 @@ async function publicarAgora(opcoes = {}) {
         await enviarGithubJuntos(gh, [{ caminho: gh.caminho, envelope: estado.envelope }, { caminho: caminhoCarteira(gh.caminho), envelope: estado.cart.envelope }]);
         juntos = true;
       } catch (e) {
-        if (e.status === 401) throw e; // token vencido: o jeito antigo também falharia
+        if (e.status === 401 || gh.sinal.aborted) throw e; // token vencido ou envio cortado: o jeito antigo também falharia
         console.warn('Publicação num commit só falhou; enviando separado:', e);
       }
     }
@@ -1171,7 +1177,7 @@ async function publicarAgora(opcoes = {}) {
 async function juntarComPublicada(gh, { caixa, carteira }) {
   const ler = async caminho => {
     try {
-      const r = await fetch(`https://api.github.com/repos/${gh.repo}/contents/${caminho}?ref=${encodeURIComponent(gh.branch)}`, { headers: { Authorization: `Bearer ${gh.token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' }, cache: 'no-store' });
+      const r = await fetch(`https://api.github.com/repos/${gh.repo}/contents/${caminho}?ref=${encodeURIComponent(gh.branch)}`, { signal: gh.sinal, headers: { Authorization: `Bearer ${gh.token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' }, cache: 'no-store' });
       const e = r.ok ? await r.json() : null;
       return e?.formato === 'painel-cifrado' && e.kdf?.sal === estado.cofre.sal ? e : null;
     } catch { return null; }
@@ -1396,7 +1402,7 @@ async function buscarCarteira({ silencioso = true } = {}) {
   if (!estado.cofre) return;
   let envelope;
   try {
-    const r = await fetch(`${REMOTO_CARTEIRA}?t=${Date.now()}`, { cache: 'no-store' });
+    const r = await fetch(`${REMOTO_CARTEIRA}?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(ESPERA_REDE) });
     if (!r.ok) return;
     envelope = await r.json();
   } catch {
@@ -2015,7 +2021,10 @@ function pendenciaFeita(indice) {
 // quieto (v11.26.1, a ordem arrastada): sem os avisos de "Salvando…/Salvo" e sem fechar a folha nem a tela em que se está
 // outra (v11.28): função que abre o formulário de novo, vazio — vira o botão "Lançar outra" no aviso de salvo
 function aplicarLancamento(alterar, rotulo, { quieto = false, outra = null } = {}) {
-  const vez = filaLancamentos.then(() => executarLancamento(alterar, rotulo, { quieto, outra }));
+  // v15.0.1: quem lança não espera a rede: um envio ainda sem resposta depois de ESPERA_LANCAR é cortado e refeito depois
+  envio.lancando++;
+  const pressa = setTimeout(() => cortarEnvio(envio.corte), ESPERA_LANCAR);
+  const vez = filaLancamentos.then(() => { clearTimeout(pressa); envio.lancando--; return executarLancamento(alterar, rotulo, { quieto, outra }); });
   filaLancamentos = vez.catch(() => {});
   return vez;
 }
@@ -2077,7 +2086,9 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
 // mostra o selo "Aguardando envio". Erro que precisa do Bruno (token, configuração) aparece na hora, com Corrigir.
 const ESPERA_ENVIO = 3000;
 const ESPERAS_REENVIO = [30, 60, 120, 300, 600];
-const envio = { timer: null, tentativas: 0 };
+const ESPERA_LANCAR = 3000;
+const envio = { timer: null, tentativas: 0, corte: null, lancando: 0 }; // corte: o envio que está na fila agora; lancando: lançamentos esperando a vez
+const cortarEnvio = corte => corte?.abort(new Error('a internet não respondeu a tempo'));
 const precisaDoBruno = erro => /token|configurad|permiss|repositório|mês novo/i.test(erro || '');
 function agendarEnvio(atraso = ESPERA_ENVIO) {
   clearTimeout(envio.timer);
@@ -2094,7 +2105,11 @@ async function enviarFila() {
   envio.timer = null;
   if (estado.travado || !estado.conteudo) return; // trancado: retomarEnvio manda ao destrancar
   // na mesma fila dos lançamentos: nunca envia enquanto outro lançamento está sendo salvo
-  const vez = filaLancamentos.then(() => publicar({ silencioso: true }));
+  const vez = filaLancamentos.then(() => {
+    if (envio.lancando) { agendarEnvio(); return true; } // há lançamento esperando: primeiro ele, depois um envio com os dois
+    envio.corte = new AbortController();
+    return publicar({ silencioso: true, corte: envio.corte }).finally(() => { envio.corte = null; });
+  });
   filaLancamentos = vez.catch(() => {});
   const ok = await vez.catch(() => false);
   if (ok) {

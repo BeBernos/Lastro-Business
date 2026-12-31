@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.0.1': [
+    ['Lançar não espera mais a internet', 'Quando um envio ficava sem resposta, o lançamento seguinte parava em "Lançando…" e só era salvo quando a internet voltava. Agora ele é salvo no celular em poucos segundos, e o envio para a família é refeito sozinho depois.', 'correcao'],
+  ],
   '15.0.0': [
     ['O app inteiro de cara nova', 'Saíram os quadros, e cada tela agora abre do mesmo jeito: um número grande, uma frase, um gráfico e três números de apoio. O resto vem em listas.', 'nova'],
     ['Uma regra para tudo', 'Poucos tamanhos de letra, poucas cores e um lugar certo para cada coisa. A regra está escrita, e um teste recusa o que sair dela.', 'nova'],
