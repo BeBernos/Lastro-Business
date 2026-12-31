@@ -11,7 +11,8 @@ export function configurarAvisos(app) {
 }
 
 // Um aparelho, uma inscrição de push (v14.1). O servidor guarda só o endereço dela, se o aparelho quer saber de painel novo
-// (`painel`) e os dias com conta (`datas`, sem nome nem valor). O push sai vazio; o texto é montado no aparelho (sw.js).
+// (`painel`: só quem consulta; quem lança já sabe, v15.4), do resumo de domingo (`semana`) e os dias com conta
+// (`datas`, sem nome nem valor). O push sai vazio; o texto é montado no aparelho (sw.js).
 export const suportaAvisos = () => 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window;
 const chaveBytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
@@ -40,7 +41,7 @@ async function inscreverAgora(painel, lembretes) {
   }
   inscricao ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBytes(chave) });
   const datas = lembretes ? datasDaAgenda((await banco.ler('agenda')) || [], hojeBrasil()) : [];
-  await postarInscricao('push/inscrever', { endpoint: inscricao.endpoint, painel, datas });
+  await postarInscricao('push/inscrever', { endpoint: inscricao.endpoint, painel: painel && !estado.github, semana: painel, datas });
   await banco.gravar('avisosChave', chave);
   await banco.gravar('agendaEnviada', datas.join());
   return inscricao;
@@ -63,6 +64,11 @@ function mudarInscricao({ avisos = !!estado.avisos, lembretes = !!estado.lembret
   });
   fila = feito.catch(() => {});
   return feito;
+}
+
+// v15.4: o aparelho passou a lançar (token novo) ou acabou de receber a versão nova: o servidor não precisa avisar disso
+export function renovarInscricao() {
+  if ((estado.avisos || estado.lembretes) && suportaAvisos() && Notification.permission === 'granted') mudarInscricao({}).catch(() => {}); // sem rede: a próxima abertura acerta
 }
 
 async function guardar(chave, valor) {
@@ -150,12 +156,15 @@ function oferecer(texto, ligar) {
   setTimeout(perguntar, 4000);
 }
 
+export const nomeDosAvisos = () => (estado.github ? 'Aviso do resumo da semana' : 'Avisos de atualização');
 export function abrirAvisos() {
   const folha = abrirFolha(`
-    <h2>Avisos de atualização</h2>
-    <p class="meta">Mostra uma notificação neste celular <b>sempre que um painel novo for publicado</b> — cerca de 1 a 3 minutos depois da publicação, mesmo com o app fechado. Tocando nela, o app abre já com os números novos.</p>
+    <h2>${nomeDosAvisos()}</h2>
+    <p class="meta">${estado.github
+      ? 'Avisa <b>no domingo, às 19h</b>, que o resumo da semana está pronto. Este aparelho lança, então ele não recebe aviso das mudanças: quem recebe é quem só consulta.'
+      : 'Avisa quando o Bruno lança algo, mesmo com o app fechado. Junta tudo num aviso só: <b>no máximo um a cada 3 horas, das 8h às 22h</b>, e nenhum se você já abriu o app e viu. No domingo, às 19h, avisa do resumo da semana.'}</p>
     ${estado.avisos
-      ? '<button type="button" class="btn" id="testar">Testar agora</button><button type="button" class="btn" id="desligar">Desligar avisos</button>'
+      ? `${estado.github ? '' : '<button type="button" class="btn" id="testar">Testar agora</button>'}<button type="button" class="btn" id="desligar">Desligar avisos</button>`
       : '<button type="button" class="btn prim" id="ligar">Ligar avisos</button>'}`);
   folha.querySelector('#ligar')?.addEventListener('click', async () => {
     try {

@@ -43,12 +43,12 @@ import { configurarLigacoes, guardarLigacao, lerLigacao, ligacoesDaqui, sincroni
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarLado, ligarPuxar, comTransicao } from './movimento.js';
 import { atalhosCategoria, abrirCategorias, abrirGerenciarCategorias, configurarTelaCategorias } from './telaCategorias.js';
-import { abrirLembretes, enviarAgenda, ligarLembretes, desligarLembretes, suportaAvisos, ligarAvisos, desligarAvisos, prepararAvisos, abrirAvisos, configurarAvisos } from './avisos.js';
+import { abrirLembretes, enviarAgenda, ligarLembretes, desligarLembretes, suportaAvisos, ligarAvisos, desligarAvisos, prepararAvisos, abrirAvisos, nomeDosAvisos, renovarInscricao, configurarAvisos } from './avisos.js';
 import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarAparelho } from './aparelho.js';
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '15.3.0';
+const VERSAO_APP = '15.4.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -972,6 +972,7 @@ async function aplicarRemoto(envelope, { silencioso = false } = {}) {
   const tinhaPainel = !!estado.conteudo;
   mostrarPainel(conteudo, { suave: silencioso }); // sozinho: redesenha no lugar, sem piscar nem trocar de tela
   if (tinhaPainel && !silencioso) aviso('Painel atualizado.');
+  renovarInscricao(); // já viu: não precisa de aviso
 }
 
 // ---------- publicação (GitHub) ----------
@@ -1086,6 +1087,7 @@ async function lerGithub({ pedirDigital = false } = {}) {
 
 async function gravarGithub(novo) {
   await guardarLigacao('github', novo);
+  renovarInscricao(); // quem lança não recebe aviso das próprias mudanças
   // v9.10: token novo também vai para o conector do Claude (senão ele para de gravar quando o antigo vencer)
   let conector = false;
   try { conector = localStorage.getItem('lastro-conector') === '1'; } catch { /* sem armazenamento */ }
@@ -1556,7 +1558,7 @@ async function configHtml() {
     <button type="button" class="link voltar-menu" data-acao="menu">‹ Menu</button>
     <h2>Configurações</h2>
     <p class="grupo">Neste celular</p>
-    ${suportaAvisos() && !DEMO ? itemChave('avisos', 'avisos', 'Avisos de atualização', 'Notifica quando sai painel novo', !!estado.avisos) : ''}
+    ${suportaAvisos() && !DEMO ? itemChave('avisos', 'avisos', nomeDosAvisos(), estado.github ? 'Domingo, às 19h' : 'Quando o Bruno lança, no máximo um a cada 3 horas', !!estado.avisos) : ''}
     ${DEMO || !suportaAvisos() ? '' : itemChave('lembretes', 'sino', 'Lembretes de contas', 'Na véspera, às 18h, mesmo com o app fechado', !!estado.lembretes)}
     ${itemMenu('protecao', 'cadeado', 'Proteção do app', estado.salvo?.modo === 'senha' ? 'Senha da família a cada abertura' : `${NO_IPHONE ? 'Face ID' : 'Digital'} a cada abertura · trancar agora`)}
     ${itemMenu('senha', 'chave', 'Senha da família', estado.cofre?.senha ? 'Ver, copiar ou enviar para o outro celular' : 'Criar uma nova senha')}
@@ -1656,7 +1658,7 @@ const MODOS = {
   senha: 'senha da família a cada abertura',
 };
 const ONDE_SALVAR = NO_IPHONE
-  ? 'Se o iPhone perguntar onde salvar a <b>chave de acesso</b> (passkey), escolha o app <b>Senhas</b> (Passwords), da Apple, e não o Chrome: é o que abre direto no Face ID.'
+  ? 'A <b>chave de acesso</b> (passkey) pode ficar no app <b>Senhas</b>, da Apple, que abre direto no Face ID, ou no <b>Chrome</b>, que funciona com um toque a mais. Se só aparecer o Chrome e você preferir o Senhas: em Ajustes &gt; Geral &gt; Preenchimento Automático e Senhas, desligue o Chrome, crie a chave aqui e ligue o Chrome de novo.'
   : 'Se o aparelho perguntar onde salvar a <b>chave de acesso</b>, prefira o <b>Google</b>. O <b>Samsung Pass</b> também serve; o app confere sozinho o que cada um consegue guardar.';
 const ondeSalvou = salvo => (salvo?.provedor && salvo.provedor !== 'outro' ? ` (chave de acesso no ${salvo.provedor})` : '');
 
@@ -1791,7 +1793,7 @@ async function abrirProtecao({ refazer = false } = {}) {
 function sugerirChaveNova() {
   if (!NO_IPHONE || !estado.salvo?.cred || estado.salvo.aparelho || estado.travado || !$('veu').hidden || !$('aviso').hidden) return;
   try { if (localStorage.getItem('lastro-chave-nova')) return; localStorage.setItem('lastro-chave-nova', '1'); } catch { return; }
-  aviso({ titulo: 'Um Face ID só', detalhe: 'Troque as chaves repetidas deste iPhone por uma só, sem passar pelo Chrome.' }, { fixo: true, acao: { rotulo: 'Trocar', fn: () => abrirProtecao({ refazer: true }) } });
+  aviso({ titulo: 'Um Face ID só', detalhe: 'Troque as chaves repetidas deste iPhone por uma só.' }, { fixo: true, acao: { rotulo: 'Trocar', fn: () => abrirProtecao({ refazer: true }) } });
 }
 
 // Apaga tudo o que foi decifrado: painéis, telas, números e a chave (os arquivos cifrados ficam).
