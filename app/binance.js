@@ -26,24 +26,33 @@ export function valorar(saldos, precos) {
   return { usd: Math.round(usd * 100) / 100, brl: Math.round(usd * usdtbrl * 100) / 100, usdtbrl, moedas };
 }
 
-export async function lerSaldoBinance({ chave, segredo }, { base = 'binance', agora = Date.now() } = {}) {
-  const assinado = async caminho => {
-    const q = `timestamp=${agora}&recvWindow=15000${caminho.includes('account') ? '&omitZeroBalances=true' : '&size=100'}`;
-    const r = await fetch(`${base}${caminho}?${q}&signature=${await assinar(segredo, q)}`, { headers: { 'X-MBX-APIKEY': chave } });
-    const texto = await r.text();
-    let j = {};
-    try { j = JSON.parse(texto); } catch { /* página de bloqueio, não JSON */ }
-    if (!r.ok) {
-      if (r.status === 401 || [-2014, -2015, -1022].includes(j.code)) throw new Error('a chave da Binance não vale (confira a chave, o segredo e a permissão de leitura)');
-      if (r.status === 451) throw new Error('a Binance bloqueia o país de onde o pedido saiu (451)');
-      if (r.status === 403) throw new Error(`o firewall da Binance barrou o pedido (403)${j.msg ? `: ${j.msg}` : texto ? `: ${texto.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)}` : ''}`);
-      throw new Error(`a Binance respondeu ${r.status}${j.msg ? `: ${j.msg}` : ''}`);
-    }
-    return j;
-  };
-  const conta = (await assinado('/api/v3/account')).balances || [];
+const assinado = ({ chave, segredo }, { base, agora }) => async caminho => {
+  const q = `timestamp=${agora}&recvWindow=15000${caminho.endsWith('/account') ? '&omitZeroBalances=true' : caminho.endsWith('/position') ? '&size=100' : ''}`;
+  const r = await fetch(`${base}${caminho}?${q}&signature=${await assinar(segredo, q)}`, { headers: { 'X-MBX-APIKEY': chave } });
+  const texto = await r.text();
+  let j = {};
+  try { j = JSON.parse(texto); } catch { /* página de bloqueio, não JSON */ }
+  if (!r.ok) {
+    if (r.status === 401 || [-2014, -2015, -1022].includes(j.code)) throw new Error('a chave da Binance não vale (confira a chave, o segredo e a permissão de leitura)');
+    if (r.status === 451) throw new Error('a Binance bloqueia o país de onde o pedido saiu (451)');
+    if (r.status === 403) throw new Error(`o firewall da Binance barrou o pedido (403)${j.msg ? `: ${j.msg}` : texto ? `: ${texto.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)}` : ''}`);
+    throw new Error(`a Binance respondeu ${r.status}${j.msg ? `: ${j.msg}` : ''}`);
+  }
+  return j;
+};
+
+// A chave só lê? (v15.3: só essa passa para os outros aparelhos.) Qualquer outra permissão ligada = não.
+export async function soLeitura(cred, { base = 'binance', agora = Date.now() } = {}) {
+  const p = await assinado(cred, { base, agora })('/sapi/v1/account/apiRestrictions');
+  if (p.enableReading !== true) throw new Error('a Binance não disse o que a chave pode fazer');
+  return !Object.keys(p).some(k => /^(enable|permits)/.test(k) && !/^enable(Reading|FixReadOnly)$/.test(k) && p[k] === true);
+}
+
+export async function lerSaldoBinance(cred, { base = 'binance', agora = Date.now() } = {}) {
+  const pedir = assinado(cred, { base, agora });
+  const conta = (await pedir('/api/v3/account')).balances || [];
   let earn = null;
-  try { earn = (await assinado('/sapi/v1/simple-earn/flexible/position')).rows || []; } catch { /* sem Earn: o "LD…" da conta vale */ }
+  try { earn = (await pedir('/sapi/v1/simple-earn/flexible/position')).rows || []; } catch { /* sem Earn: o "LD…" da conta vale */ }
   const precos = await (await fetch(`${base}/api/v3/ticker/price`)).json();
   return valorar(juntarSaldos(conta, earn), precos);
 }

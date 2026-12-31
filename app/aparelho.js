@@ -2,13 +2,14 @@
 // Não importa nada do app.js: o que precisa de lá chega por configurarAparelho, chamado uma vez pelo app.js.
 import { b64, cifrar, decifrar } from './cofre.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from './feedback.js';
-import { $, abrirFolha, aviso, dataCurta, esc, fecharFolha } from './ui.js';
+import { $, abrirFolha, aviso, dataCurta, esc, fecharFolha, motivo } from './ui.js';
 import { banco } from './banco.js';
 import { DEMO } from './modo.js';
+import { guardarLigacao } from './ligacoes.js';
 
-let erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGithub, renderizarApp, VERSAO_APP;
+let erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGithub, pendente, publicar, renderizarApp, VERSAO_APP;
 export function configurarAparelho(app) {
-  ({ erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGithub, renderizarApp, VERSAO_APP } = app);
+  ({ erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGithub, pendente, publicar, renderizarApp, VERSAO_APP } = app);
 }
 
 // ---------- v8.6: ideias e feedback ----------
@@ -75,7 +76,7 @@ async function pedirSemToken(acao, corpo) {
 const LOCAIS_LEVAR = ['lastro-ordem-itau', 'lastro-conector'];
 export async function abrirLevarAparelho() {
   const folha = abrirFolha(`<h2>Levar para outro aparelho</h2>
-    <p class="meta">Leva a publicação (token do GitHub), o Itaú e a Binance deste aparelho para outro, cifrados com a senha da família. No outro aparelho, abra o Lastro com a senha da família.</p>
+    <p class="meta">Para um aparelho seu que ainda não lança: leva a permissão de enviar (token do GitHub), o Itaú e a Binance, cifrados com a senha da família. É uma vez só; depois, o que você ligar num passa sozinho para o outro.</p>
     <div id="levarCorpo"><p class="meta">Preparando…</p></div>`);
   const corpo = folha.querySelector('#levarCorpo');
   try {
@@ -90,7 +91,7 @@ export async function abrirLevarAparelho() {
     corpo.innerHTML = `<p class="codigo-levar num">${esc(codigo.replace(/(\d{3})(\d{3})/, '$1 $2'))}</p>
       <p class="meta">No outro aparelho: menu ⋮ → Configurações → <b>Trazer de outro aparelho</b> e digite este código. Vale 10 minutos e uma vez só. Vai junto: ${esc(itens.join(', '))}.</p>`;
   } catch (e) {
-    corpo.innerHTML = `<p class="erro">Não deu: ${esc(e.message)}.</p>`;
+    corpo.innerHTML = `<p class="erro">Não deu: ${esc(motivo(e))}.</p>`;
   }
 }
 export function abrirTrazerAparelho() {
@@ -111,16 +112,16 @@ export function abrirTrazerAparelho() {
       let p;
       try { p = await decifrar(envelope, estado.cofre.chave); } catch { throw new Error('o código veio de um aparelho com outra senha da família'); }
       const feito = [];
-      if (p.github?.token) { await gravarGithub(p.github); estado.github = true; feito.push('publicação'); }
-      if (p.pluggy) { await banco.gravar('pluggy', p.pluggy); estado.pluggy = true; feito.push('Itaú'); }
-      if (p.binance) { await banco.gravar('binance', p.binance); estado.binance = true; feito.push('Binance'); }
+      for (const [k, nome] of [['pluggy', 'Itaú'], ['binance', 'Binance']]) if (p[k]) { await guardarLigacao(k, await decifrar(p[k], estado.cofre.chave), p[k].publicadoEm); feito.push(nome); }
+      if (p.github?.token) { await gravarGithub(p.github); feito.unshift('publicação'); }
       for (const [k, v] of Object.entries(p.locais || {})) { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } }
       fecharFolha();
       aviso({ titulo: 'Aparelho configurado', detalhe: `Veio: ${feito.join(', ') || 'nada novo'}.` }, { tom: 'ok' });
       renderizarApp(estado.aba, { remendo: true });
+      if (p.github?.token && pendente()) publicar(); // v15.3: o que estava parado sai na hora
     } catch (err) {
       botao.disabled = false;
-      erro.textContent = `Não deu: ${err.message}.`;
+      erro.textContent = `Não deu: ${motivo(err)}.`;
     }
   };
 }
@@ -212,7 +213,7 @@ export async function abrirFeedback() {
       aviso({ titulo: aEnviar.length === 1 ? 'Ideia enviada' : `${aEnviar.length} ideias enviadas`, detalhe: 'Está na lista do Claude para a próxima versão.' }, { tom: 'ok' });
     } catch (err) {
       botao.disabled = false;
-      erro.textContent = `Guardada neste celular, mas não enviou: ${err.message}. Ela vai junto na próxima vez.`;
+      erro.textContent = `Guardada neste celular, mas não enviou: ${motivo(err)}. Ela vai junto na próxima vez.`;
     }
   };
 }

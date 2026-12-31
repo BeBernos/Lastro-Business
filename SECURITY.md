@@ -32,7 +32,7 @@ data in the clear** — with a single, opt-in, revocable exception described at 
 
 | Mode | How it works |
 |---|---|
-| **Fingerprint + PRF** (default where supported) | A passkey with the WebAuthn **PRF extension** returns secret bytes only after biometric verification. They are expanded with **HKDF** into a key that seals `{family key, password, GitHub token}`. Without the finger, the device holds only ciphertext. |
+| **Fingerprint + PRF** (default where supported) | A passkey with the WebAuthn **PRF extension** returns secret bytes only after biometric verification. They are expanded with **HKDF** into a key that seals `{family key, password}`. Without the finger, the device holds only ciphertext. The GitHub token is stored apart, encrypted with the family key, so recreating the passkey never loses it. |
 | **Fingerprint as a door** | For authenticators without PRF: the biometric only unlocks the screen; the key is stored on the device. |
 | **Password only** | Nothing stored; the password is typed on every open. |
 
@@ -44,6 +44,10 @@ closing the app on purpose ends it.
 
 - **Bank (Open Finance) and crypto exchange**: read-only credentials are encrypted with the family key on the phone.
   Requests are signed on the device; the Worker only relays an explicit allowlist of read-only endpoints and stores nothing.
+- **Linking once for every device** (`app/ligacoes.js`, needs the AI connector on): an encrypted copy of the GitHub token and of those two
+  credentials is kept in the Durable Object and handed only to a device that proves push permission on the repository. Exchange keys that can
+  trade, withdraw or transfer are refused. Since the connector also keeps the family key there, this copy is protected by the Cloudflare
+  account, not by the password alone.
 - **Public quotes** (B3, Central Bank of Brazil, crypto): fetched by the Worker and cached; requests carry only tickers and dates.
 - **Web Push**: VAPID (ES256) keys are generated on first use inside a Durable Object; payloads are empty.
 
@@ -58,7 +62,7 @@ decrypt, apply the AI's change and re-encrypt. Safeguards:
 - the AI can only write a whitelisted set of fields directly (analyses, plan, targets); balances, positions and the month
   itself go in as a draft that only takes effect when the owner taps Apply in the app;
 - every write can be dry-run first (`so_validar`), and the server instructs the AI to show the change and wait for the user's OK;
-- **Turn off** deletes the key, token and secret immediately.
+- **Turn off** deletes the key, token, secret and the encrypted copy of the linked credentials immediately.
 
 ## Reporting
 
@@ -75,6 +79,7 @@ O app sempre abre trancado e tranca de novo depois de 1 minuto fora, apagando tu
 publica, a chave fica selada pela digital (extensão PRF do WebAuthn + HKDF): sem o dedo, o aparelho só tem dado cifrado.
 As notificações vão vazias; o título de cada gravação no GitHub é sempre a mesma frase neutra; a consulta de cotações leva só os códigos e a data. As integrações com banco e corretora
 de cripto são só de leitura, assinadas no celular, e o Worker apenas repassa uma lista fechada de endereços.
+Com o conector ligado, uma cópia cifrada dessas ligações fica no servidor, para valer nos outros aparelhos que publicam.
 
 **Única exceção, opcional e revogável:** o conector do Claude (MCP). Enquanto estiver ligado, o servidor guarda a chave
 para poder decifrar, aplicar a mudança da IA e cifrar de novo — com endereço secreto, lista fechada de campos que a IA

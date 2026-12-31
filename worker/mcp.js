@@ -4,7 +4,7 @@
 // Custo aceito pelo Bruno: para isso a chave da família fica guardada aqui (Durable Object), junto com o token do
 // GitHub do celular dele. Antes o servidor nunca via dado financeiro. Proteções:
 // - o endereço do conector tem um segredo aleatório (/mcp/<segredo>); quem não tem o link não lê nada;
-// - ligar, ver e desligar exigem o token do GitHub com permissão de escrita no repositório (só o celular do Bruno);
+// - ligar, ver, desligar e as ligações dos aparelhos (GitHub, Itaú, Binance) exigem o token do GitHub com permissão de escrita no repositório (só o celular do Bruno);
 // - "Desligar o Claude" no app apaga chave, token e segredo daqui na hora (o link antigo para de funcionar);
 // - o Claude só grava os campos de CAMPOS_PARCIAIS (nunca valores, posições ou o mês) e só depois de validar.
 // Os dados são lidos do GitHub (a versão mais nova, mesmo antes de o Cloudflare montar o site) e gravados lá cifrados,
@@ -19,7 +19,7 @@ import { aplicarDados, extrairDados } from '../app/painel.js';
 import { aplicarCarteira, extrairCarteira } from '../app/carteira.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
-const VERSAO = '15.2.0'; // a do app: sobe junto (o rodar.mjs confere)
+const VERSAO = '15.3.0'; // a do app: sobe junto (o rodar.mjs confere)
 const TITULO_COMMIT = 'Lastro: dados atualizados pelo conector'; // neutro: o título não é cifrado (v13.0)
 const ARQ = { caixa: { ler: html => acertarCaixa(extrairDados(html)), gravar: (_, d) => aplicarDados(d) }, carteira: { ler: extrairCarteira, gravar: aplicarCarteira } };
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -181,6 +181,15 @@ export async function rotaConector(acao, request, env, armazem) {
       return json({ ok: true });
     }
     return json({ rascunhos: guardado ? await armazem.lerRascunhos() : {} });
+  }
+  // v15.3: só com o token que escreve no repositório (conferido acima) e com o conector ligado, que diz qual é o repositório
+  if (acao === 'ligacoes') {
+    if (!guardado) throw new Error('o conector do Claude está desligado');
+    if (!corpo.envelope) return json({ envelope: await armazem.lerLigacoes() });
+    if (JSON.stringify(corpo.envelope).length > 100000) throw new Error('configuração grande demais');
+    await abrirDaFamilia(guardado, corpo.envelope, 'esta configuração');
+    await armazem.gravarLigacoes(corpo.envelope);
+    return json({ ok: true });
   }
   if (acao === 'desligar') {
     await armazem.apagarConector();

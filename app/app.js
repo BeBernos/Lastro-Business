@@ -22,7 +22,7 @@ import { cdiAnualDe, simularTroca } from './rendafixa.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
 import { concluirPassosPagos, contaDoPasso, espelharGastos, dataQueFecha, diaQueFecha, feriasNoSalario, conhecidosNaProjecao, guardarComposicao, levarFeitos, mediaDasContas, editarMesFechado, excluirEntradaFutura, marcarQuemPaga, receberDeOutros, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, somaMeses, sugerirDescricoes, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
-import { pendentesDaVirada, virarMes } from './virada.js';
+import { noMesmoMes, pendentesDaVirada, virarMes } from './virada.js';
 import { chaveLoja, marcaSms, separarSms } from './sms.js';
 import { adivinharCategoria, definirCategorias, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, nomeLoja } from './categorias.js';
 import { digitalDisponivel, tipoDoAparelho } from './trava.js';
@@ -36,9 +36,10 @@ import { cabecaDaTela } from './cabeca.js';
 import { ABAS_DETALHES, assuntosDetalhes } from './detalhes.js';
 import { semRS } from './carvao.js';
 import { anteciparParcelas, custoNoPlano, descontoGuardado, impactoNoLimite, ligarV12, limparESe, textoCusto, textoImpacto } from './v12.js';
-import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, erroNaFolha, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
+import { $, esc, voltouDaFolha, brlTexto, dataCurta, dataHora, icone, aviso, motivo, mascarar, fecharAvisoCarregando, valoresEscondidos, trocarEsconder, confirmar, ALCANCES_EDITAR, ALCANCES_PARCELA, escolherAlcance, erroNaFolha, abrirFolha, fecharFolha, configurarFolha } from './ui.js';
 import { enviarArquivo, exportarPlanilhaFatura, enviarArquivos, conectorLigado, pedidoPeloConector, abrirLevarClaude, svgCadeado, abrirLancamentos, configurarClaude } from './claude.js';
 import { abrirDiscar, abasLancar, ligarAbasLancar, botaoCategoria, abrirConta, mesCurto, abrirValorFuturo, abrirNovaConta, abrirInvestir, abrirValores, configurarLancar } from './lancar.js';
+import { configurarLigacoes, guardarLigacao, lerLigacao, ligacoesDaqui, sincronizarLigacoes } from './ligacoes.js';
 import { conciliarAgora, depoisDoAviso, atualizarCriptoBinance, atualizarItau, configurarIntegracoes } from './integracoes.js';
 import { animarNumeros, ESQUELETO, ligarArrastarFolha, ligarLado, ligarPuxar, comTransicao } from './movimento.js';
 import { atalhosCategoria, abrirCategorias, abrirGerenciarCategorias, configurarTelaCategorias } from './telaCategorias.js';
@@ -47,7 +48,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '15.2.0';
+const VERSAO_APP = '15.3.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -783,13 +784,13 @@ function irParaAba(aba) {
 // Senha nova ou primeira senha neste aparelho. Aparelho sem proteção: passa pela tela "Proteja o Lastro"
 // (obrigatória); já protegido: guarda de novo do mesmo jeito (no modo digital pode pedir a digital).
 async function salvarCofre(cofre) {
-  if (estado.cofre) {
-    cofre.token ??= estado.cofre.token;
-    cofre.embrulho ??= estado.cofre.embrulho;
-  }
+  if (estado.cofre) await lerGithub({ pedirDigital: true }).catch(() => null); // aparelho antigo: o token sai da chave de acesso antes
+  const ligacoes = estado.cofre ? await ligacoesDaqui() : {}; // a senha mudou: o que ela cifra passa para a nova
+  if (estado.cofre) cofre.embrulho ??= estado.cofre.embrulho;
   if (protegido(estado.salvo)) {
     await comDigital(async () => { estado.salvo = await regravarProtecao(estado.salvo, cofre); });
     await banco.gravar('cofre', estado.salvo);
+    for (const [k, x] of Object.entries(ligacoes)) await guardarLigacao(k, x.dado, x.em, cofre);
   } else {
     cofre = await configurarProtecao(cofre);
   }
@@ -848,7 +849,7 @@ async function importar(arquivo) {
   try {
     html = lerArquivo(texto);
   } catch (e) {
-    return aviso(e.message, { erro: true, fixo: true });
+    return aviso(motivo(e), { erro: true, fixo: true });
   }
   // v12.7.1: a conferência única: arquivo que quebraria os dados não entra (o que já estava errado no atual não trava)
   { let quebrou; try { quebrou = errosNovos(estado.dados, extrairDados(html), 'caixa'); } catch { quebrou = ['o arquivo não tem os dados do caixa (cashflow-data)']; }
@@ -940,6 +941,9 @@ async function buscarAtualizacao({ silencioso = false } = {}) {
     if (!silencioso) aviso('Você já está com a versão mais recente.');
     return;
   }
+  // v15.3: quem envia nunca troca o que ainda não enviou pela versão da família (puxar a tela, o menu e a notificação
+  // trocavam sem perguntar): envia, e o envio junta as duas (juntarComPublicada)
+  if (estado.conteudo && estado.origem === 'local' && estado.github) return silencioso ? marcarPendencias() : resolverPendencia();
   if (!estado.conteudo || !silencioso) return aplicarRemoto(remoto);
   // v11.28 (o Bruno: "já deveria atualizar sozinho assim que eu entro"): a versão da família entra sem perguntar.
   // Só pergunta se este aparelho tem mudança que ainda não foi enviada — atualizar apagaria essa mudança.
@@ -1057,33 +1061,45 @@ async function enviarGithubJuntos(gh, arquivos, mensagem = TITULO_COMMIT) {
 // A carteira vai para o mesmo diretório do painel publicado: app/data/carteira.enc
 const caminhoCarteira = caminho => caminho.replace(/[^/]*$/, 'carteira.enc');
 
-// Configuração de publicação. No modo digital o token fica selado junto com a chave (protecao.js);
-// se o app foi destrancado pela senha, pede a digital para lê-lo.
-async function lerGithub() {
+// Configuração de publicação. O token fica cifrado com a chave da família, como o Itaú e a Binance (ligacoes.js). Até a v15.2.0
+// ele ia dentro da chave de acesso: refeita a proteção depois de entrar com a senha, o token se perdia (31/12/2026).
+async function lerGithub({ pedirDigital = false } = {}) {
   let gh = await banco.ler('github');
   // v9.12.1: o repositório foi renomeado (Agente-Financeiro → Lastro-Personal, 12/11/2026); o celular se corrige sozinho
   if (gh && /^bebernos\/agente-financeiro$/i.test(gh.repo)) await banco.gravar('github', (gh = { ...gh, repo: GITHUB_PADRAO.repo }));
-  if (!gh || gh.token) return gh;
-  if (estado.cofre && estado.cofre.token === undefined) {
+  if (!gh) return null;
+  if (!estado.cofre) throw new Error('o app trancou antes de enviar');
+  if (gh.selado) return lerLigacao('github');
+  // aparelho de antes da v15.3: em aberto ou ainda dentro da chave de acesso; passa para o lugar novo
+  if (!gh.token && estado.cofre.token === undefined) {
+    // entrou com a senha: o Face ID só na tela de entrada (pedido depois da internet, o iPhone recusa: print do Bruno, 31/12)
+    if (!pedirDigital) throw new Error(`para enviar, falta entrar uma vez com ${DIGITAL}`);
     const aberto = await comDigital(() => abrirComDigital(estado.salvo));
     estado.cofre.token = aberto.token;
     estado.cofre.embrulho = aberto.embrulho;
   }
-  return estado.cofre?.token ? { ...gh, token: estado.cofre.token } : null;
+  gh = { ...gh, token: gh.token || estado.cofre.token };
+  if (!gh.token) return null;
+  await guardarLigacao('github', gh, '');
+  return gh;
 }
 
 async function gravarGithub(novo) {
-  if (estado.salvo?.modo !== 'digital') await banco.gravar('github', novo);
-  else {
-    estado.cofre.token = novo.token;
-    await comDigital(async () => { estado.salvo = await regravarProtecao(estado.salvo, estado.cofre); });
-    await banco.gravar('cofre', estado.salvo);
-    await banco.gravar('github', { ...novo, token: null });
-  }
+  await guardarLigacao('github', novo);
   // v9.10: token novo também vai para o conector do Claude (senão ele para de gravar quando o antigo vencer)
   let conector = false;
   try { conector = localStorage.getItem('lastro-conector') === '1'; } catch { /* sem armazenamento */ }
-  if (conector && estado.cofre?.bruta) conectorPedido('ligar', { chave: b64.de(estado.cofre.bruta) }).catch(() => {});
+  const religar = conector && estado.cofre?.bruta ? conectorPedido('ligar', { chave: b64.de(estado.cofre.bruta) }).catch(() => {}) : Promise.resolve();
+  religar.then(trazerLigacoes);
+}
+
+// v15.3: Itaú e Binance ligados noutro aparelho que lança passam a valer aqui (ligacoes.js), e já atualizam a carteira
+async function trazerLigacoes() {
+  const vieram = await sincronizarLigacoes().catch(() => []), novas = vieram.filter(k => k !== 'github' && estado[k]).map(k => (k === 'pluggy' ? 'Itaú ligado' : 'Binance ligada'));
+  if (estado.resumoOk && !estado.travado && vieram.length) renderizarApp(estado.aba, { remendo: true });
+  if (!novas.length) return;
+  aviso({ titulo: `${novas.length > 1 ? 'Itaú e Binance ligados' : novas[0]} neste aparelho`, detalhe: 'Veio do seu outro aparelho. A carteira se atualiza sozinha.' }, { tom: 'ok' });
+  atualizarCriptoBinance().then(depoisDoAviso).then(() => atualizarItau());
 }
 
 // Resultado da última tentativa de publicar (motivo aparece no aviso, na faixa e no Diagnóstico)
@@ -1097,6 +1113,7 @@ async function anotarPublicacao(ok, erro = '') {
 // v15.0.1: todo envio tem prazo (gh.sinal, em cada pedido ao GitHub). Sem ele, um pedido sem resposta prendia a fila e o
 // lançamento seguinte ficava em "Lançando…" sem gravar nem no aparelho
 const PRAZO_ENVIO = 60000;
+const SEM_TOKEN = 'este aparelho ficou sem a permissão de enviar (o token do GitHub)';
 async function publicar({ corte = new AbortController(), ...opcoes } = {}) {
   estado.publicando = true;
   const prazo = setTimeout(() => cortarEnvio(corte), PRAZO_ENVIO);
@@ -1122,12 +1139,12 @@ async function publicarAgora(opcoes = {}) {
   let gh;
   try {
     gh = await lerGithub();
-  } catch {
-    await anotarPublicacao(false, 'o celular não confirmou que é você (o token do GitHub fica guardado assim)');
-    return silencioso ? false : aviso(`Publicar precisa d${DIGITAL} (é onde fica guardado o token do GitHub).`, { erro: true });
+  } catch (e) {
+    await anotarPublicacao(false, motivo(e)); // trancou no meio: tenta de novo ao destrancar
+    return silencioso || !estado.cofre ? false : abrirConfigGithub(true);
   }
   if (!gh) {
-    await anotarPublicacao(false, 'a publicação não está configurada neste celular (falta o token do GitHub)');
+    await anotarPublicacao(false, SEM_TOKEN);
     if (silencioso) return false;
     return abrirConfigGithub(true);
   }
@@ -1165,10 +1182,10 @@ async function publicarAgora(opcoes = {}) {
     if (silencioso) return true;
     aviso('Publicado! Em 1 a 2 minutos o painel novo chega no celular da família.');
   } catch (e) {
-    await anotarPublicacao(false, e.message);
+    await anotarPublicacao(false, motivo(e));
     marcarPendencias();
     if (silencioso) return false;
-    aviso(`Não deu para publicar: ${e.message}.`, { erro: true, fixo: true, acao: { rotulo: 'Corrigir', fn: () => abrirConfigGithub(true) } });
+    aviso(`Não deu para publicar: ${motivo(e)}.`, { erro: true, fixo: true, acao: { rotulo: 'Corrigir', fn: () => abrirConfigGithub(true) } });
   }
 }
 
@@ -1194,10 +1211,12 @@ async function juntarComPublicada(gh, { caixa, carteira }) {
       const [outra, base] = [await ler(x.caminho), await banco.ler(x.chaveBase).catch(() => null)];
       const local = x.atual();
       if (!outra || !base || !local || outra.publicadoEm === base.publicadoEm) continue; // ninguém mudou no meio
-      const [dOutra, dBase] = [x.ler((await decifrar(outra, estado.cofre.chave)).html), x.ler((await decifrar(base, estado.cofre.chave)).html)];
-      const dLocal = x.ler(local.html);
-      // o mês virou no meio (fechamento aplicado noutro aparelho): juntar por id levaria as contas daqui para o mês novo
-      if (x.arq === 'caixa' && dOutra.periodo !== dBase.periodo) { bloqueio = `a família já está no mês novo (${mesBonito(dOutra.periodoLabel || dOutra.periodo)}) e este aparelho tem mudanças do mês anterior: busque a versão nova e lance de novo o que faltar`; continue; }
+      let [dBase, dLocal, dOutra] = [x.ler((await decifrar(base, estado.cofre.chave)).html), x.ler(local.html), x.ler((await decifrar(outra, estado.cofre.chave)).html)];
+      // o mês virou no meio, aqui ou noutro aparelho: juntar por id levaria as contas do mês velho para o novo. Quem ficou
+      // para trás vira igual (noMesmoMes); se não der (o Claude é que fechou), não envia
+      const juntas = x.arq === 'caixa' ? noMesmoMes([dBase, dLocal, dOutra]) : [dBase, dLocal, dOutra];
+      if (juntas) [dBase, dLocal, dOutra] = juntas;
+      else { bloqueio = `a família já está no mês novo (${mesBonito(dOutra.periodoLabel || dOutra.periodo)}) e este aparelho tem mudanças do mês anterior: busque a versão nova e lance de novo o que faltar`; continue; }
       const { dados, conflitos } = juntarTres(dBase, dLocal, dOutra, x.arq);
       await banco.gravar(x.chaveBase, outra); // a outra já está aqui dentro: é a nova base
       if (JSON.stringify(dados) === JSON.stringify(dLocal)) continue;
@@ -1222,8 +1241,8 @@ async function publicarCarteira() {
   let gh;
   try {
     gh = await lerGithub();
-  } catch {
-    return aviso(`Publicar precisa d${DIGITAL} (é onde fica guardado o token do GitHub).`, { erro: true });
+  } catch (e) {
+    return aviso(`Não publicou: ${motivo(e)}.`, { erro: true, fixo: true });
   }
   if (!gh) return abrirConfigGithub(true);
   fecharFolha();
@@ -1232,7 +1251,7 @@ async function publicarCarteira() {
     await enviarCarteira(gh);
     aviso('Carteira publicada! Em 1 a 2 minutos ela chega no celular da família.');
   } catch (e) {
-    aviso(`Não deu para publicar a carteira: ${e.message}.`, { erro: true, fixo: true });
+    aviso(`Não deu para publicar a carteira: ${motivo(e)}.`, { erro: true, fixo: true });
   }
 }
 
@@ -1258,7 +1277,7 @@ async function importarParcial(parcial) {
     await aplicarLancamento((cf, cart) => (qual === 'carteira' ? { cf, cart: juntarParcial(cart, parcial).dados } : juntarParcial(cf, parcial).dados), rotulo);
     if (ignorados.length) aviso(`Importado. O app ignorou o que não sabe juntar: ${ignorados.join(', ')}.`, { duracao: 10000 });
   } catch (e) {
-    aviso(e.message, { erro: true, fixo: true });
+    aviso(motivo(e), { erro: true, fixo: true });
   }
 }
 
@@ -1268,7 +1287,7 @@ async function importarCarteira(texto, nome) {
   try {
     html = lerArquivoCarteira(texto, estado.cart.conteudo?.html);
   } catch (e) {
-    return aviso(e.message, { erro: true, fixo: true });
+    return aviso(motivo(e), { erro: true, fixo: true });
   }
   { let quebrou; try { quebrou = errosNovos(estado.cart.dados, extrairCarteira(html), 'carteira'); } catch { quebrou = ['o arquivo não tem os dados da carteira (carteira-data)']; }
     if (quebrou.length) return aviso({ titulo: 'Carteira não importada', detalhe: `${textoRecusa(quebrou)} Peça ao Claude o arquivo de novo.` }, { erro: true, fixo: true }); }
@@ -1282,7 +1301,7 @@ async function importarCarteira(texto, nome) {
         && (await confirmar({ titulo: 'Carteira mais antiga, com plano', texto: `Esta carteira tem posição de ${dataCurta(novo.data)}, mais antiga que a atual (${dataCurta(atual.data)}): o Claude provavelmente partiu do arquivo do Drive. Ela traz o plano de aportes e a meta de dólar. O app copia só isso para a carteira atual, sem perder nada do que já está aqui.`, sim: 'Copiar só o plano (recomendado)', nao: 'Outras opções', manter: true }))) {
         const plano = { ...(nc.meta_dolarizacao ? { meta_dolarizacao: nc.meta_dolarizacao } : {}), ...(nc.plano_aportes ? { plano_aportes: nc.plano_aportes } : {}) };
         return aplicarLancamento((cf, cart) => ({ cf, cart: { ...cart, ...plano } }), 'Plano de aportes e meta de dólar copiados da carteira do Claude')
-          .catch(e => aviso(e.message, { erro: true, fixo: true }));
+          .catch(e => aviso(motivo(e), { erro: true, fixo: true }));
       }
       if (!(await confirmar({ titulo: 'Substituir pela carteira mais antiga?', texto: `A carteira atual (posição de ${dataCurta(atual.data)}) será trocada por esta, de ${dataCurta(novo.data)}. O que foi registrado depois disso some.`, sim: 'Substituir mesmo assim', perigo: true }))) return;
     }
@@ -1411,6 +1430,7 @@ async function buscarCarteira({ silencioso = true } = {}) {
   }
   if (envelope?.formato !== 'painel-cifrado' || envelope.kdf?.sal !== estado.cofre.sal) return;
   if (estado.cart.envelope && envelope.publicadoEm <= estado.cart.envelope.publicadoEm) return;
+  if (estado.cart.conteudo && estado.cart.origem === 'local' && estado.github) return; // v15.3: o envio junta as duas
   try {
     const conteudo = await decifrar(envelope, estado.cofre.chave);
     const tinha = !!estado.cart.conteudo;
@@ -1425,13 +1445,18 @@ async function buscarCarteira({ silencioso = true } = {}) {
 
 async function abrirConfigGithub(publicarDepois = false) {
   const gh = { ...GITHUB_PADRAO, ...(await banco.ler('github')) };
-  gh.token ||= estado.cofre?.token || '';
+  gh.token = (await lerGithub().catch(() => null))?.token || '';
+  const novoToken = `https://github.com/settings/personal-access-tokens/new?name=Lastro&expires_in=366&contents=write`;
   const folha = abrirFolha(`
-    <h2>Publicação no GitHub</h2>
-    <p class="meta">Só no celular de quem publica. O token fica guardado apenas neste aparelho (protegido ${NO_IPHONE ? 'pelo Face ID' : 'pela digital'}) e precisa de acesso <b>Contents: Read and write</b> ao repositório.</p>
+    <h2>Permissão para enviar</h2>
+    <p class="meta">Para o que você lança chegar à família, este aparelho precisa de um token do GitHub, uma senha que só serve para o Lastro. Ele fica cifrado neste aparelho.</p>
+    ${DEMO ? '' : `<p class="meta"><b>Outro aparelho seu já envia?</b> Traga tudo dele com um código, sem token novo.</p>
+    <button type="button" class="btn" id="trazerDeOutro">Trazer de outro aparelho</button>
+    <p class="meta"><b>Nenhum envia?</b> <a href="${novoToken}" target="_blank" rel="noopener">Crie um token no GitHub</a>: em Repository access, marque só o ${esc(gh.repo.split('/')[1])}, toque em Generate token, copie e cole aqui.</p>`}
     <form id="form" autocomplete="off">
       <label for="token">Token do GitHub</label>
       <input class="campo mono" id="token" type="password" placeholder="github_pat_…" value="${esc(gh.token)}" autocapitalize="off" spellcheck="false" required>
+      <details class="dobra"><summary><span>Onde ele grava e validade</span></summary>
       <label for="repo">Repositório</label>
       <input class="campo mono" id="repo" value="${esc(gh.repo)}" autocapitalize="off" spellcheck="false" required>
       <label for="branch">Branch</label>
@@ -1441,9 +1466,11 @@ async function abrirConfigGithub(publicarDepois = false) {
       <label for="vence">Validade do token <span class="opcional">(o app confere sozinho)</span></label>
       <input class="campo" id="vence" type="date" value="${esc((await banco.ler('tokenVence')) || '')}">
       <p class="nota" style="margin:-8px 0 14px">O app pergunta a validade ao GitHub quando abre e avisa 7 dias antes de vencer. Só mude se a data estiver errada.</p>
+      </details>
       <p class="erro" id="erro"></p>
       <button class="btn prim" id="salvar">Testar e salvar</button>
     </form>`);
+  folha.querySelector('#trazerDeOutro')?.addEventListener('click', abrirTrazerAparelho);
   folha.querySelector('#form').onsubmit = async e => {
     e.preventDefault();
     const val = id => folha.querySelector(id).value.trim();
@@ -1459,13 +1486,12 @@ async function abrirConfigGithub(publicarDepois = false) {
       await gravarGithub(novo);
       await banco.gravar('tokenVence', folha.querySelector('#vence').value || null);
       conectorPedido('estado').then(st => st.tokenVence && banco.gravar('tokenVence', st.tokenVence)).catch(() => {}); // v12.6: a do token novo
-      estado.github = true;
       fecharFolha();
       if (estado.resumoOk) renderizarApp(estado.aba, { remendo: true }); // aparecem os botões de lançar
-      if (publicarDepois) publicar();
+      if (publicarDepois || pendente()) publicar();
       else aviso('Publicação configurada.');
     } catch (err) {
-      folha.querySelector('#erro').textContent = `Não funcionou: ${err.message}.`;
+      folha.querySelector('#erro').textContent = `Não funcionou: ${motivo(err)}.`;
       btn.disabled = false;
       btn.textContent = 'Testar e salvar';
     }
@@ -1607,7 +1633,7 @@ function ligarMenu(folha) {
         if (qual === 'avisos') { if (estado.avisos) await desligarAvisos(); else await ligarAvisos({ pedir: true }); }
         if (qual === 'lembretes') { if (estado.lembretes) await desligarLembretes(); else await ligarLembretes(); }
       } catch (e) {
-        aviso(e.message, { erro: true, fixo: true });
+        aviso(motivo(e), { erro: true, fixo: true });
       }
       const rolagem = folha.scrollTop; // a chave muda e a tela fica onde estava
       if (naConfig) abrirConfiguracoes({ rolagem }); else abrirFolha().scrollTop = rolagem;
@@ -1694,15 +1720,11 @@ async function configurarProtecao(cofre) {
   return gravarProtecao(salvo, novo);
 }
 
-// Grava a proteção nova e tira do aparelho o que ela passou a guardar (token do GitHub, digital da v4)
+// Grava a proteção nova e tira do aparelho o que era das antigas (token fora do lugar, digital da v4)
 async function gravarProtecao(salvo, cofre) {
-  const gh = await banco.ler('github');
-  if (salvo.modo === 'digital') {
-    cofre.token = gh?.token || cofre.token || null;
-    if (cofre.token) salvo = await regravarProtecao(salvo, cofre); // sela também o token
-  }
+  const gh = await banco.ler('github'), token = !gh?.selado && (gh?.token || cofre.token);
+  if (gh && token) await guardarLigacao('github', { ...gh, token }, '', cofre);
   await banco.gravar('cofre', salvo);
-  if (salvo.modo === 'digital' && gh?.token) await banco.gravar('github', { ...gh, token: null });
   await banco.apagar('trava');
   estado.salvo = salvo;
   return cofre;
@@ -1742,17 +1764,19 @@ async function migrar(antigo) {
   return configurarProtecao(cofre);
 }
 
-function abrirProtecao({ refazer = false } = {}) {
+async function abrirProtecao({ refazer = false } = {}) {
+  // aparelho de antes da v15.3 aberto com a senha: o token ainda está só na chave de acesso
+  const semTokenAMao = estado.salvo?.modo === 'digital' && estado.github && estado.cofre?.token === undefined && !(await banco.ler('github'))?.selado;
   const folha = abrirFolha(`
     <h2>Proteção do app</h2>
     <p class="meta">O Lastro sempre abre trancado e tranca de novo depois de ${ehComputador() ? '15 minutos fora dele, ou 30 minutos sem uso com ele aberto (no computador)' : '1 minuto fora dele'} — o que foi decifrado sai da memória. Neste celular: <b>${MODOS[estado.salvo?.modo] || '—'}</b>${esc(ondeSalvou(estado.salvo))}.</p>
     ${estado.salvo?.modo === 'porta' ? `<p class="meta">Sem ${DIGITAL} ou a senha da família ninguém abre o Lastro. A diferença para o modo completo: ${estado.salvo.provedor === 'Samsung Pass' ? 'o Samsung Pass' : 'o gerenciador onde a chave de acesso ficou'} não guarda a chave dos dados, então ela fica no armazenamento do app, como até a v4 — só alguém com acesso técnico ao celular (cabo e modo desenvolvedor) chegaria a ela. Para o modo completo, refaça a proteção salvando a chave de acesso ${NO_IPHONE ? 'no app <b>Senhas</b>, da Apple' : 'no <b>Google</b>'}.</p>` : ''}
     <button type="button" class="btn prim" id="trancarJa">Trancar agora</button>
-    <details class="refazer"${refazer ? ' open' : ''}>
-      <summary>Refazer a proteção</summary>
+    <details class="dobra refazer"${refazer ? ' open' : ''}>
+      <summary><span>Refazer a proteção</span></summary>
       <p class="meta">Cria a chave "Lastro · ${tipoDoAparelho()}" e passa a usar só ela. ${ONDE_SALVAR}</p>
       <p class="meta">Depois de refazer em cada aparelho, as chaves antigas, com o nome <b>Lastro · família</b>, podem ser apagadas do gerenciador de senhas.</p>
-      ${estado.salvo?.modo === 'digital' && estado.github && estado.cofre?.token === undefined ? `<p class="meta erro-txt">Você entrou com a senha. Refazendo agora, este aparelho deixa de enviar para a família até você colar o token do GitHub de novo. Se ${DIGITAL} ainda abre o app, toque antes em Trancar agora e entre com ${NO_IPHONE ? 'ele' : 'ela'}.</p>` : ''}
+      ${semTokenAMao ? `<p class="meta erro-txt">Você entrou com a senha. Antes de refazer, toque em Trancar agora e entre com ${NO_IPHONE ? 'o Face ID' : 'a digital'} uma vez: é assim que este aparelho guarda a permissão de enviar no lugar novo.</p>` : ''}
       ${htmlProteger()}
     </details>`);
   folha.querySelector('#trancarJa').onclick = () => trancarEVoltar();
@@ -1949,7 +1973,7 @@ function podeLancar({ cartao = false } = {}) {
     validar(estado.dados, hojeBrasil(), cartao ? { cartao: true, proximoMes: true } : {});
     return true;
   } catch (e) {
-    aviso(e.message, { erro: true, fixo: true });
+    aviso(motivo(e), { erro: true, fixo: true });
     return false;
   }
 }
@@ -2016,7 +2040,7 @@ function pendenciaFeita(indice) {
   if (!podeLancar()) return;
   const x = paraFazer(estado.dados, estado.cart.dados, hojeBrasil()).find(i => i.indice === indice);
   if (!x) return aviso('Essa anotação não está mais na lista — busque a atualização.', { erro: true });
-  return aplicarLancamento(d => tirarPendencia(d, x, hojeBrasil()), `Feito: ${x.titulo}`).catch(e => aviso(e.message, { erro: true, fixo: true }));
+  return aplicarLancamento(d => tirarPendencia(d, x, hojeBrasil()), `Feito: ${x.titulo}`).catch(e => aviso(motivo(e), { erro: true, fixo: true }));
 }
 
 // quieto (v11.26.1, a ordem arrastada): sem os avisos de "Salvando…/Salvo" e sem fechar a folha nem a tela em que se está
@@ -2220,7 +2244,7 @@ function ligarFormLanc(folha, montar, { outra = null } = {}) {
       await lembrarDescricao(desc, cat);
       await depois?.();
     } catch (err) {
-      erroNaFolha(erro, err.message);
+      erroNaFolha(erro, motivo(err));
     } finally {
       botao.disabled = false;
       botao.textContent = texto;
@@ -2240,7 +2264,7 @@ async function abrirExterno(i) {
   if (!p) return aviso('Esse agendamento não está mais no painel — busque a atualização.', { erro: true });
   const nome = p.descricao || String(p.item || '').replace(/\s*—.*$/, '');
   if (!(await confirmar({ titulo: `Tirar ${nome}?`, texto: `${brlTexto(p.valor || 0)} por mês, de ${mesCurto(p.primeiraParcela)} a ${mesCurto(p.ultimaParcela)}. Sai dos próximos meses e da projeção. Dá para desfazer.`, sim: 'Tirar', perigo: true }))) return;
-  try { await aplicarLancamento(x => excluirExterno(x, { indice: i, itemAntes: p.item }, hojeBrasil()), `Agendamento tirado: ${nome}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
+  try { await aplicarLancamento(x => excluirExterno(x, { indice: i, itemAntes: p.item }, hojeBrasil()), `Agendamento tirado: ${nome}`); } catch (err) { aviso(motivo(err), { erro: true, fixo: true }); }
 }
 
 // v9.8.4: entrada agendada para um mês que vem (tocar → tirar)
@@ -2250,7 +2274,7 @@ async function abrirEntradaFutura(id) {
   if (!e) return aviso('Essa entrada não está mais no painel — busque a atualização.', { erro: true });
   if (e.faturaDe) return abrirReceberDeOutros(e);
   if (!(await confirmar({ titulo: `Tirar ${e.descricao}?`, texto: `${brlTexto(e.valor)} em ${mesCurto(e.mes)}. Dá para desfazer.`, sim: 'Tirar', perigo: true }))) return;
-  try { await aplicarLancamento(x => excluirEntradaFutura(x, { id }, hojeBrasil()), `Entrada agendada tirada: ${e.descricao}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
+  try { await aplicarLancamento(x => excluirEntradaFutura(x, { id }, hojeBrasil()), `Entrada agendada tirada: ${e.descricao}`); } catch (err) { aviso(motivo(err), { erro: true, fixo: true }); }
 }
 
 // ---------- v14.1: compra que outra pessoa paga (cartao.js) ----------
@@ -2273,7 +2297,7 @@ function abrirQuemPaga(loja, quem, alvo, parcelada) {
     return salvar(pessoa);
   });
   folha.querySelector('#qEu')?.addEventListener('click', async () => {
-    try { await aplicarLancamento(...salvar('')); } catch (err) { erroNaFolha(folha.querySelector('#lErro'), err.message); }
+    try { await aplicarLancamento(...salvar('')); } catch (err) { erroNaFolha(folha.querySelector('#lErro'), motivo(err)); }
   });
 }
 // as compras em que a observação já diz quem paga: confere e marca todas de uma vez
@@ -2342,10 +2366,10 @@ function abrirMetaDoCartao() {
       alcance = await escolherAlcance({ titulo: `Meta de ${brlTexto(valor)} até quando?`, opcoes: ['mes', 'todos'], rotulos: ALCANCES_EDITAR, detalhes: { mes: 'No mês que vem o app volta a fazer a meta sozinho.', todos: 'Vale até você mudar ou voltar para a automática.' } });
       if (!alcance) return;
     }
-    try { await salvar({ valor: mudou || m.fixa ? valor : undefined, alcance, destino }, 'Meta do cartão mudada'); } catch (err) { erroNaFolha(erro, err.message); }
+    try { await salvar({ valor: mudou || m.fixa ? valor : undefined, alcance, destino }, 'Meta do cartão mudada'); } catch (err) { erroNaFolha(erro, motivo(err)); }
   };
   folha.querySelector('#mcAuto')?.addEventListener('click', async () => {
-    try { await salvar({}, 'Meta do cartão automática'); } catch (err) { erroNaFolha(folha.querySelector('#lErro'), err.message); }
+    try { await salvar({}, 'Meta do cartão automática'); } catch (err) { erroNaFolha(folha.querySelector('#lErro'), motivo(err)); }
   });
 }
 
@@ -2677,13 +2701,14 @@ let filtroExtrato = { texto: '', tipo: 'tudo' };
 // celular novo achava que estava desligado) e a validade do token do GitHub (antes o Bruno digitava a data)
 async function conferirServidor() {
   // só sem pedir a digital: destrancou pela senha no modo digital, o token fica selado até o Bruno publicar
-  const semPedir = !(await banco.ler('github').catch(() => null))?.token ? estado.cofre?.token !== undefined : true;
+  const gh = await banco.ler('github').catch(() => null), semPedir = !!(gh?.selado || gh?.token) || estado.cofre?.token !== undefined;
   if (!DEMO && estado.github && semPedir) {
     try {
       const st = await conectorPedido('estado');
       try { if (st.ligado) localStorage.setItem('lastro-conector', '1'); else localStorage.removeItem('lastro-conector'); } catch { /* sem armazenamento */ }
       if (st.tokenVence) await banco.gravar('tokenVence', st.tokenVence);
     } catch { /* sem rede: fica o que o aparelho já sabia */ }
+    trazerLigacoes();
   }
   if (!DEMO && estado.github && semPedir) guardarHistorico();
   await buscarRascunhos();
@@ -2727,7 +2752,7 @@ async function abrirVirada() {
   saldo();
   folha.querySelector('#viradaOk').onclick = async e => {
     e.currentTarget.disabled = true;
-    try { await virar(marcados().map(x => `${x.lista}|${x.id}`)); fecharFolha(); } catch (err) { fecharFolha(); aviso(err.message, { erro: true, fixo: true }); }
+    try { await virar(marcados().map(x => `${x.lista}|${x.id}`)); fecharFolha(); } catch (err) { fecharFolha(); aviso(motivo(err), { erro: true, fixo: true }); }
   };
 }
 
@@ -2815,7 +2840,7 @@ async function abrirFechamentoPronto() {
         await conectorPedido('rascunho', { acao: 'apagar', arquivo: k }).catch(() => {});
         feitos.push(k);
       } catch (err) {
-        aviso(`Não deu para aplicar ${k === 'caixa' ? 'o caixa' : 'a carteira'}: ${err.message}`, { erro: true, fixo: true });
+        aviso(`Não deu para aplicar ${k === 'caixa' ? 'o caixa' : 'a carteira'}: ${motivo(err)}`, { erro: true, fixo: true });
         break;
       }
     }
@@ -2835,7 +2860,7 @@ async function desfazerFechamento() {
     await banco.apagar('antesDoFechamento');
     estado.fechamentoAplicado = null;
     await publicar();
-  } catch (err) { aviso(`Não deu para desfazer: ${err.message}`, { erro: true, fixo: true }); }
+  } catch (err) { aviso(`Não deu para desfazer: ${motivo(err)}`, { erro: true, fixo: true }); }
 }
 
 // v9.16: resumo da semana fora do domingo (menu) e pelo aviso de domingo às 19h (?acao=semana)
@@ -2908,7 +2933,7 @@ function patrimonioDaCarteira(html, cart = estado.cart.dados) {
 function igualarPatrimonio() {
   if (!estado.cart.dados) return;
   return aplicarLancamento((cf, cart) => copiarPatrimonio(cf, cart || estado.cart.dados, hojeBrasil()), 'Patrimônio do caixa igualado à carteira')
-    .catch(e => aviso(e.message, { erro: true, fixo: true }));
+    .catch(e => aviso(motivo(e), { erro: true, fixo: true }));
 }
 
 // v12.3: sem o Detalhes, as telas não têm mais blocos do painel (selo de simulação, "Gerar JSON", acerto pelo #recSaldo);
@@ -2938,7 +2963,7 @@ async function alternarAgenda(el) {
   try {
     await aplicarLancamento(x => alternarPago(x, { lista, id: it.id }, hojeBrasil()), `${it.descricao.replace(/\s*\(.*\)\s*$/, '')}: ${vira}`);
   } catch (e) {
-    aviso(e.message, { erro: true, fixo: true });
+    aviso(motivo(e), { erro: true, fixo: true });
   } finally {
     el.disabled = false;
   }
@@ -3016,8 +3041,8 @@ function marcarPendencias() {
 const IC_NUVEM = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h-.5a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 17.5 9a4 4 0 0 1 1.9 7.5M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 async function resolverPendencia() {
   const erro = estado.publicacao?.erro || '';
-  if (/token|configurad|permiss|repositório/i.test(erro)) {
-    aviso({ titulo: 'Não enviou para a família', detalhe: `Motivo: ${erro}. Cole um token novo do GitHub para enviar.` }, { erro: true, fixo: true });
+  if (/token|configurad|permiss|repositório|falta entrar/i.test(erro)) {
+    aviso({ titulo: 'Não enviou para a família', detalhe: `Está salvo neste aparelho. Motivo: ${erro}.` }, { erro: true, fixo: true });
     return abrirConfigGithub(true);
   }
   clearTimeout(envio.timer);
@@ -3034,7 +3059,7 @@ async function textoDiagnostico() {
   try { remoto = await (await fetch(`${REMOTO}?t=${Date.now()}`, { cache: 'no-store' })).json(); } catch { /* sem conexão */ }
   try { remCart = await (await fetch(`${REMOTO_CARTEIRA}?t=${Date.now()}`, { cache: 'no-store' })).json(); } catch { /* sem conexão */ }
   const caches_ = await (globalThis.caches?.keys?.() || Promise.resolve([])).catch(() => []);
-  const tokenAqui = !gh ? 'não configurado' : gh.token ? 'guardado no aparelho' : estado.cofre?.token ? 'selado na digital (aberto)' : estado.cofre?.token === undefined ? 'selado na digital (destrancou pela senha)' : 'AUSENTE';
+  const tokenAqui = !gh ? 'não configurado' : gh.selado ? 'cifrado com a senha da família' : gh.token ? 'guardado no aparelho' : estado.cofre?.token ? 'selado na digital (aberto)' : estado.cofre?.token === undefined ? 'selado na digital (destrancou pela senha)' : 'AUSENTE';
   const hist = estado.dados ? historicoApp(estado.dados).slice(0, 6).map(h => `${h.data} ${h.texto.slice(0, 70)}`) : [];
   return JSON.stringify({
     app: VERSAO_APP,
@@ -3078,7 +3103,7 @@ async function testarPublicacao() {
     if (!r.ok) return `Falhou: ${erroGithub(r).message}.`;
     return 'OK: o token funciona e o celular consegue publicar.';
   } catch (e) {
-    return `Falhou: ${e.message || 'sem conexão'}.`;
+    return `Falhou: ${motivo(e)}.`;
   }
 }
 
@@ -3115,7 +3140,7 @@ function abrirCompra(indice) {
     try {
       await aplicarLancamento(x => excluirCompra(x, alvo, hojeBrasil()), `Compra excluída: ${r.descricao}`);
     } catch (err) {
-      erroNaFolha(folha.querySelector('#cErro'), err.message);
+      erroNaFolha(folha.querySelector('#cErro'), motivo(err));
     }
   };
 }
@@ -3141,7 +3166,7 @@ function abrirParcelaCompra(r, alvo, n) {
       detalhes: { mes: 'Só a parcela desta fatura; as próximas continuam como estavam.', todos: 'Esta fatura e as próximas.', proximos: 'Esta fatura fica como está; muda das próximas em diante.' },
     });
     if (!alcance) return abrirParcelaCompra(r, alvo, n);
-    try { await aplicarLancamento(x => editarParcelaCompra(x, { ...alvo, novo: v, alcance }, hojeBrasil()), `Parcela de ${r.descricao}: ${brlTexto(v)}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
+    try { await aplicarLancamento(x => editarParcelaCompra(x, { ...alvo, novo: v, alcance }, hojeBrasil()), `Parcela de ${r.descricao}: ${brlTexto(v)}`); } catch (err) { aviso(motivo(err), { erro: true, fixo: true }); }
   };
 }
 
@@ -3356,7 +3381,7 @@ async function conectorPedido(acao, extra = {}) {
 async function abrirConector() {
   const folha = abrirFolha('<h2>Claude direto (conector)</h2><p class="meta">Consultando o servidor…</p>');
   let st;
-  try { st = await conectorPedido('estado'); } catch (e) { st = { erro: e.message }; }
+  try { st = await conectorPedido('estado'); } catch (e) { st = { erro: motivo(e) }; }
   if (!folha.isConnected || $('veu').hidden) return;
   const passos = `<ol class="passos">
       <li>No claude.ai: <b>Configurações → Conectores → Adicionar conector personalizado</b>.</li>
@@ -3391,7 +3416,7 @@ async function abrirConector() {
       await copiar(r.url);
     } catch (err) {
       b.disabled = false; b.textContent = 'Ligar o Claude';
-      aviso(`Não deu para ligar: ${err.message}`, { erro: true, fixo: true });
+      aviso(`Não deu para ligar: ${motivo(err)}`, { erro: true, fixo: true });
     }
   });
   folha.querySelector('#cnNovoLink')?.addEventListener('click', async () => {
@@ -3401,16 +3426,16 @@ async function abrirConector() {
       const r = await conectorPedido('ligar', { chave: b64.de(estado.cofre.bruta), novoLink: true });
       await abrirConector();
       await copiar(r.url);
-    } catch (err) { aviso(`Não deu para trocar: ${err.message}`, { erro: true, fixo: true }); }
+    } catch (err) { aviso(`Não deu para trocar: ${motivo(err)}`, { erro: true, fixo: true }); }
   });
   folha.querySelector('#cnDesligar')?.addEventListener('click', async () => {
-    if (!(await confirmar({ titulo: 'Desligar o Claude?', texto: 'A chave da família sai do servidor agora e o endereço do conector para de funcionar. Para ligar de novo, o app cria um endereço novo.', sim: 'Desligar', perigo: true, manter: true }))) return abrirConector();
+    if (!(await confirmar({ titulo: 'Desligar o Claude?', texto: 'A chave da família sai do servidor agora e o endereço do conector para de funcionar. O Itaú e a Binance continuam ligados onde já estão, mas deixam de passar sozinhos para os seus outros aparelhos. Para ligar de novo, o app cria um endereço novo.', sim: 'Desligar', perigo: true, manter: true }))) return abrirConector();
     try {
       await conectorPedido('desligar');
       try { localStorage.removeItem('lastro-conector'); } catch { /* sem armazenamento */ }
       aviso('Conector desligado: a chave saiu do servidor.', { tom: 'ok' });
       abrirConector();
-    } catch (err) { aviso(`Não deu para desligar: ${err.message}`, { erro: true, fixo: true }); }
+    } catch (err) { aviso(`Não deu para desligar: ${motivo(err)}`, { erro: true, fixo: true }); }
   });
 }
 
@@ -3625,7 +3650,7 @@ function abrirParcelamento(i, rascunho = null) {
   $p('#pExcluir').onclick = async () => {
     const alcance = await escolherAlcance({ titulo: `Tirar ${lojaP} de quando?`, texto: `${brlTexto(valorP)} por parcela. Dá para desfazer depois.`, opcoes: ['proximos', 'todos'], rotulos: ALCANCES_PARCELA, detalhes: { proximos: 'Já quitei: a desta fatura fica e as próximas saem.', todos: 'Não existe: sai desta fatura também.' } });
     if (!alcance) return abrirParcelamento(i);
-    try { await aplicarLancamento(x => excluirParcelamento(x, { indice: i, itemAntes: p.item, alcance }, hojeBrasil()), `Parcelamento tirado: ${lojaP}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
+    try { await aplicarLancamento(x => excluirParcelamento(x, { indice: i, itemAntes: p.item, alcance }, hojeBrasil()), `Parcelamento tirado: ${lojaP}`); } catch (err) { aviso(motivo(err), { erro: true, fixo: true }); }
   };
 }
 // v12.1 (ideia de 14/12): antecipou as parcelas no app do Itaú → as próximas faturas ficam sem elas e o valor pago entra
@@ -3686,7 +3711,7 @@ function abrirCompraFatura(i, rascunho = null) {
   });
   $f('#fExcluir').onclick = async () => {
     if (!(await confirmar({ titulo: 'Tirar esta compra do detalhe?', texto: 'O total da fatura não muda; o valor volta para "registrado só como total".', sim: 'Tirar', perigo: true, manter: true }))) return abrirCompraFatura(i);
-    try { await aplicarLancamento(x => excluirCompraFatura(x, { indice: i, lojaAntes: c.loja || c.descricao }, hojeBrasil()), `Compra tirada do detalhe: ${c.loja || c.descricao}`); } catch (err) { aviso(err.message, { erro: true, fixo: true }); }
+    try { await aplicarLancamento(x => excluirCompraFatura(x, { indice: i, lojaAntes: c.loja || c.descricao }, hojeBrasil()), `Compra tirada do detalhe: ${c.loja || c.descricao}`); } catch (err) { aviso(motivo(err), { erro: true, fixo: true }); }
   };
 }
 
@@ -3764,7 +3789,7 @@ function abrirAssinatura(i, rascunho = null) {
       const rot = { mes: `Fora só deste mês: ${a.nome}`, todos: `Recorrente cancelada: ${a.nome}`, proximos: `Recorrente sai das próximas: ${a.nome}` }[alcance];
       await aplicarLancamento(x => removerAssinatura(x, { indice: i, nomeAntes: a.nome, alcance, cat: r.cat }, hojeBrasil()), rot);
     } catch (err) {
-      aviso(err.message, { erro: true, fixo: true });
+      aviso(motivo(err), { erro: true, fixo: true });
     } finally {
       botao.disabled = false;
     }
@@ -3821,7 +3846,7 @@ async function colarSms() {
     erro.textContent = '';
     botao.disabled = true;
     botao.textContent = 'Lendo…';
-    try { await abrirSms(texto); } catch (err) { erroNaFolha(erro, `Não consegui abrir o lançamento: ${err.message}`); }
+    try { await abrirSms(texto); } catch (err) { erroNaFolha(erro, `Não consegui abrir o lançamento: ${motivo(err)}`); }
     botao.disabled = false;
     botao.textContent = 'Ler SMS';
   };
@@ -4050,7 +4075,8 @@ async function abrirAtalho(atalho) {
 
 configurarAvisos({ estado }); // app/avisos.js: o que ele usa do app.js
 configurarTelaCategorias({ estado, aplicarLancamento }); // app/telaCategorias.js: o que ele usa do app.js
-configurarAparelho({ erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGithub, renderizarApp, VERSAO_APP }); // app/aparelho.js: o que ele usa do app.js
+configurarLigacoes({ aviso, estado, conectorPedido }); // app/ligacoes.js
+configurarAparelho({ erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGithub, pendente, publicar, renderizarApp, VERSAO_APP }); // app/aparelho.js: o que ele usa do app.js
 configurarAjuda({ estado, irDaFolha, abrirExtrato, abrirItemExtrato, abrirConfigGithub, VERSAO_APP }); // app/ajuda.js: o que ele usa do app.js
 configurarFerramentas({ podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, trazerMaisNova, esperarPainel, ultimoDiaDe, mesAnterior }); // app/ferramentas.js: o que ele usa do app.js
 configurarLancar({ ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms }); // app/lancar.js: o que ele usa do app.js

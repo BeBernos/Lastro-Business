@@ -2,7 +2,7 @@
 // devolve a chave dos dados.
 //
 // Guardado no IndexedDB (chave "cofre", versão 2):
-//   modo "digital": a chave da família, a senha e o token do GitHub cifrados (AES-GCM) com uma chave
+//   modo "digital": a chave da família e a senha cifradas (AES-GCM) com uma chave
 //                   que só a digital libera (extensão PRF da chave de acesso). Nada legível no aparelho.
 //                   { v: 2, modo, sal, iteracoes, cred, salPrf, iv, segredos }
 //   (aparelho: tipo do aparelho, só nas chaves criadas ou escolhidas desde a v14.2; sem ele, é uma das antigas)
@@ -15,7 +15,8 @@
 //
 // Na memória, só enquanto o app está destrancado (estado.cofre em app.js):
 //   { chave, bruta, sal, iteracoes, senha, token, embrulho }
-//   token: undefined = ainda guardado com a digital (destrancou pela senha); null = não há.
+//   token: só nas proteções de antes da v15.3, que o guardavam aqui (hoje: lerGithub, app.js). undefined = ainda dentro da
+//   chave de acesso (destrancou pela senha); null = não há.
 
 import { b64, decifrar, derivarBruta, importarChave } from './cofre.js';
 import { acharDigital, conferirDigital, criarDigital, tipoDoAparelho } from './trava.js';
@@ -40,7 +41,7 @@ async function chaveDaDigital(saida) {
 
 async function selar(embrulho, cofre) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const segredos = { bruta: b64.de(cofre.bruta), senha: cofre.senha ?? null, token: cofre.token ?? null };
+  const segredos = { bruta: b64.de(cofre.bruta), senha: cofre.senha ?? null };
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: INFO }, embrulho, enc.encode(JSON.stringify(segredos)));
   return { iv: b64.de(iv), segredos: b64.de(new Uint8Array(ct)) };
 }
@@ -68,7 +69,7 @@ export async function abrirComDigital(salvo, signal) {
   const s = JSON.parse(dec.decode(await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: b64.para(salvo.iv), additionalData: INFO }, embrulho, b64.para(salvo.segredos))));
   const bruta = b64.para(s.bruta);
-  return { chave: await importarChave(bruta), bruta, sal: salvo.sal, iteracoes: salvo.iteracoes, senha: s.senha, token: s.token, embrulho };
+  return { chave: await importarChave(bruta), bruta, sal: salvo.sal, iteracoes: salvo.iteracoes, senha: s.senha, token: s.token ?? null, embrulho };
 }
 
 // Cria a proteção para o cofre (com `bruta`, ou `senha` para refazê-la). modo 'digital' tenta o PRF e, se o celular
@@ -92,16 +93,12 @@ export async function criarProtecao(cofre, modo, tentativa = {}) {
   return { salvo: { ...base, modo: 'digital', provedor, aparelho, cred: b64.de(cred.id), salPrf: b64.de(salPrf), ...(await selar(embrulho, novo)) }, cofre: novo };
 }
 
-// Grava de novo depois de trocar a senha ou o token. No modo digital, sem a chave da digital na
+// Grava de novo depois de trocar a senha. No modo digital, sem a chave da digital na
 // memória (destrancou pela senha), pede a digital. Devolve o salvo novo (e completa `cofre`).
 export async function regravarProtecao(salvo, cofre) {
   const base = { ...salvo, sal: cofre.sal, iteracoes: cofre.iteracoes };
   if (salvo.modo === 'porta') return { ...base, chave: cofre.chave, senha: cofre.senha };
   if (salvo.modo !== 'digital') return base;
-  if (!cofre.embrulho || cofre.token === undefined) {
-    const aberto = await abrirComDigital(salvo);
-    cofre.embrulho = aberto.embrulho;
-    if (cofre.token === undefined) cofre.token = aberto.token;
-  }
+  if (!cofre.embrulho) cofre.embrulho = (await abrirComDigital(salvo)).embrulho;
   return { ...base, ...(await selar(cofre.embrulho, cofre)) };
 }

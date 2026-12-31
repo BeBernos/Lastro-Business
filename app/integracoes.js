@@ -2,13 +2,13 @@
 // pelo Open Finance (v9.4/v9.9). Não importa do app.js: estado, aplicarLancamento e atualizarCotacoes chegam por
 // configurarIntegracoes, chamado uma vez pelo app.js.
 import { banco } from './banco.js';
-import { abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, fecharFolha } from './ui.js';
+import { abrirFolha, aviso, brlTexto, confirmar, dataCurta, esc, fecharFolha, motivo } from './ui.js';
 import { assinatura, categorizar, conciliar, unificarCategorias } from './conciliar.js';
 import { atualizarValores, copiarPatrimonio, listaAtivos, nomeAtivo, ordemItau } from './investimentos.js';
-import { b64, cifrar, decifrar } from './cofre.js';
+import { guardarLigacao, lerLigacao, sincronizarLigacoes } from './ligacoes.js';
 import { dataDoSaldo, esperandoBanco, lerItau, revisarLigacoes, valoresB3, valoresDoItau } from './pluggy.js';
 import { hojeBrasil, registrar } from './lancamentos.js';
-import { lerSaldoBinance } from './binance.js';
+import { lerSaldoBinance, soLeitura } from './binance.js';
 import { pedidoCotacoes, urlCotacoes } from './cotacoes.js';
 import { posicao } from './carteira.js';
 
@@ -50,12 +50,17 @@ export async function conciliarAgora() {
   }
 }
 
+// Ligou, trocou ou desligou (null): guarda aqui e passa para os outros aparelhos que lançam (v15.3, ligacoes.js)
+async function ligar(k, cred) {
+  await guardarLigacao(k, cred);
+  sincronizarLigacoes().catch(() => {}); // sem rede: vai na próxima abertura
+}
+
 // ---------- v9.3: Binance (chave só de leitura; o celular assina, o Worker só repassa) ----------
-// IDB 'binance' = a chave e o segredo cifrados com a chave da família (no modo digital, só abrem com a digital);
+// IDB 'binance' = a chave e o segredo cifrados com a chave da família;
 // 'binanceEm' = o dia da última atualização automática (1× por dia, ao abrir).
 export async function credenciaisBinance() {
-  const env = await banco.ler('binance').catch(() => null);
-  return env && estado.cofre?.chave ? decifrar(env, estado.cofre.chave) : null;
+  return lerLigacao('binance');
 }
 export async function saldoBinance() {
   const cred = await credenciaisBinance();
@@ -65,7 +70,7 @@ export async function saldoBinance() {
 export function abrirConfigBinance() {
   const folha = abrirFolha(`
     <h2>Ligar a Binance</h2>
-    <p class="meta">Com isso, a cripto da carteira se atualiza sozinha uma vez por dia. A chave fica cifrada neste celular; o servidor do Lastro só repassa o pedido e a resposta, sem guardar nada.</p>
+    <p class="meta">Com isso, a cripto da carteira se atualiza sozinha uma vez por dia. A chave fica cifrada e vale em todos os seus aparelhos que lançam.</p>
     <ol class="passos-curtos">
       <li>No app da Binance: Perfil → <b>Gerenciamento de API</b> → <b>Criar API</b> → "Gerada pelo sistema".</li>
       <li>Deixe marcado <b>só "Habilitar leitura"</b> (nada de negociar ou sacar).</li>
@@ -87,18 +92,18 @@ export function abrirConfigBinance() {
     btn.disabled = true; btn.textContent = 'Testando…';
     try {
       const v = await lerSaldoBinance(cred, { agora: Date.now() });
-      await banco.gravar('binance', await cifrar(cred, estado.cofre.chave, b64.para(estado.cofre.sal), estado.cofre.iteracoes));
-      estado.binance = true;
+      if (await soLeitura(cred).catch(() => null) === false) throw new Error('esta chave faz mais do que ler. Crie outra na Binance só com "Habilitar leitura"');
+      await ligar('binance', cred);
       fecharFolha();
       aviso(`Binance ligada: ${brlTexto(v.brl)} em cripto (${Object.keys(v.moedas).map(m => m.toUpperCase()).join(', ')}). A carteira se atualiza sozinha 1× por dia.`, { tom: 'ok', duracao: 8000 });
       atualizarCriptoBinance({ forcar: true });
     } catch (err) {
-      folha.querySelector('#binErro').textContent = `Não funcionou: ${err.message}.`;
+      folha.querySelector('#binErro').textContent = `Não funcionou: ${motivo(err)}.`;
       btn.disabled = false; btn.textContent = 'Testar e salvar';
     }
   };
   folha.querySelector('#binTirar')?.addEventListener('click', async () => {
-    await banco.gravar('binance', null); estado.binance = false; fecharFolha(); aviso('Binance desligada neste celular.');
+    await ligar('binance', null); fecharFolha(); aviso('Binance desligada nos seus aparelhos.');
   });
 }
 // 1× por dia (ou na hora de ligar): o valor de Cripto da carteira = o saldo da Binance, com o detalhe em dólar por moeda
@@ -136,14 +141,13 @@ export async function atualizarCriptoBinance({ forcar = false } = {}) {
 // IDB 'pluggy' = {clientId, clientSecret, itemIds, ligacoes} cifrados com a chave da família; 'pluggyEm' = dia da última
 // atualização automática (1× por dia, ao abrir, como a Binance). ligacoes: id do investimento na Pluggy → chave do ativo.
 export async function credenciaisItau() {
-  const env = await banco.ler('pluggy').catch(() => null);
-  return env && estado.cofre?.chave ? decifrar(env, estado.cofre.chave) : null;
+  return lerLigacao('pluggy');
 }
-const guardarItau = async cred => banco.gravar('pluggy', await cifrar(cred, estado.cofre.chave, b64.para(estado.cofre.sal), estado.cofre.iteracoes));
+const guardarItau = cred => ligar('pluggy', cred);
 export function abrirConfigItau(atual = null) {
   const folha = abrirFolha(`
     <h2>Ligar o Itaú</h2>
-    <p class="meta">Pelo Open Finance, com a Pluggy. As chaves ficam cifradas neste celular; o servidor do Lastro só repassa o pedido, sem guardar nada. Os investimentos se atualizam sozinhos 1× por dia.</p>
+    <p class="meta">Pelo Open Finance, com a Pluggy. As chaves ficam cifradas e valem em todos os seus aparelhos que lançam. Os investimentos se atualizam sozinhos 1× por dia.</p>
     <ol class="passos-curtos">
       <li>No <b>dashboard.pluggy.ai</b>, na sua aplicação: copie o <b>CLIENT_ID</b> e o <b>CLIENT_SECRET</b>.</li>
       <li>Ainda no dashboard, abra a página <b>Demo</b>: na coluna da esquerda estão as conexões. Toque na do <b>Itaú</b> e copie o <b>itemId</b> (tem um botão de copiar no detalhe). É um código longo, tipo <span class="mono">a1b2c3d4-…</span>.</li>
@@ -167,23 +171,22 @@ export function abrirConfigItau(atual = null) {
     try {
       const r = await lerItau(cred);
       await guardarItau(cred);
-      estado.pluggy = true;
       mostrarItau(r, cred);
     } catch (err) {
-      folha.querySelector('#itErro').textContent = `Não funcionou: ${err.message}.`;
+      folha.querySelector('#itErro').textContent = `Não funcionou: ${motivo(err)}.`;
       btn.disabled = false; btn.textContent = 'Testar e salvar';
     }
   };
   folha.querySelector('#itTirar')?.addEventListener('click', async () => {
-    if (!await confirmar({ titulo: 'Desligar o Itaú?', texto: 'As chaves e as ligações saem deste celular. Os valores já gravados na carteira ficam.', sim: 'Desligar', perigo: true, manter: true })) return abrirConfigItau(atual);
-    await banco.gravar('pluggy', null); estado.pluggy = false; fecharFolha(); aviso('Itaú desligado neste celular.');
+    if (!await confirmar({ titulo: 'Desligar o Itaú?', texto: 'As chaves e as ligações saem de todos os seus aparelhos. Os valores já gravados na carteira ficam.', sim: 'Desligar', perigo: true, manter: true })) return abrirConfigItau(atual);
+    await ligar('pluggy', null); fecharFolha(); aviso('Itaú desligado nos seus aparelhos.');
   });
 }
 // O que a Pluggy enxerga e, para cada investimento, a qual ativo da carteira ele corresponde
 export async function mostrarItau(r, cred) {
   if (!r) {
     const folha = abrirFolha('<h2>Itaú pelo Open Finance</h2><p class="meta">Consultando a Pluggy…</p>');
-    try { cred = await credenciaisItau(); r = await lerItau(cred); } catch (e) { folha.querySelector('.meta').textContent = `Não funcionou: ${e.message}.`; return; }
+    try { cred = await credenciaisItau(); r = await lerItau(cred); } catch (e) { folha.querySelector('.meta').textContent = `Não funcionou: ${motivo(e)}.`; return; }
   }
   const ativos = estado.cart.dados ? listaAtivos(estado.cart.dados) : [];
   // v10.0.1: palpite só para ativo ainda sem ligação (ligar dois investimentos ao mesmo ativo somaria os dois)
@@ -298,7 +301,7 @@ export async function atualizarItau({ forcar = false, r = null } = {}) {
   } catch (e) {
     if (/Nenhum valor mudou/.test(e.message)) return 0;
     console.warn('Itaú', e);
-    if (forcar) aviso(`Itaú: não deu para atualizar — ${e.message}.`, { erro: true });
+    if (forcar) aviso(`Itaú: não deu para atualizar — ${motivo(e)}.`, { erro: true });
     return null;
   } finally {
     estado.itauRodando = false;

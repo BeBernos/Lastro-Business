@@ -55,7 +55,7 @@ export class Avisos extends DurableObject {
   }
 
   async apagarConector() {
-    await this.ctx.storage.delete('conector');
+    await this.ctx.storage.delete(['conector', 'ligacoes']);
   }
 
   // v9.17: rascunho do fechamento (JSON cifrado com a chave da família), até o Bruno aplicar no app
@@ -70,6 +70,15 @@ export class Avisos extends DurableObject {
 
   async apagarRascunho(arquivo) {
     await this.ctx.storage.delete(`rascunho:${arquivo}`);
+  }
+
+  // v15.3: as ligações dos aparelhos que lançam (GitHub, Itaú, Binance), cifradas com a chave da família (app/ligacoes.js)
+  async lerLigacoes() {
+    return (await this.ctx.storage.get('ligacoes')) || null;
+  }
+
+  async gravarLigacoes(envelope) {
+    await this.ctx.storage.put('ligacoes', envelope);
   }
 
   // v11.18: configuração levada de um aparelho para outro (cifrada com a chave da família), por um código de 6 números
@@ -203,7 +212,7 @@ async function lerInscricao(request) {
   return { endpoint, painel: painel !== false, datas: (Array.isArray(datas) ? datas : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 60) };
 }
 
-const BINANCE_LIBERADO = new Set(['/api/v3/account', '/api/v3/ticker/price', '/sapi/v1/simple-earn/flexible/position']);
+const BINANCE_LIBERADO = new Set(['/sapi/v1/account/apiRestrictions', '/api/v3/account', '/api/v3/ticker/price', '/sapi/v1/simple-earn/flexible/position']);
 async function repassarBinance(request, env) {
   const url = new URL(request.url);
   const caminho = url.pathname.slice('/binance'.length);
@@ -275,7 +284,7 @@ export default {
       if (pathname.startsWith('/pluggy/')) return repassarPluggy(request, env);
       // v9.10: conector MCP do Claude (mcp.js). Ligar/ver/desligar vêm do app com o token do GitHub; o servidor MCP fica
       // em /mcp/<segredo>, o endereço que o Bruno cola em claude.ai → Conectores.
-      const conector = pathname.match(/^\/mcp\/(ligar|estado|desligar|rascunho|ideia|levar|trazer)$/); // v11.17–18: ideia, levar e trazer = de aparelho sem token
+      const conector = pathname.match(/^\/mcp\/(ligar|estado|desligar|rascunho|ligacoes|ideia|levar|trazer)$/); // v11.17–18: ideia, levar e trazer = de aparelho sem token
       if (conector && request.method === 'POST') return await rotaConector(conector[1], request, env, caixa(env));
       const mcp = pathname.match(/^\/mcp\/([A-Za-z0-9_-]{20,})$/);
       if (mcp) return await servidorMcp(mcp[1], request, caixa(env));

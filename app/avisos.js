@@ -1,6 +1,6 @@
 // Lembretes de contas e avisos de painel novo por push (saíram do app.js na v12.3.2).
 // Não importa nada do app.js: o que precisa de lá chega por configurarAvisos, chamado uma vez pelo app.js.
-import { $, abrirFolha, aviso, fecharFolha } from './ui.js';
+import { $, abrirFolha, aviso, fecharFolha, motivo } from './ui.js';
 import { banco } from './banco.js';
 import { hojeBrasil } from './lancamentos.js';
 import { datasDaAgenda } from './resumo.js';
@@ -97,7 +97,7 @@ export function abrirLembretes() {
     ${estado.lembretes ? '<button type="button" class="btn" id="desligar">Desligar lembretes</button>'
       : `<button type="button" class="btn prim" id="ligar" ${suportaAvisos() ? '' : 'disabled'}>Ligar lembretes</button>`}`);
   folha.querySelector('#ligar')?.addEventListener('click', async () => {
-    try { await ligarLembretes(); } catch (e) { return aviso(`Não deu para ligar: ${e.message}.`, { erro: true, fixo: true }); }
+    try { await ligarLembretes(); } catch (e) { return aviso(`Não deu para ligar: ${motivo(e)}.`, { erro: true, fixo: true }); }
     fecharFolha();
     aviso('Lembretes ligados.');
   });
@@ -145,7 +145,7 @@ export async function prepararAvisos() {
 function oferecer(texto, ligar) {
   const perguntar = () => {
     if (!$('aviso').hidden || !$('veu').hidden) return setTimeout(perguntar, 5000);
-    aviso(texto, { acao: { rotulo: 'Ativar', fn: () => ligar().catch(e => aviso(`Não deu: ${e.message}.`, { erro: true })) }, fixo: true });
+    aviso(texto, { acao: { rotulo: 'Ativar', fn: () => ligar().catch(e => aviso(`Não deu: ${motivo(e)}.`, { erro: true })) }, fixo: true });
   };
   setTimeout(perguntar, 4000);
 }
@@ -163,7 +163,7 @@ export function abrirAvisos() {
       fecharFolha();
       aviso('Avisos ligados.');
     } catch (e) {
-      aviso(`Não deu para ligar: ${e.message}.`, { erro: true, fixo: true });
+      aviso(`Não deu para ligar: ${motivo(e)}.`, { erro: true, fixo: true });
     }
   });
   folha.querySelector('#testar')?.addEventListener('click', async () => {
@@ -171,7 +171,7 @@ export function abrirAvisos() {
       await postarInscricao('push/testar', { endpoint: (await ligarAvisos()).endpoint });
       aviso('Enviado. A notificação deve chegar em alguns segundos.');
     } catch (e) {
-      aviso(`O teste falhou: ${e.message}.`, { erro: true, fixo: true });
+      aviso(`O teste falhou: ${motivo(e)}.`, { erro: true, fixo: true });
     }
   });
   folha.querySelector('#desligar')?.addEventListener('click', async () => {

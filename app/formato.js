@@ -6,3 +6,9 @@ const centavos = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
 export const brl = v => centavos.format(Number(v) || 0).replace('-', '−').replace(/\s/g, '\u00a0');
 export const brl0 = v => inteiro.format(Number(v) || 0).replace('-', '−').replace(/\s/g, '\u00a0');
 export const brlTexto = v => (Number.isFinite(v) ? centavos.format(v).replace(/\s/g, ' ') : '?');
+// v15.3: o porquê de um erro, em português. Os do app são Error com texto nosso; os do navegador (Face ID, internet) vêm em inglês
+export const motivo = e => (e.name === 'Error' ? e.message
+  : e.name === 'NotAllowedError' ? 'o aparelho não deu a permissão (Face ID, digital ou aviso). Tente de novo'
+    : e.name === 'AbortError' || e.name === 'TimeoutError' ? 'a internet demorou demais'
+      : e.name === 'TypeError' && /fetch|load failed|network/i.test(e.message) ? 'sem internet agora'
+        : `falha do app (${e.message})`);

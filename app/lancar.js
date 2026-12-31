@@ -2,7 +2,7 @@
 // entrada, investir), contas do Caixa, valores futuros, investir e atualizar valores. O que precisa do app.js chega por
 // configurarLancar, chamado no fim do app.js.
 import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
-import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, escolherAlcance, fecharFolha } from './ui.js';
+import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, escolherAlcance, fecharFolha, motivo } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau, podeTirar, tirarZerados } from './investimentos.js';
 import { ALCA, ligarOrdenar } from './ordenar.js';
@@ -12,7 +12,7 @@ import { semRS } from './carvao.js';
 export const lerOrdemItau = () => { const pub = estado?.dados?.ordemApp?.valores; if (Array.isArray(pub)) return pub; try { return JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { return []; } };
 const gravarOrdemItau = ids => {
   try { localStorage.setItem('lastro-ordem-itau', JSON.stringify(ids)); } catch { /* fica só nesta abertura */ }
-  if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'valores', ids), 'Ordem dos investimentos', { quieto: true }).catch(e => aviso(e.message, { erro: true }));
+  if (estado.github && estado.dados) aplicarLancamento(d => gravarOrdem(d, 'valores', ids), 'Ordem dos investimentos', { quieto: true }).catch(e => aviso(motivo(e), { erro: true }));
 };
 import { conselhoAtivo, ordemAportes } from './ficha.js';
 import { posicao } from './carteira.js';
@@ -170,7 +170,7 @@ export function abrirConta(ref, rascunho = null) {
       try {
         await aplicarLancamento(x => valorConhecido(x, { lista, id, mes, valor: null }, hojeBrasil()), `${it.descricao} de ${mesCurto(mes)}: volta ao previsto`);
       } catch (err) {
-        aviso(err.message, { erro: true, fixo: true });
+        aviso(motivo(err), { erro: true, fixo: true });
       }
     };
   });
@@ -218,7 +218,7 @@ export function abrirConta(ref, rascunho = null) {
       const rot = { mes: `Fora só deste mês: ${it.descricao}`, proximos: `Não se repete mais: ${it.descricao}`, todos: `Excluído: ${it.descricao}` }[alcance];
       await aplicarLancamento(x => excluirItem(x, { lista, id, alcance }, hojeBrasil()), rot);
     } catch (err) {
-      erroNaFolha($c('#cErro'), err.message);
+      erroNaFolha($c('#cErro'), motivo(err));
     } finally {
       botao.disabled = false;
     }
@@ -326,7 +326,7 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
   try {
     mesAberto(structuredClone(cart), hoje, d.periodo);
   } catch (e) {
-    return aviso(e.message, { erro: true, fixo: true });
+    return aviso(motivo(e), { erro: true, fixo: true });
   }
   const todos = listaAtivos(cart);
   const ativos = tipo === 'dividendo' ? todos.filter(a => a.classe === 'fiis' || a.classe === 'etfs') : todos;
@@ -526,7 +526,7 @@ export function abrirValores() {
   try {
     mesAberto(structuredClone(cart), hoje);
   } catch (e) {
-    return aviso(e.message, { erro: true, fixo: true });
+    return aviso(motivo(e), { erro: true, fixo: true });
   }
   const ativos = listaAtivos(cart);
   const lim = cart.limites_entrada || {};
@@ -576,7 +576,7 @@ export function abrirValores() {
       const campo = folha.querySelector('#v-cripto');
       campo.value = virgula(v.brl.toFixed(2)); campo.dispatchEvent(new Event('input', { bubbles: true }));
       b.textContent = `Binance: ${brlTexto(v.brl)} · toque em Salvar`;
-    } catch (err) { b.disabled = false; b.textContent = 'Puxar a cripto da Binance'; aviso(`Binance: ${err.message}`, { erro: true }); }
+    } catch (err) { b.disabled = false; b.textContent = 'Puxar a cripto da Binance'; aviso(`Binance: ${motivo(err)}`, { erro: true }); }
   });
   const conta = () => {
     const vals = ler();
