@@ -1,11 +1,12 @@
-// v14.4 (30/12/2026): o Cartão, uma vista do Mês ("Resumo · Cartão · Detalhes"). O Bruno escolheu o desenho "barras dos
-// meses mais lista": em cima uma barra por fatura (fechadas, a aberta e as próximas; tocar troca o mês), a fatura do mês
-// escolhido e, embaixo, a lista dela com busca, por dia, categoria ou loja. A lista é a mesma para qualquer mês.
+// v14.4 (30/12/2026): o Cartão, uma vista do Mês ("Conta · Cartão"). Em cima (cabecaDoCartao, v15.0) a fatura do mês escolhido e
+// uma coluna por fatura (fechadas, a aberta e as próximas; tocar troca o mês); embaixo, a lista dela com busca, por dia,
+// categoria ou loja. A lista é a mesma para qualquer mês.
 // Nenhuma conta da fatura nasce aqui: o valor, a meta e o ritmo vêm de cartao.js, motor.js e fatura.js; este arquivo junta e
 // desenha. Funções puras. Não importa do app.js nem do telas.js.
 import { brl, brl0, esc } from './graficos.js';
-import { blocoCv, linhaCv, linkCv, listaCv } from './carvao.js';
-import { adivinharCategoria, iconeCategoria, mesmaCategoria, nomeCategoria, nomeLoja } from './categorias.js';
+import { acoesCv, blocoCv, linhaCv, linkCv, listaCv, semRS } from './carvao.js';
+import { barraFina, colunasRegua, emMil, valorCv } from './regua.js';
+import { adivinharCategoria, mesmaCategoria, nomeCategoria, nomeLoja } from './categorias.js';
 import { cobrancasEmDobro, composicaoFatura, comTermos, dataDaCompra, filtrarExtrato, quandoCompra, textoDobro } from './extrato.js';
 import { cartaoDo, lojaDaParcela } from './fatura.js';
 import { cartaoDoMes, deOutros, metasDoCartao, parecemDeOutros, totalDeOutros } from './cartao.js';
@@ -115,49 +116,40 @@ function linhaDoItem(i, { modo, grupo = '', gh, it }) {
   const quando = i.tipo === 'parcela' || so ? '' : modo !== 'dia' ? ddmm(i.data) : 'vjr'.includes(grupo) && i.data ? `dia ${Number(i.data.slice(8))}` : grupo === 'c' ? ddmm(i.data) : '';
   const detalhe = String(i.detalhe || '').split(' · ').filter(t => t && !/^(app|SMS|estorno|fatura do Itaú|registradas)/.test(t)).map(t => (t === 'recorrente' ? 'todo mês' : t));
   return linhaCv({
-    icone: iconeCategoria(i.categoria || 'Others', 'peq'), titulo: so ? (modo === 'dia' ? i.categoria : 'Só o total, sem cada compra') : i.descricao,
+    titulo: so ? (modo === 'dia' ? i.categoria : 'Só o total, sem cada compra') : i.descricao,
     sub: esc([modo !== 'cat' && !(so && modo === 'dia') ? i.categoria : '', quando, ...detalhe, guardado?.quemPaga ? `${guardado.quemPaga} paga` : '', outroValor].filter(Boolean).join(' · ')),
     valor: `${i.valor > 0 ? '−' : ''}${esc(brl(Math.abs(i.valor)))}`, valorSub: i.valor > 0 ? 'estorno' : '', attr: gh && ABRIR[k] ? `${ABRIR[k]}="${esc(v)}"` : '',
   });
 }
 
-const PARTES = [['parcela', 'Parcelas', 'parcelas'], ['rec', 'Recorrentes', 'recorrentes'], ['compra', 'Compras', 'compras']];
-function barras(faturas, atual, limite, periodo) {
-  const max = Math.max(limite, ...faturas.map(f => f.valor), 1), pct = v => `${+((v / max) * 100).toFixed(1)}%`;
-  return `<section class="ct-q ct-barras">
-    <p class="ct-topo"><span>Toque num mês</span>${limite ? `<span class="ct-leg-meta">meta ${esc(brl0(limite))}</span>` : ''}</p>
-    <div class="ct-meses"><div class="ct-faixa" role="group" aria-label="Faturas mês a mês">
-      ${limite ? `<i class="ct-meta" style="--v:${+(limite / max).toFixed(4)}"></i>` : ''}
-      ${faturas.map(f => `<button type="button" data-mes-ver="${f.ym === periodo ? '' : f.ym}" aria-pressed="${f === atual}" aria-label="${esc(`${nomeMes(f.ym, periodo)}, ${brl(f.valor)}, ${f.tipo === 'futura' ? 'já comprometido' : f.tipo}`)}">
-        <span class="ct-col">${f.tipo === 'fechada' ? `<i style="height:${pct(f.valor)}"></i>` : [...PARTES].reverse().map(([k, , campo]) => (f[campo] > 0 ? `<i class="ct-${k}" style="height:${pct(f[campo])}"></i>` : '')).join('')}</span><small>${MESES[Number(f.ym.slice(5)) - 1].slice(0, 3)}</small></button>`).join('')}
-    </div></div>
-    <p class="ct-leg"><span><i></i>fechada</span><span><i class="ct-compra"></i>compras</span><span><i class="ct-rec"></i>recorrentes</span><span><i class="ct-parcela"></i>parcelas</span></p>
-  </section>`;
-}
-
-function quadroDaFatura(f, faturas, m, dados, ctx, o, tipo) {
-  const mes = nomeMes(f.ym, dados.periodo), dois = l => (l.length ? `<div class="ct-dois-num">${l.map(([r, v, s, cls = '']) => `<p><span>${r}</span><b class="num ${cls}">${esc(brl(v))}</b><span>${esc(s)}</span></p>`).join('')}</div>` : '');
-  const quadro = (rotulo, sub, resto = '') => `<section class="ct-q ct-fatura"><p class="ct-rot">Fatura de ${esc(mes)}${rotulo}</p><b class="ct-num num">${esc(brl(f.valor))}</b><p class="ct-sub">${sub}</p>${resto}</section>`;
+const PARTES = [['compra', 'Compras', 'compras'], ['rec', 'Recorrentes', 'recorrentes'], ['parcela', 'Parcelas', 'parcelas']];
+// O alto da tela (cabeca.js): a fatura do mês escolhido, uma coluna por fatura (tocar troca o mês), as partes dela (tocar filtra a
+// lista) e os fatos
+export function cabecaDoCartao(m, dados, ctx, { mesVer = null, github = false, tipo = '' } = {}) {
+  const faturas = faturasDoCartao(m, dados), f = faturas.find(x => x.ym === (mesVer || dados.periodo)) || faturas.find(x => x.tipo === 'aberta'), k = cartaoDoMes(m.c, dados), mes = nomeMes(f.ym, dados.periodo);
+  const partes = PARTES.filter(([, , campo]) => f[campo] > 0), fato = (rotulo, v, tom = '', attr = '') => ({ rotulo, valor: valorCv(v), tom, attr });
+  const grafico = colunasRegua({
+    itens: faturas.map(x => ({ rotulo: MESES[Number(x.ym.slice(5)) - 1].slice(0, 3), valor: x.valor, marcada: x === f, prevista: x.tipo === 'futura', attr: `data-mes-ver="${x.ym === dados.periodo ? '' : x.ym}" aria-pressed="${x === f}"`,
+      partes: x.tipo === 'fechada' ? null : PARTES.map(([t, , campo]) => [`ct-${t}`, x[campo]]), dica: `${nomeMes(x.ym, dados.periodo)}: ${brl(x.valor)}${x.tipo === 'futura' ? ' já comprometido' : x.tipo === 'fechada' ? ', fechada' : ''}` })),
+    hoje: faturas.findIndex(x => x.tipo === 'aberta'), meta: k.limite, textoMeta: `meta <b class="rg-v">${emMil(k.limite)}</b>`, rotulo: 'As faturas, mês a mês. Toque num mês para ver a fatura dele.',
+  }) + (f.tipo === 'fechada' || !partes.length ? '' : `<div class="ct-leg" role="group" aria-label="Mostrar só uma parte">${partes.map(([t, nome, campo]) => `<button type="button" data-ct-tipo="${t}" aria-pressed="${tipo === t}"><i class="ct-${t}"></i>${nome} <b class="num rg-v">${emMil(f[campo])}</b></button>`).join('')}</div>`);
+  const out = { eyebrow: `Fatura de ${mes}`, valor: f.valor, grafico };
   if (f.tipo === 'fechada') {
-    const fechadas = faturas.filter(x => x.tipo === 'fechada'), media = centavos(fechadas.reduce((s, x) => s + x.valor, 0) / fechadas.length), dif = centavos(f.valor - media);
-    const guardado = (dados.mesesFechados || []).find(x => x.periodo === f.ym);
-    return quadro(guardado?.editadoApp ? ', fechada e corrigida no app' : ', fechada', fechadas.length > 1 ? `<b>${esc(brl(Math.abs(dif)))}</b> ${dif > 0 ? 'acima' : 'abaixo'} da média das ${fechadas.length} faturas, ${esc(brl(media))}` : 'a primeira fatura guardada',
-      `${f.meta ? `<p class="ct-sub">${f.casa > f.meta ? `Passou <b>${esc(brl(f.casa - f.meta))}</b> da meta do mês, ${esc(brl0(f.meta))}.` : `Dentro da meta do mês, ${esc(brl0(f.meta))}.`}</p>` : ''}${o.github && guardado ? `<button type="button" class="botao-sec" data-mes-fechado="${esc(f.ym)}">Corrigir este mês</button>` : ''}`);
+    const fechadas = faturas.filter(x => x.tipo === 'fechada'), media = centavos(fechadas.reduce((s, x) => s + x.valor, 0) / fechadas.length), dif = centavos(f.valor - media), guardado = (dados.mesesFechados || []).find(x => x.periodo === f.ym);
+    return { ...out, frase: `${guardado?.editadoApp ? 'Fechada e corrigida no app' : 'Fechada'}${fechadas.length > 1 ? `, <b class="rg-v">${esc(brl0(Math.abs(dif)))}</b> ${dif > 0 ? 'acima' : 'abaixo'} da média` : ''}`,
+      fatos: [fechadas.length > 1 && fato(`Média de ${fechadas.length}`, media), f.meta && fato('Meta do mês', f.meta), f.meta && fato(f.casa > f.meta ? 'Passou da meta' : 'Abaixo da meta', Math.abs(f.casa - f.meta), f.casa > f.meta ? 'cai' : '')].filter(Boolean) };
   }
-  const k = cartaoDoMes(m.c, dados), meta = f.tipo === 'aberta' ? k.limite : (() => { const x = metasDoCartao(dados, mesesEntre(dados.periodo, f.ym) + 1).at(-1); return x ? centavos(x.meta + totalDeOutros(dados, f.ym)) : 0; })();
-  const total = Math.max(meta, f.valor) || 1, partes = PARTES.filter(([, , campo]) => f[campo] > 0);
-  const composicao = `<div class="ct-comp" aria-hidden="true">${partes.map(([t, , campo]) => `<i class="ct-${t}" style="width:${+((f[campo] / total) * 100).toFixed(1)}%"></i>`).join('')}<i class="ct-livre"></i></div>
-    <div class="ct-tipos" role="group" aria-label="Mostrar só uma parte">${partes.map(([t, nome, campo]) => `<button type="button" data-ct-tipo="${t}" aria-pressed="${tipo === t}"><span><i class="ct-${t}"></i>${nome}</span><b class="num">${esc(brl(f[campo]))}</b></button>`).join('')}</div>`;
   if (f.tipo === 'futura') {
+    const x = k.limite ? metasDoCartao(dados, mesesEntre(dados.periodo, f.ym) + 1).at(-1) : null, meta = x ? centavos(x.meta + totalDeOutros(dados, f.ym)) : 0;
     // o que acabou na fatura de antes: some desta
     const antes = (cartaoDo(dados)?.parcelamentos || []).filter(p => p.ultimaParcela && mesesEntre(p.ultimaParcela, f.ym) === 1);
-    const acabou = antes.length ? `${antes.length === 1 ? `A parcela de ${nomeLoja(lojaDaParcela(antes[0]))} acabou` : `${antes.length} parcelas acabaram`} no mês anterior.` : 'Sem contar as compras que você ainda vai fazer.';
-    return quadro(', o que já está comprometido', esc(acabou), `${f.valor ? composicao : ''}${meta ? dois([[f.valor > meta ? 'Já passa da meta em' : 'Livre até a meta', Math.abs(meta - f.valor), `a meta prevista é ${brl0(meta)}`]]) : ''}`);
+    return { ...out, frase: esc(antes.length ? `Já comprometido. ${antes.length === 1 ? `A parcela de ${nomeLoja(lojaDaParcela(antes[0]))} acabou` : `${antes.length} parcelas acabaram`} no mês anterior` : 'Já comprometido, sem as compras que ainda vão ser feitas'),
+      fatos: meta ? [fato(f.valor > meta ? 'Já passa da meta' : 'Livre até a meta', Math.abs(meta - f.valor), f.valor > meta ? 'cai' : ''), fato('Meta prevista', meta)] : [] };
   }
-  const fecha = dados.cartaoFechaDia ? dados.cartaoFechaDia - 1 : ctx.dias, vence = dados.calendario?.faturaCartao;
-  return quadro(ctx.mesPassou ? ', falta fechar o mês' : ', aberta', `fecha dia ${fecha}${vence ? ` · vence ${vence} de ${MESES[ctx.mes % 12]}` : ''}`, `${f.valor ? composicao : ''}${dois([
-    ...(k.limite ? [[k.passou ? 'Passou da meta' : 'Ainda cabe', k.passou || k.cabe, k.porDia ? `${brl(k.porDia)} por dia` : `a meta é ${brl0(k.limite)}`, k.passou ? 'cai' : '']] : []),
-    ...(k.ritmo && !ctx.mesPassou ? [['No ritmo, fecha em', k.ritmo, !k.limite ? '' : k.ritmo > k.limite ? `passa ${brl(k.ritmo - k.limite)} da meta` : `a meta é ${brl0(k.limite)}`, k.limite && k.ritmo > k.limite ? 'cai' : '']] : [])])}`);
+  const fecha = dados.cartaoFechaDia ? dados.cartaoFechaDia - 1 : ctx.dias, vence = dados.calendario?.faturaCartao, irMeta = github ? 'data-ir-aba="mais/cartao"' : '';
+  return { ...out, frase: ctx.mesPassou ? 'O mês acabou e ainda falta fechar' : `Fecha dia ${fecha}${vence ? `, vence ${vence} de ${MESES[ctx.mes % 12]}` : ''}`, fatos: [
+    ...(k.limite ? [fato(k.passou ? 'Passou da meta' : 'Ainda cabe', k.passou || k.cabe, k.passou ? 'cai' : '')] : []),
+    ...(k.ritmo && !ctx.mesPassou ? [fato('No ritmo, fecha em', k.ritmo, k.limite && k.ritmo > k.limite ? 'cai' : '')] : []), ...(k.limite ? [fato('Meta', k.limite, '', irMeta)] : [])] };
 }
 
 function lista(todos, f, dados, ctx, o, { modo, tipo, busca }) {
@@ -169,24 +161,23 @@ function lista(todos, f, dados, ctx, o, { modo, tipo, busca }) {
   const limiteDe = g => orc.find(z => z.nome === g.nome), max = Math.max(1, ...grupos.map(g => Math.max(g.total, limiteDe(g)?.limite || 0))) / 0.95;
   const linhas = (l, grupo) => `<ul class="ct-lista">${l.map(i => linhaDoItem(i, { modo, grupo, gh, it: f.tipo === 'fechada' ? null : it })).join('')}</ul>`;
   const desenho = grupos.map(g => {
-    if (modo === 'dia') return `<div class="ct-g"><h3><span>${esc(g.nome)}</span><b class="num">${esc(brl(g.total))}</b></h3>${linhas(g.itens, g.k)}</div>`;
+    if (modo === 'dia') return `<div class="ct-g"><h3><span>${esc(g.nome)}</span><b class="num">${semRS(esc(brl(g.total)))}</b></h3>${linhas(g.itens, g.k)}</div>`;
     const id = `ct|${modo}|${g.k}`, ver = !!busca.trim() || !!o.abertos?.has(id), ob = limiteDe(g), pix = ob?.pix > 0 ? `, contando ${brl(ob.pix)} no Pix` : '';
     const nota = !ob ? `${g.itens.length} ${g.itens.length === 1 ? 'item' : 'itens'}` : ob.pct >= 1 ? `passou ${brl(-ob.sobra)} do orçamento de ${brl(ob.limite)}${pix}`
       : ob.ritmo > ob.limite ? `vai passar: no ritmo fecha em ${brl(ob.ritmo)} (orçamento ${brl(ob.limite)}${pix})` : `sobram ${brl(ob.sobra)} de ${brl(ob.limite)}${pix}`;
     return `<div class="ct-g"><button type="button" class="ct-abre${!ob ? '' : ob.pct >= 1 ? ' tom-ruim' : ob.ritmo > ob.limite ? ' tom-atencao' : ''}" data-ct-grupo="${esc(id)}" aria-expanded="${ver}">
-      ${iconeCategoria(modo === 'cat' ? g.nome : g.itens[0].categoria || 'Others', 'peq')}<span class="ct-abre-txt"><span class="ct-abre-l"><b>${esc(g.nome)}</b><b class="num">${esc(brl(g.total))}</b></span>
-      <span class="ct-trilho"><i style="width:${(Math.max(0, g.total / max) * 100).toFixed(1)}%"></i>${ob ? `<em style="left:${((ob.limite / max) * 100).toFixed(1)}%"></em>` : ''}</span><small>${esc(nota)}</small></span></button>${ver ? linhas(g.itens) : ''}</div>`;
+      <span class="ct-abre-l"><b>${esc(g.nome)}</b><b class="num">${semRS(esc(brl(g.total)))}</b></span>${barraFina(g.total, ob?.limite, max)}<small>${esc(nota)}</small></button>${ver ? linhas(g.itens) : ''}</div>`;
   });
   // recorrente fora só desta fatura continua editável no filtro Recorrentes
   const fora = aberta && tipo === 'rec' && !busca.trim() ? (it.assinaturas || []).map((a, i) => ({ a, i })).filter(({ a }) => a.foraDoMes === dados.periodo) : [];
-  if (fora.length) desenho.push(`<div class="ct-g"><h3><span>Fora desta fatura</span></h3><ul class="ct-lista">${fora.map(({ a, i }) => linhaCv({ icone: iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq'), titulo: a.nome, sub: 'volta no mês que vem', valor: esc(brl(a.valor)), attr: gh ? `data-assinatura="${i}"` : '' })).join('')}</ul></div>`);
+  if (fora.length) desenho.push(`<div class="ct-g"><h3><span>Fora desta fatura</span></h3><ul class="ct-lista">${fora.map(({ a, i }) => linhaCv({ titulo: a.nome, sub: 'volta no mês que vem', valor: esc(brl(a.valor)), attr: gh ? `data-assinatura="${i}"` : '' })).join('')}</ul></div>`);
   const soma = gasto(itens), dif = busca.trim() ? 0 : centavos((tipo ? f[PARTES.find(([t]) => t === tipo)[2]] : f.valor) - soma), assin = it.assinaturas || [], porMes = assin.reduce((s, a) => s + a.valor, 0);
   const links = [aberta && modo === 'cat' && gh ? linkCv('Orçamento', 'data-orcamento') : '', tipo === 'rec' && assin.length ? linkCv('Revisar', 'data-revisar-assinaturas') : '', tipo === 'rec' && gh ? linkCv('Nova recorrente', 'data-nova-recorrente') : '', aberta && !parcial ? linkCv('Planilha', 'data-planilha-fatura') : ''].join('');
   return `<div class="ct-cab"><span>${itens.length} ${itens.length === 1 ? 'item' : 'itens'}${parcial && tipo !== 'rec' && itens.length ? ` · <b class="num">${esc(brl(soma))}</b>` : ''}</span><span class="ct-links">${links}</span></div>
-    <section class="ct-q ct-itens">${tipo === 'rec' && assin.length ? `<p class="cv-resumo"><b>${esc(brl(porMes))}</b> por mês · ${esc(brl(porMes * 12))} por ano</p>` : ''}
+    <section class="ct-itens">${tipo === 'rec' && assin.length ? `<p class="cv-resumo"><b>${esc(brl(porMes))}</b> por mês · ${esc(brl(porMes * 12))} por ano</p>` : ''}
     ${desenho.length ? `<div class="ct-grupos">${desenho.join('')}</div>` : `<p class="cv-nota">${busca.trim() ? 'Nada nesta fatura com esse nome. Apague a busca para ver tudo.' : 'Nada nesta fatura ainda.'}</p>`}
     ${Math.abs(dif) > 0.05 && itens.length ? `<p class="cv-nota">${esc(brl(Math.abs(dif)))} ${dif > 0 ? 'ficaram registrados só como total, sem dizer de quê.' : 'a mais que o total: vieram registrados só como total noutra parte da fatura.'}</p>` : ''}
-    ${orc.length ? '<p class="cv-legenda"><i></i>gasto<em></em>orçamento</p>' : ''}</section>`;
+    ${orc.length ? '<p class="cv-legenda">O risco laranja é o orçamento da categoria.</p>' : ''}</section>`;
 }
 
 const LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
@@ -212,12 +203,12 @@ export function cartaoCv(m, dados, ctx, o) {
     const e = aReceber.find(x => x.quemPaga === p), total = centavos(outros.filter(x => x.pessoa === p).reduce((s, x) => s + x.valor, 0));
     return linhaCv({ titulo: `${p} paga`, sub: esc(`fora da sua meta · ${e ? `${Math.abs(e.valor - total) > 0.004 ? `faltam ${brl(e.valor)}, ` : ''}a receber até ${pad(e.dia)}/${e.mes.slice(5)}` : 'já recebido'}`), valor: esc(brl(total)), attr: gh && e ? `data-entrada-futura="${esc(e.id)}"` : '' });
   })) : '');
-  const op = (v, r) => `<label class="seg11-op"><input type="radio" name="ct-modo" value="${v}"${v === modo ? ' checked' : ''}><span>${r}</span></label>`;
-  return `<div class="ct14">
-    <div class="ct-dois" id="v10-cartao-fatura">${barras(faturas, f, cartaoDoMes(m.c, dados).limite, dados.periodo)}${quadroDaFatura(f, faturas, m, dados, ctx, o, tipo)}</div>
+  const op = (v, r) => `<label><input type="radio" name="ct-modo" value="${v}"${v === modo ? ' checked' : ''}><span>${r}</span></label>`;
+  return `<div class="ct14"><span id="v10-cartao-fatura"></span>
     ${avisos.join('')}${pagam}
-    ${f.tipo === 'fechada' && !todos.length ? blocoCv('<p class="cv-nota">Deste mês ficou guardado só o total.</p>') : `<div class="ct-dois ct-filtros" id="v10-cartao-gastos"><label class="ct-busca" id="v10-cartao-parcelas">${LUPA}<input type="search" id="ctBusca" aria-label="Buscar na fatura" placeholder="Buscar loja ou categoria" autocomplete="off" value="${esc(busca)}"></label>
-      <div class="seg11" role="radiogroup" aria-label="Juntar por">${op('dia', 'Por dia')}${op('cat', 'Categoria')}${op('loja', 'Loja')}</div></div>
+    ${f.tipo === 'fechada' && !todos.length ? blocoCv('<p class="cv-nota">Deste mês ficou guardado só o total.</p>') : `<div class="ct-filtros" id="v10-cartao-gastos"><div class="riscos" role="radiogroup" aria-label="Juntar por">${op('dia', 'Dia')}${op('cat', 'Categoria')}${op('loja', 'Loja')}</div>
+      <label class="ct-busca" id="v10-cartao-parcelas">${LUPA}<input type="search" id="ctBusca" aria-label="Buscar na fatura" placeholder="Buscar" autocomplete="off" value="${esc(busca)}"></label></div>
     ${lista(todos, f, dados, ctx, o, { modo, tipo, busca })}`}
+    ${f.tipo === 'fechada' && gh && (dados.mesesFechados || []).some(x => x.periodo === f.ym) ? acoesCv([{ rotulo: 'Corrigir este mês', attr: `data-mes-fechado="${esc(f.ym)}"` }]) : ''}
   </div>${gaveta}`;
 }

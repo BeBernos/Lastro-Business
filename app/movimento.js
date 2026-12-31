@@ -30,7 +30,8 @@ export function animarNumeros(raiz, chave) {
   raiz.querySelectorAll('.hero-valor').forEach((el, i) => {
     const id = `${chave}#${i}`;
     const final = el.textContent;
-    const lido = lerNumero(final);
+    const lido = el.dataset.num ? { valor: Math.trunc(Math.abs(Number(el.dataset.num))), casas: 0 } : lerNumero(final); // o número da tela não tem o "R$" (regua.js)
+    if (final.includes('•')) return;
     if (!lido) return;
     const de = vistos.has(id) ? vistos.get(id) : 0;
     vistos.set(id, lido.valor);
@@ -41,7 +42,8 @@ export function animarNumeros(raiz, chave) {
       if (!el.isConnected) return;
       const k = Math.min(1, (agora - t0) / dur);
       const e = 1 - Math.pow(1 - k, 3);
-      el.textContent = k < 1 ? escreverNumero(final, de + (lido.valor - de) * e, lido.casas) : final;
+      const v = de + (lido.valor - de) * e;
+      el.textContent = k >= 1 ? final : el.dataset.num ? Math.trunc(v).toLocaleString('pt-BR') : escreverNumero(final, v, lido.casas);
       if (k < 1) requestAnimationFrame(passo);
     };
     el.classList.add('v8-conta');

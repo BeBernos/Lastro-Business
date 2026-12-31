@@ -3,7 +3,8 @@
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const R = new URL('../../app/', import.meta.url).href;
-const { agrupar, cartaoCv, faturasDoCartao, itensDe } = await import(R + 'telaCartao.js');
+const { agrupar, cabecaDoCartao, cartaoCv, faturasDoCartao, itensDe } = await import(R + 'telaCartao.js');
+const { cabecaDaTela } = await import(R + 'cabeca.js');
 const { htmlAba } = await import(R + 'telas.js');
 const { rodarMotor } = await import(R + 'motor.js');
 const { contexto } = await import(R + 'resumo.js');
@@ -18,12 +19,14 @@ const soma = l => Math.round(l.reduce((s, i) => s - i.valor, 0) * 100) / 100;
 const hoje = '2026-11-20', agora = new Date(`${hoje}T12:00:00-03:00`), { cf } = gerarDemo(hoje), m = rodarMotor(conhecidosNaProjecao(cf)), ctx = contexto(cf, agora);
 const it = cf.despesasVariaveis.find(x => x.id === 'var-itau');
 const tela = (o = {}, dados = cf, mot = m) => nb(cartaoCv(mot, dados, ctx, { github: true, ...o }));
+// v15: a fatura, as barras, o que cabe e o ritmo moram no alto da tela
+const alto = (o = {}, dados = cf, mot = m) => { const x = cabecaDoCartao(mot, dados, ctx, { github: true, ...o }); return { ...x, fato: Object.fromEntries(x.fatos.map(f => [f.rotulo, f.valor.replace(/<[^>]+>/g, '')])), txt: nb(JSON.stringify(x)) }; };
 
 // 1. as faturas: um número só com o resto do app
 const faturas = faturasDoCartao(m, cf), aberta = faturas.find(f => f.tipo === 'aberta'), futuras = faturas.filter(f => f.tipo === 'futura');
 confere('fechadas, a aberta e as próximas, em ordem', faturas.filter(f => f.tipo === 'fechada').length > 2 && futuras.length === 6 && faturas.every((f, i) => !i || f.ym > faturas[i - 1].ym), faturas.map(f => f.ym).join());
 confere('a aberta é a fatura do caixa e as três partes somam', aberta.valor === it.valor && Math.abs(aberta.parcelas + aberta.recorrentes + aberta.compras - it.valor) < 0.005, JSON.stringify(aberta));
-confere('uma barra por fatura, a escolhida marcada', (tela().match(/data-mes-ver=/g) || []).length === faturas.length && (tela().match(/data-mes-ver="[^"]*" aria-pressed="true"/g) || []).join() === 'data-mes-ver="" aria-pressed="true"');
+confere('uma barra por fatura, a escolhida marcada', (alto().grafico.match(/data-mes-ver=/g) || []).length === faturas.length && (alto().grafico.match(/data-mes-ver="[^"]*" aria-pressed="true"/g) || []).join() === 'data-mes-ver="" aria-pressed="true"');
 
 // 2. a lista soma a fatura, em qualquer mês, e os grupos não perdem nada
 for (const f of [aberta, ...futuras]) confere(`${f.ym}: a lista soma a fatura`, Math.abs(soma(itensDe(f, m, cf)) - f.valor) < 0.01, `${soma(itensDe(f, m, cf))} × ${f.valor}`);
@@ -58,16 +61,15 @@ confere('sem token: nada que edite', !/data-(compra|compra-fatura|assinatura|par
 
 // 6. a meta: cabe, passou, sem meta e sem fatura (o que a composição antiga conferia, v9.20)
 const c = { itau: 3000, parcelas: 1000, agendado: 500, gastoLivre: 1500, itauProjetado: 4200, diasRest: 11 }, simples = { periodo: '2026-11', regras: { limiteSaudavelItau: 5600 }, despesasVariaveis: [{ id: 'var-itau', valor: 3000 }] };
-const comp = t => t.match(/"ct-comp"[^]*?<\/div>/)?.[0].match(/width:[\d.]+%/g)?.join();
-const cabe = tela({}, simples, { c }), passou = tela({}, simples, { c: { ...c, itau: 6000, gastoLivre: 4500, itauProjetado: 7000 } }), semMeta = tela({}, { ...simples, regras: {} }, { c }), nada = tela({}, { periodo: '2026-11', despesasVariaveis: [] }, { c: { itau: 0 } });
-confere('cabe: as partes na proporção da meta', comp(cabe) === 'width:17.9%,width:8.9%,width:26.8%' && /Ainda cabe/.test(cabe), comp(cabe));
-confere('passou: quanto, e o ritmo', /Passou da meta<\/span><b class="num cai">R\$ 400,00/.test(passou) && !/Ainda cabe/.test(passou));
-confere('sem meta: na proporção da fatura, sem "cabe"', comp(semMeta) === 'width:33.3%,width:16.7%,width:50%' && !/Ainda cabe|Passou/.test(semMeta), comp(semMeta));
-confere('sem fatura: não quebra', !/NaN|undefined|Infinity/.test(nada + cabe + passou + semMeta) && /R\$ 0,00/.test(nada), nada.slice(0, 300));
+const cabe = alto({}, simples, { c }), passou = alto({}, simples, { c: { ...c, itau: 6000, gastoLivre: 4500, itauProjetado: 7000 } }), semMeta = alto({}, { ...simples, regras: {} }, { c }), nada = alto({}, { periodo: '2026-11', despesasVariaveis: [] }, { c: { itau: 0 } });
+confere('cabe: quanto ainda cabe, o ritmo e a meta', cabe.valor === 3000 && cabe.fato['Ainda cabe'] === '2.600' && cabe.fato.Meta === '5.600' && /ritmo/.test(Object.keys(cabe.fato).join()), JSON.stringify(cabe.fato));
+confere('passou: quanto, e o ritmo', passou.fato['Passou da meta'] === '400' && !('Ainda cabe' in passou.fato), JSON.stringify(passou.fato));
+confere('sem meta: sem "cabe" nem linha da meta', !/Ainda cabe|Passou|meta/i.test(Object.keys(semMeta.fato).join()) && !/class="rg-meta/.test(semMeta.grafico), JSON.stringify(semMeta.fato));
+confere('sem fatura: não quebra', !/NaN|undefined|Infinity/.test(nada.txt + cabe.txt + passou.txt + semMeta.txt) && nada.valor === 0, nada.txt.slice(0, 300));
 
 // 7. mora no Mês: a chave do topo; o Resumo ficou sem os filtros repetidos
 const op = { github: true, hoje, agora, abertos: new Set() }, resumo = htmlAba('mes', m, cf, op), noCartao = htmlAba('mes', m, cf, { ...op, abertos: new Set(['cartao-mes']) });
-confere('a chave Resumo · Cartão · Detalhes', ['resumo', 'cartao', 'detalhes'].every(v => resumo.includes(`name="det-mes" value="${v}"`)) && /value="cartao" checked/.test(noCartao));
+confere('as vistas Conta e Cartão no lugar do título', cabecaDaTela('mes', m, cf, null, agora, { vista: 'cartao' }).vistas.map(v => v.join()).join() === 'resumo,Conta,cartao,Cartão');
 confere('a fatura item a item mora num lugar só', !/ct14/.test(resumo) && !/name="mes-filtro" value="(cartao|cat)"/.test(resumo) && /class="ct14"/.test(noCartao));
 
 // 8. o navegador que desiste da animação da troca de aba (aparelho ocupado) não vira erro; erro no desenho continua sendo

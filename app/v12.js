@@ -2,8 +2,9 @@
 // o plano para o salário fechar o mês, o limite do cartão antes de lançar, o "e se", o resumo do mês, onde pôr a sobra
 // (carteira ligada ao caixa) e a aba Mais. Funções puras JSON → objeto (testáveis em Node) e o desenho da aba Mais.
 // Não importa do app.js nem do telas.js (o telas.js e o hoje.js importam daqui).
-import { brl, brl0, esc, icTom, linhas } from './graficos.js';
-import { blocoCv, encaixarColunas, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
+import { brl, brl0, esc, icTom } from './graficos.js';
+import { fatosCv, linhaRegua } from './regua.js';
+import { barrasAlvoCv, blocoCv, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
 import { folgaDoCaixa, livreDeVerdade, metaDoCartao } from './indicadores.js';
 import { dataQueFecha, salarioDoMes, somaPrevista } from './lancamentos.js';
 import { alocacaoVsAlvo } from './estrategia.js';
@@ -382,12 +383,12 @@ export function htmlAntecipar(a) {
     valor: esc(brl(x.total)) });
   const conta = a.cdiAnual ? `Desconto do banco: ${pctTaxa(a.desconto)} ao ano. O dinheiro na renda fixa a 100% do CDI (${pctTaxa(a.cdiAnual)} ao ano) rende ~${pctTaxa(a.cdiLiquido)} já sem o IR de 6 meses.` : `Desconto do banco: ${pctTaxa(a.desconto)} ao ano.`;
   const topo = {
-    nao: `<p class="cv-resumo"><span class="chip tom-bom">${icTom('bom')}Não antecipe agora</span></p><p class="cv-texto">Deixar o dinheiro rendendo até cada parcela vencer ganha mais que o desconto do Itaú. Antecipar tudo hoje custaria ${esc(brl(a.pagaria))} e você perderia ~${esc(brl(-a.ganho))} de rendimento. Só vale a pena se precisar liberar o limite do cartão para uma compra grande.</p>`,
-    sim: `<p class="cv-resumo"><span class="chip tom-bom">${icTom('bom')}Vale antecipar ${a.escolhidas.length === 1 ? '1 compra' : `${a.escolhidas.length} compras`}</span></p><p class="cv-texto">O desconto passa o que o dinheiro rende. Antecipe ${esc(a.escolhidas.map(x => x.nome).join(', '))}: paga ~${esc(brl(a.pagarEscolhidas))} na fatura aberta e ganha ~${esc(brl(a.ganhoEscolhidas))} contra deixar rendendo. O caixa aguenta (sobram ${esc(brl0((a.cabe ?? 0) - a.pagarEscolhidas))} além da folga).</p>`,
-    'sem-caixa': `<p class="cv-resumo"><span class="chip tom-atencao">${icTom('atencao')}Compensaria, mas o caixa não aguenta</span></p><p class="cv-texto">O desconto passa o que o dinheiro rende, mas o pior dia dos próximos 12 meses${a.mesPior ? ` (${esc(a.mesPior.toLowerCase())})` : ''} não tem folga para pagar de uma vez (cabem ${esc(brl0(a.cabe ?? 0))}). Espere a sobra do próximo salário.</p>`,
+    nao: `<p class="cv-texto"><b>Não antecipe agora.</b> Deixar o dinheiro rendendo até cada parcela vencer ganha mais que o desconto do Itaú. Antecipar tudo hoje custaria ${esc(brl(a.pagaria))} e você perderia ~${esc(brl(-a.ganho))} de rendimento. Só vale a pena se precisar liberar o limite do cartão para uma compra grande.</p>`,
+    sim: `<p class="cv-texto"><b>Vale antecipar ${a.escolhidas.length === 1 ? '1 compra' : `${a.escolhidas.length} compras`}.</b> O desconto passa o que o dinheiro rende. Antecipe ${esc(a.escolhidas.map(x => x.nome).join(', '))}: paga ~${esc(brl(a.pagarEscolhidas))} na fatura aberta e ganha ~${esc(brl(a.ganhoEscolhidas))} contra deixar rendendo. O caixa aguenta (sobram ${esc(brl0((a.cabe ?? 0) - a.pagarEscolhidas))} além da folga).</p>`,
+    'sem-caixa': `<p class="cv-texto"><b>Compensaria, mas o caixa não aguenta.</b> O desconto passa o que o dinheiro rende, mas o pior dia dos próximos 12 meses${a.mesPior ? ` (${esc(a.mesPior.toLowerCase())})` : ''} não tem folga para pagar de uma vez (cabem ${esc(brl0(a.cabe ?? 0))}). Espere a sobra do próximo salário.</p>`,
     'sem-cdi': `<p class="cv-texto">Sem o CDI de hoje o app não compara com o rendimento. Se antecipasse tudo, o desconto seria de ~${esc(brl(a.economia))} sobre ${esc(brl(a.total))}.</p>`,
   }[a.modo];
-  const como = `<p class="gr11">Como fazer no Itaú</p><p class="cv-texto">No app do Itaú: cartão › Antecipar compras parceladas. Marque as compras, confira o desconto e toque em Continuar. Depois, aqui, toque na compra e em <b>Antecipei no banco</b> com o valor que o Itaú cobrou: as próximas faturas e a projeção já ficam certas.</p>`;
+  const como = `<h3 class="grupo-cv">Como fazer no Itaú</h3><p class="cv-texto">No app do Itaú: cartão › Antecipar compras parceladas. Marque as compras, confira o desconto e toque em Continuar. Depois, aqui, toque na compra e em <b>Antecipei no banco</b> com o valor que o Itaú cobrou: as próximas faturas e a projeção já ficam certas.</p>`;
   const corpo = `${listaCv(a.itens.map(linha))}
     <label class="v12-campo-taxa">Desconto que o Itaú oferece (% ao ano)<input class="campo" data-antecipar-taxa inputmode="decimal" autocomplete="off" value="${esc(String(a.desconto).replace('.', ','))}"></label>
     <p class="cv-nota">${esc(conta)} O valor de cada compra é uma estimativa; o exato aparece no app do banco.</p>${a.modo === 'nao' ? '' : como}`;
@@ -400,13 +401,11 @@ export function htmlAntecipar(a) {
 // As ferramentas para agir (v12): o salário, a sobra, o e se, o resumo e o limite do cartão; e o menu de sempre.
 const detalhe = (id, titulo, corpo) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2>${corpo}</template>`;
 const linhasDet = pares => listaCv(pares.filter(Boolean).map(([t, v, sub = '']) => linhaCv({ titulo: t, valor: v, sub })));
-const tile = tom => `<span class="ic-tile tom-${tom}">${icTom(tom)}</span>`;
-const barra = (fracao, tom = '') => `<i class="tr11 v12-barra ${tom}"><i style="width:${Math.max(2, Math.min(100, Math.round(fracao * 100)))}%"></i></i>`;
 
 export function htmlSalario(ps, ctx, o = {}) {
   if (!ps) return '';
   const mes = MESES[ctx.mes - 1];
-  const hist = ps.historico.map(h => [`${nomeDoPeriodo(h.periodo).slice(0, 3)}`, `<span class="${h.saldo < 0 ? 'cai' : 'sobe'}">${esc(brl0(h.saldo))}</span>`]);
+  const hist = ps.historico.map(h => [`${nomeDoPeriodo(h.periodo).slice(0, 3)}`, `<span class="${h.saldo < 0 ? 'cai' : ''}">${esc(brl0(h.saldo))}</span>`]);
   const det = detalhe('det-v12-salario', 'Como a meta é calculada', `${linhasDet([
     ['Salário do mês', esc(brl(ps.salario)), ps.ferias ? esc(`com ${brl(ps.ferias)} já pagos nas férias`) : ''], ['Contas fixas do mês', esc(brl(ps.fixas))],
     ['Teto dos gastos variáveis (salário − contas fixas)', esc(brl(ps.teto))],
@@ -416,34 +415,33 @@ export function htmlSalario(ps, ctx, o = {}) {
   ])}<p class="cv-texto">A meta é o salário pagar o mês sozinho: ele menos as contas fixas é o máximo para os gastos variáveis (cartão, Pix e o resto). 13º, PPR e dividendos ficam de fora de propósito: com eles a conta fecha, mas cada mês que depende deles come a reserva no resto do ano.</p>`);
   const aberto = !!o.abertos?.has('cortar'); // v14.1: a lista abre no toque
   const corte = !ps.cortes.length ? '' : !aberto ? linkCv(`Onde cortar (${ps.cortes.length} ${ps.cortes.length === 1 ? 'categoria' : 'categorias'})`, 'data-abrir="cortar"') : `<p class="cv-texto"><b>Onde cortar</b> (cada categoria cai até 40%, sem passar do melhor mês dela nos últimos meses):</p>${listaCv(ps.cortes.map(x => linhaCv({ titulo: x.nome, sub: esc(`média ${brl0(x.media)} → ${brl0(x.alvo)} (o melhor mês foi ${brl0(x.melhor)})`), valor: esc(`−${brl0(x.corte)}`) })))}${ps.resto > 0 ? `<p class="cv-nota">Os cortes acima cobrem ${esc(brl0(ps.cobre))}; os outros ${esc(brl0(ps.resto))} saem do Pix e do resto.</p>` : ''}${linkCv('Ver menos', 'data-fechar="cortar"')}`;
-  const limite = ps.limite && ps.limiteBasta != null ? `<p class="sugestao11"><b>${ps.limiteBasta ? 'Basta o limite do cartão:' : 'Só o limite do cartão não basta:'}</b> ${ps.limiteBasta ? `com o cartão no seu limite saudável (${esc(brl0(ps.limite))}) e o resto no ritmo, o salário fecha o mês.` : `mesmo com o cartão no seu limite saudável (${esc(brl0(ps.limite))}), faltam ${esc(brl0(ps.limite + ps.foraDoCartao - ps.teto))}: o corte tem de vir também do Pix e do resto.`}</p>` : '';
+  const limite = ps.limite && ps.limiteBasta != null ? `<p class="cv-texto"><b>${ps.limiteBasta ? 'Basta o limite do cartão:' : 'Só o limite do cartão não basta:'}</b> ${ps.limiteBasta ? `com o cartão no seu limite saudável (${esc(brl0(ps.limite))}) e o resto no ritmo, o salário fecha o mês.` : `mesmo com o cartão no seu limite saudável (${esc(brl0(ps.limite))}), faltam ${esc(brl0(ps.limite + ps.foraDoCartao - ps.teto))}: o corte tem de vir também do Pix e do resto.`}</p>` : '';
   const topo = ps.fecha
     ? `<p class="cv-texto">No ritmo, o salário paga ${esc(mes)} sozinho. Continue até ${esc(brl0(ps.teto))} em gastos variáveis.</p>`
     : `<p class="cv-texto"><b>Meta de ${esc(mes)}:</b> no máximo ${esc(brl0(ps.teto))} em gastos variáveis${ps.porDia > 0 ? `; até a fatura fechar, ${esc(brl0(ps.porDia))} por dia` : ps.variaveis > ps.teto ? ', e já passou' : ''}.${ps.mesesNeg ? ` Nos últimos ${ps.historico.length} meses, ${ps.mesesNeg} não fecharam (faltaram ${esc(brl0(ps.mediaFalta))} em média).` : ''}</p>`;
-  return `${secaoCv('O salário fecha o mês?', { id: 'v10-mais-salario', link: linkCv('Como calcula', 'data-detalhe="det-v12-salario"') })}${blocoCv(`${topo}
-    <div class="v12-meta"><span>Variáveis até agora <b class="num">${esc(brl0(ps.variaveis))}</b></span><span>Meta <b class="num">${esc(brl0(ps.teto))}</b></span></div>${barra(ps.pctUsado, ps.proj > ps.teto ? 'acima' : '')}${limite}${corte}`)}${det}`;
+  return `${secaoCv('O salário fecha o mês?', { id: 'v10-mais-salario', link: linkCv('Como calcula', 'data-detalhe="det-v12-salario"') })}${blocoCv(`${topo}${limite}${corte}`)}${det}`;
 }
 
 export function htmlSobra(oa) {
   if (!oa) return '';
   const cab = secaoCv('Onde pôr a sobra', { id: 'v10-mais-sobra', link: oa.valor && oa.modo === 'aplicar' ? `<span class="cv-nota">${esc(brl0(oa.valor))}</span>` : '' });
   const nota = `<p class="cv-nota">Conta: o pior dia dos próximos 12 meses (${esc([oa.mesPior.toLowerCase(), brl0(oa.piso)].filter(Boolean).join(', '))}) menos os aportes do plano ainda por fazer (${esc(brl0(oa.aportes))}) e uma folga de ${esc(brl0(oa.folga))} na conta.</p>`;
-  if (oa.modo === 'resgatar') return cab + blocoCv(`<p class="cv-resumo"><span class="chip tom-ruim">${icTom('ruim')}Resgatar ${esc(brl0(oa.valor))}</span></p><p class="cv-texto">A conta fica em ${esc(brl0(oa.piso))} no pior dia de ${esc(oa.mesPior.toLowerCase())}${oa.dia ? ` (dia ${oa.dia})` : ''}, mesmo sem os aportes do plano.${oa.de ? ` Pela ordem de resgate da estratégia: <b>${esc(oa.de.nome)}</b>${oa.de.prazo ? ` (cai na conta em ${esc(oa.de.prazo)})` : ''}.` : ''} Propósito: ${esc(oa.proposito)}.</p>${nota}`);
+  if (oa.modo === 'resgatar') return cab + blocoCv(`<p class="cv-texto"><b class="cai">Resgatar ${esc(brl0(oa.valor))}.</b> A conta fica em ${esc(brl0(oa.piso))} no pior dia de ${esc(oa.mesPior.toLowerCase())}${oa.dia ? ` (dia ${oa.dia})` : ''}, mesmo sem os aportes do plano.${oa.de ? ` Pela ordem de resgate da estratégia: <b>${esc(oa.de.nome)}</b>${oa.de.prazo ? ` (cai na conta em ${esc(oa.de.prazo)})` : ''}.` : ''} Propósito: ${esc(oa.proposito)}.</p>${nota}`);
   if (oa.modo === 'plano') return cab + blocoCv(`<p class="cv-texto">A sobra já tem dono: os aportes do plano passam ${esc(brl0(oa.valor))} do que cabe no pior dia dos próximos 12 meses${oa.mesPior ? ` (${esc(oa.mesPior.toLowerCase())})` : ''}. A sugestão de como dividir está no Plano.</p>${linkCv('Ver no Plano', 'data-aba="analises"')}`);
   if (oa.modo === 'nada') return cab + blocoCv(`<p class="cv-texto">Este mês não sobra além do plano: o que fica na conta segura os próximos meses.</p>${nota}`);
-  return cab + blocoCv(`${listaCv(oa.destinos.map(d => linhaCv({ icone: tile('info'), titulo: d.titulo, sub: esc(`${d.porque} · ${d.proposito}`), valor: esc(brl0(d.valor)) })))}
-    ${oa.claude ? `<p class="sugestao11"><b>O Claude${oa.claudeData ? `, em ${esc(ddmm(oa.claudeData))}` : ''}:</b> ${esc(oa.claude)}</p>` : ''}${nota}
+  return cab + blocoCv(`${listaCv(oa.destinos.map(d => linhaCv({ titulo: d.titulo, sub: esc(`${d.porque} · ${d.proposito}`), valor: esc(brl0(d.valor)) })))}
+    ${oa.claude ? `<p class="cv-texto"><b>O Claude${oa.claudeData ? `, em ${esc(ddmm(oa.claudeData))}` : ''}:</b> ${esc(oa.claude)}</p>` : ''}${nota}
     <p class="cv-nota">Sugestão do app pela estratégia (ordem dos aportes e alvos). Para investir, use o + › Investir.</p>`);
 }
 
 // v14.1: depois do dia 10, só a ação; o que foi bem e mal abre no toque. O que o app notou está no Hoje e no Mês
 export function htmlResumoMes(res, curto = false) {
   if (!res) return '';
-  const lista = (itens, tom) => listaCv(itens.map(x => linhaCv({ icone: tile(tom), titulo: x.texto })));
+  const lista = (itens, tom) => listaCv(itens.map(x => linhaCv({ icone: `<span class="ic-tom tom-${tom}">${icTom(tom)}</span>`, titulo: x.texto, classe: 'longa' })));
   return `${secaoCv(`Resumo de ${res.nome}`, { id: 'v10-mais-resumo', link: res.aberto ? '<span class="cv-nota">falta fechar</span>' : '' })}${blocoCv(`
-    <button type="button" class="aviso11 v12-acao" ${res.acao.attr}><span><b>${esc(res.acao.titulo)}</b><small>${esc(res.acao.sub)}</small></span><em>A ação do mês</em></button>
-    ${curto ? linkCv(`O que foi bem e mal (${res.bem.length + res.mal.length})`, 'data-abrir="resumo-mes"') : `${res.bem.length ? `<p class="gr11">Foi bem</p>${lista(res.bem, 'bom')}` : ''}
-    ${res.mal.length ? `<p class="gr11">Foi mal</p>${lista(res.mal, 'ruim')}` : ''}`}`)}`;
+    ${listaCv([linhaCv({ titulo: res.acao.titulo, sub: `a ação do mês: ${esc(res.acao.sub)}`, attr: res.acao.attr })])}
+    ${curto ? linkCv(`O que foi bem e mal (${res.bem.length + res.mal.length})`, 'data-abrir="resumo-mes"') : `${res.bem.length ? `<h3 class="grupo-cv">Foi bem</h3>${lista(res.bem, 'bom')}` : ''}
+    ${res.mal.length ? `<h3 class="grupo-cv">Foi mal</h3>${lista(res.mal, 'ruim')}` : ''}`}`)}`;
 }
 
 // v14.1: a meta do mês, como ela foi feita e os próximos degraus até o limite saudável
@@ -456,30 +454,29 @@ export function htmlLimite(m, dados, ctx, { github = false } = {}) {
   const como = fixa ? `Você fixou a meta em ${brl0(meta)}.` : meta <= destino ? `A meta já é o seu limite saudável, ${brl0(destino)}.`
     : `Já entram ${brl0(comprometido)} de parcelas e recorrentes; sobram ${brl0(livre)} para gastar${corte >= 0.03 ? `, ${Math.round(corte * 100)}% menos que a sua média de ${brl0(mediaLivre)}` : ''}.`;
   return `${secaoCv('Meta do cartão', { id: 'v10-mais-cartao', link: github ? linkCv('Mudar', 'data-meta-cartao') : '' })}${blocoCv(`
-    <div class="v12-meta"><span>Fatura até agora <b class="num">${esc(brl0(k.fatura))}</b></span><span>Meta de ${esc(mes)} <b class="num">${esc(brl0(limite))}</b></span></div>${barra(usado, usado > 1 ? 'acima' : usado > 0.8 ? 'perto' : '')}
+    ${barrasAlvoCv([{ rotulo: 'Fatura até agora', valor: `meta de ${mes}: ${brl0(limite)}`, direita: brl0(k.fatura), atual: k.fatura, alvo: limite, tom: usado > 1 ? 'ruim' : '' }])}
     <p class="cv-texto">${usado > 1 ? `Passou ${esc(brl0(k.passou))} da meta.` : `Usado ${esc(pct(usado))}; cabem ${esc(brl0(k.cabe))}${k.porDia ? ` (${esc(brl0(k.porDia))} por dia)` : ''}.`}${proj > 0 ? ` No ritmo, fecha em ${esc(brl0(proj))}.` : ''} ${esc(fechaRecomeca(fecha, recomeca))}</p>
-    ${dica ? `<p class="sugestao11"><b>O que ainda dá:</b> gastar até ${esc(brl0(dica.porDia))} por dia e fechar em ${esc(brl0(dica.alvo))}${dica.ritmo > dica.alvo ? ` em vez de ${esc(brl0(dica.ritmo))}` : ''}.</p>` : ''}
+    ${dica ? `<p class="cv-texto"><b>O que ainda dá:</b> gastar até ${esc(brl0(dica.porDia))} por dia e fechar em ${esc(brl0(dica.alvo))}${dica.ritmo > dica.alvo ? ` em vez de ${esc(brl0(dica.ritmo))}` : ''}.</p>` : ''}
     <p class="cv-texto">${esc(como)}${outros ? ` A meta já soma os ${esc(brl0(outros))} que outra pessoa paga.` : ''}</p>
-    ${degraus.length && !fixa && meta > destino ? `<p class="gr11">Próximos degraus</p>${linhasDet(degraus.map(x => [maiuscula(nomeDoPeriodo(x.ym)), esc(brl0(x.meta)), x.meta <= destino ? 'o seu limite saudável' : esc(`${brl0(x.livre)} para gastar`)]))}
+    ${degraus.length && !fixa && meta > destino ? `<h3 class="grupo-cv">Próximos degraus</h3>${linhasDet(degraus.map(x => [maiuscula(nomeDoPeriodo(x.ym)), esc(brl0(x.meta)), x.meta <= destino ? 'o seu limite saudável' : esc(`${brl0(x.livre)} para gastar`)]))}
     <p class="cv-nota">Se cada meta for cumprida. A do mês seguinte é refeita quando a fatura fecha: passou da meta, o degrau recomeça de onde você está.</p>` : ''}`)}`;
 }
 
 // o "e se": os campos e o resultado (o resultado é redesenhado sozinho enquanto se digita: ligarV12)
 export const estadoESe = { ...ESE_VAZIO };
 export const limparESe = () => Object.assign(estadoESe, ESE_VAZIO); // ao trancar: nada do que foi digitado fica na memória
-const fmtCampo = v => (v ? String(v).replace('.', ',') : '');
+const fmtCampo = v => (v ? v.toLocaleString('pt-BR', { minimumFractionDigits: v % 1 ? 2 : 0 }) : '');
 export function htmlResultadoESe(s) {
   if (!s) return '<p class="cv-nota">Sem a projeção de 12 meses do painel não dá para simular.</p>';
   if (!s.mudou) return '<p class="cv-nota">Mude um dos campos ou toque num atalho: a projeção é refeita na hora, sem gravar nada.</p>';
   const dif = s.fimNovo - s.fimBase;
-  const graf = linhas([{ nome: 'Hoje', classe: 's1', valores: s.meses.map(x => x.fim) }, { nome: 'E se', classe: 's2', valores: s.meses.map(x => x.fimNovo) }],
-    { dicas: s.meses.map(x => `${x.label}: hoje ${brl0(x.fim)} · e se ${brl0(x.fimNovo)}`), rotulosX: s.meses.map((x, i) => ({ i, texto: x.label })).filter((_, i, l) => i === 0 || i === l.length - 1 || i % 4 === 0) });
+  const n = s.meses.length, graf = linhaRegua({ pontos: s.meses.map(x => ({ v: x.fimNovo, dica: `${x.label}: hoje ${brl0(x.fim)} · e se ${brl0(x.fimNovo)}` })), outra: s.meses.map(x => x.fim), rotulos: Object.fromEntries(s.meses.map((x, i) => [i, x.label]).filter(([i]) => i % 3 === 0 && i < n - 1)), rotulo: 'A conta nos próximos meses: hoje e com a mudança' });
   const p = s.patrimonio;
-  return `<div class="cdi11 v12-ese-num"><div><small>Conta em ${esc(s.ultimo)}</small><b class="num ${dif < 0 ? 'ruim' : ''}">${esc(brl0(s.fimNovo))}</b><small>${dif >= 0 ? '+' : '−'}${esc(brl0(Math.abs(dif)))} contra hoje</small></div>
-    <div><small>Pior dia em 12 meses</small><b class="num ${s.piorNovo.v < 0 ? 'ruim' : ''}">${esc(brl0(s.piorNovo.v))}</b><small>${esc(s.piorNovo.label)} · hoje ${esc(brl0(s.piorBase.v))}</small></div>
-    ${p ? `<div><small>Patrimônio em ${esc(p.label)}</small><b class="num">${esc(brl0(p.novo))}</b><small>${p.novo - p.base >= 0 ? '+' : '−'}${esc(brl0(Math.abs(p.novo - p.base)))} contra hoje</small></div>` : ''}</div>
-    ${graf}<ul class="legenda horizontal"><li><i class="s1"></i>Projeção de hoje</li><li><i class="s2"></i>E se</li></ul>
-    ${s.negativo ? `<p class="sugestao11"><b>Atenção:</b> a conta fica negativa em ${esc(s.negativo.label)} (${esc(brl0(s.negativo.valor))}).</p>` : ''}
+  const contra = v => `${v >= 0 ? '+' : '−'}${brl0(Math.abs(v))} contra hoje`;
+  return `${fatosCv([{ rotulo: `Conta em ${s.ultimo}`, valor: brl0(s.fimNovo), sub: contra(dif), tom: s.fimNovo < 0 ? 'cai' : '' }, { rotulo: 'Pior dia', valor: brl0(s.piorNovo.v), sub: `${s.piorNovo.label}, hoje ${brl0(s.piorBase.v)}`, tom: s.piorNovo.v < 0 ? 'cai' : '' },
+    ...(p ? [{ rotulo: `Patrimônio em ${p.label}`, valor: brl0(p.novo), sub: contra(p.novo - p.base) }] : [])])}
+    ${graf}<p class="cv-legenda"><span><i class="s1"></i>e se</span><span><i class="s2"></i>como está hoje</span></p>
+    ${s.negativo ? `<p class="cv-texto"><b>Atenção:</b> a conta fica negativa em ${esc(s.negativo.label)} (${esc(brl0(s.negativo.valor))}).</p>` : ''}
     ${p?.aportes ? `<p class="cv-texto">Os aportes a mais (${esc(brl0(p.aportado))} em ${p.anos} anos) viram ${esc(brl0(p.aportes))} a ${esc(pct(p.taxaAno))} ao ano, a taxa da projeção do painel. Saem da conta: é a linha "e se" mais baixa.</p>` : ''}
     <p class="cv-nota">Simulação: soma a diferença de cada mês ao saldo que o painel projetou (o 13º acompanha o salário). Nada é gravado.</p>`;
 }
@@ -489,7 +486,7 @@ export function htmlESe(m) {
   if (!m?.p12?.meses?.length || !(base > 0)) return '';
   const e = estadoESe, sal = e.salario > 0 ? e.salario : base;
   return `${secaoCv('E se…', { id: 'v10-mais-ese' })}<section class="bloco-cv v12-ese" data-ese>
-    <p class="selo-sim">Simulação — nada aqui muda os seus dados</p>
+    <p class="selo-sim">Simulação: nada aqui muda os seus dados</p>
     <div class="v12-atalhos" role="group" aria-label="Perguntas prontas">
       <button type="button" data-ese-atalho="emprego">Trocar de emprego</button><button type="button" data-ese-atalho="ppr">E se não vier PPR?</button><button type="button" data-ese-atalho="aporte">Aportar R$ 500 a mais</button><button type="button" data-ese-atalho="limpar">Limpar</button>
     </div>
@@ -524,7 +521,6 @@ export function ligarV12(raiz, { motor, aoMudar } = {}) {
     const m = motor?.(), alvo = raiz.querySelector('[data-ese-resultado]');
     if (!alvo || !m) return;
     alvo.innerHTML = htmlResultadoESe(simularESe(m, estadoESe));
-    encaixarColunas(raiz);
   };
   const ler = el => {
     const k = el.dataset.eseCampo;

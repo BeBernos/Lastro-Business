@@ -1,15 +1,15 @@
 // v12.4 (18/12/2026) — o Detalhes de volta, melhor (pedido do Bruno: "sinto falta da aba Detalhes, mas tem de ser melhor").
 // O de antes (até a v12.2) era a cópia dos blocos do painel do Claude; este é feito pelo app, a partir dos dados, e só
-// tem o que não aparece nas abas. v12.7: nada de folha — cada aba (Mês, Patrimônio, Plano) tem a chave "Resumo ·
-// Detalhes" no topo, e o Detalhes mostra só os assuntos daquela aba, nos quadros da própria aba (Bruno: "tem que ser
+// tem o que não aparece nas abas. v12.7: nada de folha — o Patrimônio e o Plano têm a vista
+// Detalhes no título, que mostra só os assuntos daquela aba, nos quadros da própria aba (Bruno: "tem que ser
 // exatamente detalhes da aba que eu estou selecionando").
 // Funções puras JSON → objeto (testáveis em Node) e o desenho. Não importa do app.js nem do telas.js.
 import { brl, brl0, esc } from './graficos.js';
-import { blocoCv, colunasCv, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
+import { blocoCv, linhaCv, linkCv, listaCv, secaoCv, semRS } from './carvao.js';
+import { colunasRegua } from './regua.js';
 import { dolarMesAMes, rendaPassiva } from './indicadores.js';
 import { listaAtivos } from './investimentos.js';
 import { prazoResgate } from './liquidez.js';
-import { nomeCategoria } from './categorias.js';
 
 const centavos = v => Math.round(v * 100) / 100;
 const soma = l => l.reduce((s, v) => s + (Number(v) || 0), 0);
@@ -56,20 +56,6 @@ export function liquidezCarteira(cart) {
   return { grupos: lista, total: acumulado, ate2: centavos(ate2) };
 }
 
-// ---------- as faturas fechadas, mês a mês ----------
-// historicoItau: { mes: 'Outubro', valor, status, categorias: [{ cat, valor }] } — as últimas n fechadas.
-export function faturasMesAMes(dados, n = 8) {
-  const l = (dados?.historicoItau || []).filter(h => Number(h.valor) > 0 && (h.status || 'fechado') === 'fechado').slice(-n);
-  if (!l.length) return null;
-  const meses = l.map(h => ({
-    mes: String(h.mes || ''), valor: centavos(h.valor),
-    cats: (Array.isArray(h.categorias) ? h.categorias : []).filter(c => c.valor > 0).sort((a, b) => b.valor - a.valor).slice(0, 3),
-  }));
-  const media = centavos(soma(meses.map(x => x.valor)) / meses.length);
-  const maior = meses.reduce((a, b) => (b.valor > a.valor ? b : a));
-  return { meses, media, maior };
-}
-
 // ---------- a nota da carteira no fechamento de cada mês (score_historico da carteira) ----------
 // { 'AAAA-MM': { total, reserva (até 30), aderencia (até 40), disciplina (até 30), nota } }
 export function notaMesAMes(cart) {
@@ -91,32 +77,17 @@ export function aporteMesAMes(dados) {
 // ---------- os assuntos de cada aba ----------
 // { id, aba, titulo, num, sub, tom, frase, curto, completo, qtd }: `curto` é o que o quadro mostra; `completo`, o que
 // aparece no "Ver tudo" (no próprio quadro, sem folha); sem `completo`, o quadro já é tudo.
-export const ABAS_DETALHES = ['mes', 'carteira', 'analises'];
+export const ABAS_DETALHES = ['carteira', 'analises'];
 export function assuntosDetalhes(m, dados, cart) {
   const out = [];
   const tenta = f => { try { const a = f(); if (a) out.push(a); } catch (e) { console.warn('Detalhes:', e); } };
   const cab = (nome, resto) => `<p class="cv-resumo"><b>${esc(nome)}</b> · ${resto}</p>`;
 
-  tenta(() => { // as faturas fechadas, mês a mês
-    const f = faturasMesAMes(dados);
-    if (!f) return null;
-    const cols = f.meses.map(x => ({ rotulo: x.mes.slice(0, 3).toLowerCase(), valor: x.valor, destaque: x === f.maior, dica: `${x.mes}: ${brl(x.valor)}` }));
-    return {
-      id: 'det-faturas', aba: 'mes', titulo: 'Faturas mês a mês', num: brl(f.media), sub: `média de ${f.meses.length}`, qtd: f.meses.length,
-      frase: `A maior foi a de <b>${esc(f.maior.mes.toLowerCase())}</b>: ${esc(brl(f.maior.valor))}. Em "Ver tudo", o que mais pesou em cada uma.`,
-      curto: colunasCv(cols, { rotulo: 'Faturas fechadas, mês a mês' }),
-      completo: colunasCv(cols, { rotulo: 'Faturas fechadas, mês a mês' }) + listaCv([...f.meses].reverse().map(x => linhaCv({
-        titulo: x.mes, sub: esc(x.cats.map(c => `${nomeCategoria(c.cat)} ${brl(c.valor)}`).join(' · ')), valor: esc(brl(x.valor)),
-        valorSub: x.valor > f.media ? `${esc(brl(x.valor - f.media))} acima da média` : `${esc(brl(f.media - x.valor))} abaixo da média`,
-      }))),
-    };
-  });
-
   tenta(() => { // quanto vai dar para aportar, mês a mês
     const a = aporteMesAMes(dados);
     if (!a) return null;
     const zer = a.zerados.map(mesCurto);
-    const graf = colunasCv(a.meses.map(x => ({ rotulo: mesCurto(x.mes).slice(0, 3), valor: Math.max(0, x.sobraSegura), dica: `${mesCurto(x.mes)}: ${brl(x.sobraSegura)}` })), { rotulo: 'Quanto dá para aportar, mês a mês' });
+    const graf = colunasRegua({ itens: a.meses.map(x => ({ rotulo: mesCurto(x.mes).slice(0, 3), valor: Math.max(0, x.sobraSegura), dica: `${mesCurto(x.mes)}: ${brl(x.sobraSegura)}` })), rotulo: 'Quanto dá para aportar, mês a mês' });
     return {
       id: 'det-aporte', aba: 'analises', titulo: 'Quanto vai dar para aportar', num: brl0(a.total), sub: `em ${a.meses.length} ${a.meses.length === 1 ? 'mês' : 'meses'}`, qtd: a.meses.length,
       frase: `Somando os próximos ${a.meses.length} meses, dá para investir <b>${esc(brl0(a.total))}</b> sem deixar a conta abaixo da reserva${zer.length ? `. Em <b>${esc(zer.join(', '))}</b> não sobra nada` : ''}.`,
@@ -131,7 +102,7 @@ export function assuntosDetalhes(m, dados, cart) {
     const pts = notaMesAMes(cart);
     if (!pts) return null;
     const ult = pts[pts.length - 1], pri = pts[0];
-    const graf = colunasCv(pts.slice(-8).map(p => ({ rotulo: mesCurto(p.mes).slice(0, 3), valor: p.total, destaque: p === ult, dica: `${mesCurto(p.mes)}: ${n1(p.total)}` })), { formato: v => n1(v), rotulo: 'Nota da carteira, mês a mês' });
+    const graf = colunasRegua({ itens: pts.slice(-8).map(p => ({ rotulo: mesCurto(p.mes).slice(0, 3), valor: p.total, marcada: p === ult, dica: `${mesCurto(p.mes)}: ${n1(p.total)}` })), rotulo: 'Nota da carteira, mês a mês', formato: n1 });
     const dir = pts.length < 2 ? '' : ult.total > pri.total ? `Subiu de ${n1(pri.total)} em ${mesCurto(pri.mes)} para <b>${n1(ult.total)}</b> em ${mesCurto(ult.mes)}` : ult.total < pri.total ? `Caiu de ${n1(pri.total)} em ${mesCurto(pri.mes)} para <b>${n1(ult.total)}</b> em ${mesCurto(ult.mes)}` : `Ficou em <b>${n1(ult.total)}</b> desde ${mesCurto(pri.mes)}`;
     return {
       id: 'det-nota', aba: 'analises', titulo: 'Nota da carteira mês a mês', num: n1(ult.total), sub: 'de 100', qtd: pts.length,
@@ -151,7 +122,7 @@ export function assuntosDetalhes(m, dados, cart) {
     const mexeram = [...g.itens].sort((a, b) => Math.abs(b.ganho) - Math.abs(a.ganho)).slice(0, 4);
     return {
       id: 'det-ganhos', aba: 'carteira', titulo: 'Ganhos e perdas por ativo', num: sinal(g.total), sub: 'desde a compra', tom: g.total < 0 ? 'cai' : 'sobe', qtd: g.itens.length,
-      frase: `${g.itens.length} ativos com preço médio. Quem mais ajudou: <b>${esc(g.melhor.nome)}</b>${g.pior.ganho < 0 ? `. Quem mais pesou: <b>${esc(g.pior.nome)}</b>` : ''}.${g.itens.length > 4 ? ' Aqui só os que mais mexeram.' : ''}`,
+      frase: `${g.itens.length} ativos com preço médio, desde a compra. Quem mais ajudou: <b>${esc(g.melhor.nome)}</b>${g.pior.ganho < 0 ? `. Quem mais pesou: <b>${esc(g.pior.nome)}</b>` : ''}.${g.itens.length > 4 ? ' Aqui só os que mais mexeram.' : ''}`,
       curto: g.itens.length > 4 ? listaCv(mexeram.map(linha)) : '',
       completo: `${ganhos.length ? `${cab('Ganhando', esc(sinal(soma(ganhos.map(i => i.ganho)))))}${listaCv(ganhos.map(linha))}` : ''}${perdas.length ? `${cab('Perdendo', esc(sinal(soma(perdas.map(i => i.ganho)))))}${listaCv(perdas.map(linha))}` : ''}<p class="cv-nota">Fundos de renda fixa não têm preço médio e ficam de fora. Dividendos não entram: aqui é só o preço.</p>`,
     };
@@ -181,7 +152,7 @@ export function assuntosDetalhes(m, dados, cart) {
     return {
       id: 'det-dolar', aba: 'carteira', titulo: 'Em dólar mês a mês', num: `${f1(ult.pct)}%`, sub: d.alvo != null ? `meta ${d.alvo}%` : 'do patrimônio',
       frase: d.alvo != null ? `Hoje <b>${f1(ult.pct)}%</b> do patrimônio está em dólar. A meta é ${d.alvo}%${d.prazo ? ` até ${esc(mesCurto(d.prazo))}` : ''}.` : `Hoje <b>${f1(ult.pct)}%</b> do patrimônio está em dólar.`,
-      curto: colunasCv(pts.map(p => ({ rotulo: mesCurto(p.mes).slice(0, 3), valor: Math.round(p.pct * 10) / 10, destaque: p === ult, dica: `${mesCurto(p.mes)}: ${f1(p.pct)}% · ${brl(p.valor)}` })), { formato: v => `${n1(v)}%`, rotulo: 'Parte em dólar, mês a mês' }),
+      curto: colunasRegua({ itens: pts.map(p => ({ rotulo: mesCurto(p.mes).slice(0, 3), valor: Math.round(p.pct * 10) / 10, marcada: p === ult, dica: `${mesCurto(p.mes)}: ${f1(p.pct)}% · ${brl(p.valor)}` })), rotulo: 'Parte em dólar, mês a mês', formato: v => `${n1(v)}%` }),
       completo: '',
     };
   });
@@ -200,14 +171,7 @@ export function assuntosDetalhes(m, dados, cart) {
   return out;
 }
 
-// A chave do topo da aba: Resumo (a aba de sempre), Detalhes e, no Mês, o Cartão (v14.4). Rádios; o app.js guarda a escolha.
-export function chaveDetalhes(aba, vista, vistas = ['resumo', 'detalhes']) {
-  const op = (v, r) => `<label class="seg11-op"><input type="radio" name="det-${aba}" value="${v}"${v === vista ? ' checked' : ''}><span>${r}</span></label>`;
-  return `<div class="seg11 chave-det" role="radiogroup" aria-label="Ver a aba">${[['resumo', 'Resumo'], ['cartao', 'Cartão'], ['detalhes', 'Detalhes']].filter(([v]) => vistas.includes(v)).map(([v, r]) => op(v, r)).join('')}</div>`;
-}
-
-// Os assuntos de uma aba, nos quadros da aba (título + quadro, filhos diretos de .app-aba: o computador encaixa em 2
-// colunas). "Ver tudo" abre o resto no próprio quadro (data-abrir, estado.abertos).
+// Os assuntos de uma aba. "Ver tudo" abre o resto no próprio lugar (data-abrir, estado.abertos).
 export function htmlDetalhesDaAba(aba, assuntos, abertos = new Set()) {
   const meus = assuntos.filter(a => a.aba === aba);
   if (!meus.length) return `${secaoCv('Detalhes')}${blocoCv('<p class="cv-nota">Ainda não há dados para os detalhes desta aba.</p>')}`;
@@ -215,7 +179,7 @@ export function htmlDetalhesDaAba(aba, assuntos, abertos = new Set()) {
     if (!a.curto) a = { ...a, curto: a.completo, completo: '' }; // pouco item: o quadro já mostra tudo
     const aberto = !!a.completo && abertos.has(a.id);
     const link = !a.completo ? '' : aberto ? linkCv('Ver menos', `data-fechar="${a.id}"`) : linkCv(`Ver tudo${a.qtd ? ` (${a.qtd})` : ''}`, `data-abrir="${a.id}"`);
-    const num = `<span class="cv-nota num-det"><b${a.tom ? ` class="${a.tom}"` : ''}>${esc(a.num)}</b> ${esc(a.sub)}</span>`;
+    const num = `<span class="cv-nota num-det"><b${a.tom ? ` class="${a.tom}"` : ''}>${semRS(esc(a.num))}</b></span>`;
     return `${secaoCv(a.titulo, { id: `v10-${a.id}`, link: num })}${blocoCv(`<p class="cv-texto">${a.frase}</p>${aberto ? a.completo : a.curto}${link}`, 'det-cv')}`;
   }).join('');
 }

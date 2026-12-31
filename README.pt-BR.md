@@ -43,7 +43,7 @@ o app fecha as contas sozinho, e a IA revisa, confere o plano de investimentos e
     <td align="center" width="50%"><img src="docs/img/lancar.gif" width="300" alt="Lançando uma compra no cartão: o livre para gastar cai na hora"></td>
   </tr>
   <tr>
-    <td align="center"><b>As cinco abas</b><br><sub>Hoje → o porquê do número → Mês (calendário, linha, 12 meses) → Patrimônio (mapa por classe) → Plano (decisões) → Mais (ferramentas)</sub></td>
+    <td align="center"><b>As cinco abas</b><br><sub>Hoje → o porquê do número → Mês (conta e cartão) → Patrimônio (cada classe contra o alvo) → Plano (decisões) → Mais (ferramentas)</sub></td>
     <td align="center"><b>Lançar uma compra</b><br><sub>＋ → Cartão → valor e categoria → salvo. O "livre para gastar" cai de R$ 2.926 para R$ 2.871 na hora e depois vai, cifrado, para a família.</sub></td>
   </tr>
 </table>
@@ -55,11 +55,10 @@ o app fecha as contas sozinho, e a IA revisa, confere o plano de investimentos e
 - **Hoje** — um resumo do dia. O número grande é o que está *de verdade* livre para gastar até a fatura fechar (já
   separadas as contas e os aportes do plano), uma frase sobre o mês, até três coisas para fazer hoje, o ritmo do gasto livre
   contra a linha que fecha no limite e os próximos dias, com as contas vencidas primeiro.
-- **Mês** — conta e cartão juntos. Um calendário do saldo que avisa os dias de cheque especial antes de acontecerem (e
-  sugere mudar o vencimento da fatura quando é ele a causa), a linha do mês e os próximos 12 meses, o mês em três baldes
-  (fixo, livre, sobra) e filtros para as próximas contas (*paguei* num toque), a fatura, as categorias com orçamento que
-  avisa antes e todas as contas do mês.
-- **Patrimônio** — um mapa de onde está o dinheiro contra a alocação-alvo, o que mudou no mês em degraus (resgates, aportes,
+- **Mês** — conta e cartão juntos. O saldo dia a dia, que avisa os dias de cheque especial antes de acontecerem (e
+  sugere mudar o vencimento da fatura quando é ele a causa), o que ainda vem (*paguei* num toque), o que já passou e os
+  próximos 12 meses; e cada fatura, fechada, aberta ou futura, por dia, categoria ou loja.
+- **Patrimônio** — onde está o dinheiro, cada classe contra o alvo, o que mudou no mês em degraus (resgates, aportes,
   mercado), quanto a carteira vale *hoje* pelas cotações públicas, a projeção com marcos que você liga e desliga,
   dividendos, metas e o aviso do come-cotas.
 - **Plano** — a revisão do mês (poupança, patrimônio líquido, reserva em meses, uso do cartão, ritmo do gasto), para onde
@@ -121,7 +120,7 @@ pode ver dado financeiro**. Todo o resto sai dessas duas.
 | **Chave selada pela digital (WebAuthn PRF)** | Nada legível nos servidores — nem guardado no aparelho. |
 | **Avisos vazios** | O serviço de push nunca vê conteúdo; o celular decifra e escreve o texto. |
 | **Uma pergunta por tela** | Cinco abas, cada uma responde uma coisa; todo número abre uma gaveta com o porquê. |
-| **Um sistema visual, escrito** | "Meia-noite": azul-noite, coral só para atenção, fonte Manrope, escuro sempre, sem verde. Ver [DESIGN.md](DESIGN.md). |
+| **Um sistema visual, escrito** | "Régua": toda tela é um número, uma frase, um gráfico, até três fatos e as listas; sem quadros, uma cor de destaque, tamanhos e cores contados, e um teste que recusa o que sair da regra. Ver [DESIGN.md](DESIGN.md). |
 | **Quem usa manda** | Passado, presente e futuro editáveis; o incomum ganha um aviso, nunca uma trava. |
 
 Em detalhe: [docs/architecture.pt-BR.md](docs/architecture.pt-BR.md).
@@ -138,7 +137,7 @@ completo estão em [SECURITY.md](SECURITY.md).
 ## Destaques de engenharia
 
 - **Zero dependências.** ~20 mil linhas de JavaScript, CSS e HTML puros — incluindo um gerador de `.xlsx` feito à mão,
-  gráficos em SVG, um treemap e o envio de Web Push (VAPID/ES256).
+  gráficos em SVG e o envio de Web Push (VAPID/ES256).
 - **Sem servidor, no plano grátis.** Um app estático e um Worker do Cloudflare com um Durable Object (SQLite) para as
   inscrições de aviso, o cache de cotações e o servidor MCP. O GitHub é o banco de dados.
 - **Testado como produto.** 256 verificações de regressão em Playwright, 63 de ponta a ponta (quem cuida lança e publica,

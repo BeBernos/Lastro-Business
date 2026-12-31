@@ -6,6 +6,7 @@ import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirm
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau, podeTirar, tirarZerados } from './investimentos.js';
 import { ALCA, ligarOrdenar } from './ordenar.js';
+import { semRS } from './carvao.js';
 // v11.9: a ordem que o Bruno arrastou em Atualizar valores (só neste aparelho)
 // v11.25: a ordem publicada (ordemApp, igual em todos os aparelhos) vale antes da guardada neste aparelho
 export const lerOrdemItau = () => { const pub = estado?.dados?.ordemApp?.valores; if (Array.isArray(pub)) return pub; try { return JSON.parse(localStorage.getItem('lastro-ordem-itau') || '[]'); } catch { return []; } };
@@ -229,7 +230,7 @@ export const mesCurto = ym => { const [a, m] = ym.split('-').map(Number); return
 function htmlConhecidos(d, lista, id) {
   const meus = (d.valoresConhecidos || []).filter(v => v.lista === lista && v.id === id);
   return `<p class="rotulo espaco">Próximos meses</p>
-    ${meus.length ? `<ul class="recorrentes">${meus.map(v => `<li><button type="button" class="rec-linha" data-tirar-futuro="${esc(v.mes)}"><span class="rec-nome">${esc(mesCurto(v.mes))}<small>já conhecido · toque para tirar</small></span><b>${brlTexto(v.valor)}</b></button></li>`).join('')}</ul>` : ''}
+    ${meus.length ? `<ul class="recorrentes">${meus.map(v => `<li><button type="button" class="rec-linha" data-tirar-futuro="${esc(v.mes)}"><span class="rec-nome">${esc(mesCurto(v.mes))}<small>já conhecido · toque para tirar</small></span><b>${semRS(brlTexto(v.valor))}</b></button></li>`).join('')}</ul>` : ''}
     <button type="button" class="botao-sec" id="cFuturo">Já sei o valor de um mês que vem</button>`;
 }
 export function abrirValorFuturo(ref, mesEscolhido = null) {

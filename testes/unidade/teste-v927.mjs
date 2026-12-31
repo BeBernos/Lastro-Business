@@ -16,7 +16,7 @@ const nav = htmlNavV10('inicio', { lancar: true });
 const ordem = [...nav.matchAll(/data-aba="(\w+)"|id="appLancar"/g)].map(x => x[1] || '+').join(',');
 confere('barra: Hoje, Mês, Patrimônio, Plano, Mais e o ＋ na ponta (v12.1)', ordem === 'inicio,mes,carteira,analises,mais,+', ordem);
 confere('Mês é um destino (era o Caixa)', DESTINOS.some(d => d.aba === 'mes' && d.nome === 'Mês'));
-confere('o ⋯ (menu) está no topo', /id="appMenu"/.test(htmlTopoCarvao({ titulo: 'x', pilulas: [] })) && !nav.includes('appMenu'));
+confere('o ⋯ (menu) está no topo', /id="appMenu"/.test(htmlTopoCarvao({ titulo: 'x' })) && !nav.includes('appMenu'));
 
 console.log(`v9.27 ajustes do Bruno: ${ok} ok, ${falhas} falhas`);
 process.exitCode = falhas ? 1 : 0;

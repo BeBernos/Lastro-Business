@@ -43,7 +43,7 @@ the app closes the books on its own, and the AI reviews them, checks the investm
     <td align="center" width="50%"><img src="docs/img/lancar.gif" width="300" alt="Logging a card purchase: the free-to-spend number drops right away"></td>
   </tr>
   <tr>
-    <td align="center"><b>The five tabs</b><br><sub>Today → the why behind the number → Month (calendar, line, 12 months) → Net worth (map by asset class) → Plan (decisions) → More (tools)</sub></td>
+    <td align="center"><b>The five tabs</b><br><sub>Today → the why behind the number → Month (account and card) → Net worth (each class against its target) → Plan (decisions) → More (tools)</sub></td>
     <td align="center"><b>Logging a purchase</b><br><sub>＋ → Card → amount and category → saved. "Free to spend" drops from R$ 2,926 to R$ 2,871 on the spot, then syncs, encrypted, to the family.</sub></td>
   </tr>
 </table>
@@ -55,11 +55,10 @@ the app closes the books on its own, and the AI reviews them, checks the investm
 - **Today** — a morning briefing. The big number is what is *truly* free to spend until the card bill closes (after bills
   and the plan's investments are set aside), a one-line read of the month, up to three things to do today, the pace of
   discretionary spending against the line that ends at the limit, and the next days — overdue bills first.
-- **Month** — bank account and card together. A balance calendar that flags overdraft days before they happen (and suggests
-  moving the card's due date when that is the cause), a daily line and 12 months ahead, the month in three buckets (fixed,
-  free, surplus), and filters for upcoming bills (one-tap *paid*), the card bill, categories with budgets that warn early,
-  and every account entry.
-- **Net worth** — a treemap of where the money is against the target allocation, what changed this month as a waterfall
+- **Month** — bank account and card together. The balance day by day, which flags overdraft days before they happen (and
+  suggests moving the card's due date when that is the cause), what is still to come (one-tap *paid*), what has already gone
+  through and the next 12 months; and every card bill, past, open and future, by day, category or store.
+- **Net worth** — where the money is, each class against its target, what changed this month as a waterfall
   (redemptions, contributions, market), what the portfolio is worth *today* from live public quotes, the projection with
   milestones you can toggle, dividends, goals and the twice-a-year fund tax (*come-cotas*) reminder.
 - **Plan** — the monthly review (savings rate, net worth, months of reserve, card usage, spending pace), where the surplus
@@ -120,7 +119,7 @@ financial data**. Everything else follows from those two.
 | **Fingerprint-sealed key (WebAuthn PRF)** | Nothing readable on servers — or stored on the device. |
 | **Empty push notifications** | The push service never sees content; the phone decrypts and writes the text. |
 | **One question per screen** | Five tabs, each answering one thing; every number opens a drawer with the why. |
-| **One design system, written down** | "Meia-noite": night blue, coral only for attention, Manrope, dark only, no green. See [DESIGN.md](DESIGN.md). |
+| **One design system, written down** | "Régua": every screen is one number, one sentence, one chart, up to three facts, then lists; no boxes, a single accent colour, a fixed set of sizes and colours, and a test that rejects anything outside the rule. See [DESIGN.md](DESIGN.md). |
 | **The user is always in control** | Past, present and future are editable; unusual things get a warning, never a lock. |
 
 Deep dive: [docs/architecture.md](docs/architecture.md).
@@ -137,7 +136,7 @@ threat model are in [SECURITY.md](SECURITY.md).
 ## Engineering highlights
 
 - **Zero dependencies.** ~20,000 lines of plain JavaScript, CSS and HTML — including a hand-written `.xlsx` writer, SVG
-  charts, a treemap and a Web Push (VAPID/ES256) sender.
+  charts and a Web Push (VAPID/ES256) sender.
 - **Serverless on free tiers.** A static app plus one Cloudflare Worker with a Durable Object (SQLite) for push
   subscriptions, the quote cache and the MCP server. GitHub is the database.
 - **Tested like a product.** 256 Playwright regression checks, 63 end-to-end checks (the owner logs and publishes, the

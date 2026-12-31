@@ -2,6 +2,14 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.0.0': [
+    ['O app inteiro de cara nova', 'Saíram os quadros, e cada tela agora abre do mesmo jeito: um número grande, uma frase, um gráfico e três números de apoio. O resto vem em listas.', 'nova'],
+    ['Uma regra para tudo', 'Poucos tamanhos de letra, poucas cores e um lugar certo para cada coisa. A regra está escrita, e um teste recusa o que sair dela.', 'nova'],
+    ['Mês: Conta e Cartão', 'As duas vistas ficam no título. Na Conta, o calendário e a linha viraram um gráfico só, dia a dia: toque num dia para ver o que entra e o que sai. Toque na frase para ver os três baldes.', 'nova'],
+    ['Patrimônio com o alvo à vista', 'No lugar do mapa de blocos, uma barra por tipo de investimento, com um risco laranja no alvo da estratégia. Toque para ver os ativos.', 'nova'],
+    ['Hoje mais curto', 'O gasto do mês contra o ritmo da meta, o que há para fazer e os próximos dias. A faixa de quadros que dava para organizar virou três números que levam a cada aba.', 'melhoria'],
+    ['No computador', 'O número e o gráfico ficam parados à esquerda, e as listas rolam à direita.', 'melhoria'],
+  ],
   '14.4.0': [
     ['O Cartão tem lugar próprio', 'Em Mês, a chave do topo agora é Resumo, Cartão e Detalhes. Um toque e a fatura aparece, sem rolar a tela.', 'nova'],
     ['Todas as faturas em barras', 'As fechadas, a aberta e o que já está comprometido nas próximas, com a linha da meta. Toque num mês e a tela inteira passa a ser a dele, com a lista do que está dentro.', 'nova'],

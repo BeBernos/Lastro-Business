@@ -25,8 +25,9 @@ const R = '../../app/';
 const L = await import(R + 'lancamentos.js');
 const { sincronizar, listaAtivos } = await import(R + 'investimentos.js');
 const { rodarMotor } = await import(R + 'motor.js');
-const { htmlAba, seletorMes, telaDoMes, mesesDoSeletor } = await import(R + 'telas.js');
+const { htmlAba, telaDoMes, mesesDoSeletor } = await import(R + 'telas.js');
 const { numerosDoTopo, htmlTopoCarvao, opcoesDoMais } = await import(R + 'v10.js');
+const { cabecaDaTela } = await import(R + 'cabeca.js');
 const { agendaDeContas, contexto, proximasContas } = await import(R + 'resumo.js');
 const { errosNovos } = await import(R + 'parcial.js');
 const { acertarCaixa, cartaoDoMes } = await import(R + 'cartao.js');
@@ -89,14 +90,14 @@ function desenhar({ cf, cart }, hoje, onde) {
   const op = { github: true, hoje, carteira: cart, ligados: { itau: true, binance: true } };
   for (const aba of ['inicio', 'mes', 'carteira', 'analises', 'mais']) for (const abertos of [new Set(), new Set([`detalhes-${aba}`, 'contas-mes', 'retro', 'cortar', 'resumo-mes', 'conferir', 'fazer'])]) {
     let html = '';
-    try { html = htmlTopoCarvao(numerosDoTopo(aba, m, cf, cart, new Date())) + htmlAba(aba, m, cf, { ...op, abertos }); } catch (e) { confere(`a aba ${aba} desenha`, false, `${onde}: ${e.stack.split('\n').slice(0, 2).join(' ')}`); continue; }
+    try { html = htmlTopoCarvao(cabecaDaTela(aba, m, cf, cart, new Date(), { vista: abertos.size ? 'detalhes' : 'resumo', github: true })) + htmlAba(aba, m, cf, { ...op, abertos }); } catch (e) { confere(`a aba ${aba} desenha`, false, `${onde}: ${e.stack.split('\n').slice(0, 2).join(' ')}`); continue; }
     const ruim = html.replace(/<style[\s\S]*?<\/style>/g, '').match(RUIM);
     confere(`a aba ${aba} não mostra NaN/undefined`, !ruim, ruim && `${onde}: …${html.slice(Math.max(0, ruim.index - 90), ruim.index + 30).replace(/\s+/g, ' ')}`);
     confere(`a aba ${aba} não fica indisponível`, !/Não deu para montar/.test(html), onde);
   }
   for (const mes of [undefined, ...mesesDoSeletor(cf, m).slice(-14)]) {
-    const html = seletorMes(cf, m, mes) + (mes && mes !== cf.periodo ? telaDoMes(mes, m, cf, { github: true, hoje }) : '');
-    confere('o seletor de mês não mostra NaN/undefined', !RUIM.test(html), `${onde} ${mes}`);
+    const html = ['resumo', 'cartao'].map(vista => htmlTopoCarvao(cabecaDaTela('mes', m, cf, cart, new Date(), { vista, mesVer: mes && mes !== cf.periodo ? mes : null, github: true }))).join('') + (mes && mes !== cf.periodo ? telaDoMes(mes, m, cf, { github: true, hoje }) : '');
+    const ruim = html.match(RUIM); confere('o alto do Mês, em todo mês, não mostra NaN/undefined', !ruim, ruim && `${onde} ${mes}: …${html.slice(Math.max(0, ruim.index - 90), ruim.index + 30)}`);
   }
   // v14.4: o Cartão em toda fatura (fechada, aberta e futura), por dia, categoria e loja: nada quebrado, e a lista soma a fatura
   for (const f of faturasDoCartao(m, cf)) {
@@ -111,8 +112,7 @@ function desenhar({ cf, cart }, hoje, onde) {
   }
   confere('nenhum bloco some por erro', avisos.length === n0, `${onde}: ${avisos[n0]}`);
   // nada que já passou aparece como se fosse adiante
-  const topo = numerosDoTopo('mes', m, cf, cart, new Date()), menor = (topo.pilulas || []).map(p => (typeof p === 'string' ? p : p.texto)).join(' ').match(/no dia (\d+)/);
-  confere('"Menor saldo" nunca é de um dia que já passou', !menor || +menor[1] >= +hoje.slice(8), `${onde}: dia ${menor?.[1]}`);
+  const topo = numerosDoTopo('mes', m, cf, cart, new Date());
   confere('"Na conta hoje" é o mesmo do Conferir com o banco', cart || Math.abs(topo.valor - L.caixaHoje(cf, hoje)) < 0.005, `${onde}: ${topo.valor}`);
   const ag = agendaDeContas(m, cf, new Date(), { virada: true });
   confere('os dias do lembrete são de hoje em diante', ag.every(x => x.data >= hoje && /^\d{4}-\d{2}-\d{2}$/.test(x.data)), `${onde}: ${JSON.stringify(ag.find(x => x.data < hoje))}`);
