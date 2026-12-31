@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.1.0': [
+    ['Ícone nas cores novas', 'O mesmo anel e o mesmo pássaro, agora nas cores do app. No Android, o Chrome pede para você aceitar o ícone novo. No iPhone, a tela de início continua com o antigo, e o app funciona igual.', 'melhoria'],
+  ],
   '15.0.1': [
     ['Lançar não espera mais a internet', 'Quando um envio ficava sem resposta, o lançamento seguinte parava em "Lançando…" e só era salvo quando a internet voltava. Agora ele é salvo no celular em poucos segundos, e o envio para a família é refeito sozinho depois.', 'correcao'],
   ],
