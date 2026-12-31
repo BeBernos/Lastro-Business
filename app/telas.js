@@ -2,18 +2,19 @@
 // Funções puras: recebem os números e devolvem HTML. Cada seção é isolada — se faltar algum
 // dado nesta versão do painel, a seção simplesmente não aparece.
 
-import { brl, brl0, compacto, esc, icTom, linhas, svgIcone } from './graficos.js';
+import { brl, brl0, esc, icTom } from './graficos.js';
 import { contexto, mesDeHoje, proximasContas } from './resumo.js';
-import { numerosDoTopo } from './v10.js';
 import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
 import { linhasDoPadrao, padroesDoMes } from './padroes.js';
 import { maisCv, mostrarResumoNoHoje, ondeAplicar, planoSalario, resumoDoMes } from './v12.js';
-import { treemap, acoesCv, areaCv, blocoCv, carrosselCv, CHECK, colunasCv, cartaoCv, codigoAtivo, diaCv, linhaCv, linkCv, listaCv, secaoCv, variacaoCv } from './carvao.js';
+import { acoesCv, barrasAlvoCv, blocoCv, CHECK, diaCv, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
+import { colunasRegua, fatosCv, linhaRegua } from './regua.js';
 
 
 import { posicao, reserva } from './carteira.js';
+import { saudeCarteira } from './v10.js';
 import { categoriaDoItem } from './categorias.js';
-import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes } from './investimentos.js';
+import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes, valorPorFonte } from './investimentos.js';
 import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
 import { cobrancasEmDobro, resumoSemana, textoDobro } from './extrato.js';
 import { alocacaoVsAlvo } from './estrategia.js';
@@ -22,7 +23,7 @@ import { gatilhos, textoItem } from './ficha.js';
 import { PROPOSITOS, TEMAS_360, VEREDITOS } from './parcial.js';
 import { aLiquidar } from './liquidez.js';
 import { cartaoCv as cartaoDoMesCv, faturasDoCartao, mesesEntre } from './telaCartao.js';
-import { ABAS_DETALHES, assuntosDetalhes, chaveDetalhes, htmlDetalhesDaAba } from './detalhes.js';
+import { ABAS_DETALHES, assuntosDetalhes, htmlDetalhesDaAba } from './detalhes.js';
 
 import { pendentesDaVirada } from './virada.js';
 import { paraFazer } from './fazer.js';
@@ -45,8 +46,6 @@ export const ABAS = [
   { id: 'analises', nome: 'Análises', icone: '<path d="M12 3.5l2.3 5.2 5.2 2.3-5.2 2.3L12 18.5l-2.3-5.2L4.5 11l5.2-2.3z"/>' },
 ];
 
-const ICONE_IDEIA = '<path d="M9 18h6M10 21h4M8 14.5a5.5 5.5 0 1 1 8 0c-.9.9-1.4 1.7-1.4 2.7H9.4c0-1-.5-1.8-1.4-2.7z"/>';
-const svg = (d, cls = '') => svgIcone(d, cls);
 
 const secao = fn => {
   try {
@@ -98,84 +97,72 @@ export function variacaoAtivos(cart) {
   return lista.map(a => ({ ...a, pct: (a.valor || 0) / total, var: base ? base.var(a.chave, a.valor || 0) : null }));
 }
 
-// ---------- v7: Caixa › Contas — todas as contas do mês, editáveis no celular de quem publica ----------
+// ---------- Mês › Conta: tudo o que entra e sai do mês, editável no celular de quem publica ----------
 const ROTULO_RECEITA = Object.fromEntries(CATEGORIAS_RECEITA);
-
-function contasDoMes(dados, ctx, opcoes = {}, m = null) {
-  const gh = !!opcoes.github;
-  const linhas = [];
-  const add = (lista, it, grupo, sinal) => linhas.push({ lista, it, grupo, sinal });
-  (dados.receitas || []).forEach(it => add('receitas', it, tickerDividendo(it.descricao) ? 'inv' : 'entra', 1));
-  (dados.despesasFixas || []).forEach(it => add('despesasFixas', it, 'sai', -1));
-  // a fatura do cartão (var-itau) é paga no mês seguinte: fica na aba Cartão, não nas saídas deste mês
-  (dados.despesasVariaveis || []).filter(it => it.id !== 'var-itau' && !it.cicloSeguinte).forEach(it => add('despesasVariaveis', it, 'sai', -1));
-  (dados.obrigacoesCaixa || []).forEach(it => add('obrigacoesCaixa', it, 'sai', -1));
-  (dados.resgates || []).forEach(it => add('resgates', it, 'inv', 1));
-  (dados.ajustesCaixa || []).forEach(it => add('ajustesCaixa', it, it.categoria === 'investimento' ? 'inv' : it.valor >= 0 ? 'entra' : 'sai', Math.sign(it.valor) || 1));
-  const conf = it => it.status === 'confirmado';
-  const linhaConta = ({ lista, it, sinal }) => {
-    const v = sinal * Math.abs(it.valor);
-    const entrada = sinal > 0;
-    const pulado = it.puladoApp === dados.periodo; // v9.8.2: fora só deste mês
-    const estado = pulado ? 'fora deste mês · volta no próximo' : conf(it) ? (entrada ? 'recebido' : 'pago') : entrada ? 'a receber' : 'a pagar';
-    // dividendo: o nome já diz ("Dividendo HGLG11"); código cru do agente ganha maiúscula
-    const cat = lista === 'receitas' ? (tickerDividendo(it.descricao) ? '' : ROTULO_RECEITA[it.categoria] || (it.categoria ? it.categoria.charAt(0).toUpperCase() + it.categoria.slice(1) : ''))
-      : it.ativo ? nomeAtivo(it.ativo) : it.categoria ? categoriaDoItem(it) : '';
-    const dia = it.dia ? `<span class="conta-dia${it.dia === ctx.diaHoje && !ctx.mesPassou ? ' hoje' : ''}"><b>${pad(it.dia)}</b></span>` : '<span class="conta-dia"><b>—</b></span>';
-    const dentro = `${dia}<span class="rec-nome">${esc(nomeCurto(it.descricao))}<small><span class="${conf(it) || pulado ? '' : 'pendente'}">${estado}</span>${cat ? ` · ${esc(cat)}` : ''}${it.origem === 'app' || it.editadoApp ? ' · app' : ''}</small></span><b class="${entrada ? 'bom' : ''}">${pulado ? `<s>${brl(sinal * (it.valorBase || 0))}</s>` : `${entrada ? '+' : ''}${brl(v)}`}</b>`;
-    // v9.5: conta pendente ganha o "Paguei/Recebi" na própria linha (antes: abrir a conta para marcar)
-    const pagar = gh && !pulado && !conf(it) && ['receitas', 'despesasFixas', 'despesasVariaveis', 'obrigacoesCaixa'].includes(lista)
-      ? `<button type="button" class="conta-pagar" data-pagar="${esc(lista)}|${esc(it.id)}">${entrada ? 'Recebi' : 'Paguei'}</button>` : '';
-    return gh ? `<li${pagar ? ' class="com-acao"' : ''}><button type="button" class="rec-linha" data-conta="${esc(lista)}|${esc(it.id)}">${dentro}</button>${pagar}</li>` : `<li class="rec-linha">${dentro}</li>`;
-  };
-  const bloco = (grupo, titulo, vazio) => {
-    const l = linhas.filter(x => x.grupo === grupo).sort((a, b) => (a.it.dia ?? 99) - (b.it.dia ?? 99));
-    if (!l.length && !gh) return '';
-    const total = l.reduce((s, x) => s + x.sinal * Math.abs(x.it.valor), 0);
-    const feito = l.filter(x => conf(x.it)).reduce((s, x) => s + x.sinal * Math.abs(x.it.valor), 0);
-    const chave = `contas:${grupo}`;
-    const aberto = (opcoes.abertos || new Set()).has(chave);
-    const mostrar = aberto ? l : l.slice(0, 8);
-    return `<section class="cartao">
-      <div class="cartao-topo"><h2>${titulo}</h2><b class="${total > 0 ? 'bom' : ''}">${total > 0 ? '+' : ''}${brl(total)}</b></div>
-      <p class="cartao-sub">${l.length ? `${l.length} ${l.length === 1 ? 'item' : 'itens'} · ${grupo === 'sai' ? 'já pago' : grupo === 'entra' ? 'já recebido' : 'já feito'} ${brl(Math.abs(feito))}` : vazio}</p>
-      <ul class="recorrentes contas-mes">${mostrar.map(linhaConta).join('')}</ul>
-      ${l.length > mostrar.length ? `<button type="button" class="link" data-abrir="${chave}">Ver todos (${l.length})</button>` : ''}
-    </section>`;
-  };
-  // v7.7: Agenda e Contas mostram os mesmos itens — o que a agenda do painel tem e esta lista não tinha entra aqui
-  const mostrados = new Set(linhas.map(x => x.it));
-  const soAgenda = (m?.tl?.porDia || []).flatMap(p => p.eventos.map(e => ({ e, dia: p.dia, it: e.key ? dados[e.key]?.[e.idx] : null })))
-    .filter(({ e, it }) => Math.abs(e.valor) >= 0.5 && !mostrados.has(it) && it?.id !== 'var-itau');
-  const outros = soAgenda.length ? `<section class="cartao">
-      <div class="cartao-topo"><h2>Outros itens da agenda</h2></div>
-      <p class="cartao-sub">Aparecem na agenda do mês${soAgenda.some(x => !x.it || !LISTAS_CAIXA.includes(x.e.key)) ? '. Os sem botão o app calcula sozinho: para mudar, peça ao Claude' : ''}.</p>
-      <ul class="recorrentes contas-mes">${soAgenda.map(({ e, dia, it }) => {
-        const dentro = `<span class="conta-dia"><b>${pad(dia)}</b></span><span class="rec-nome">${esc(nomeCurto(e.desc))}<small>${it && LISTAS_CAIXA.includes(e.key) ? (e.status === 'confirmado' ? 'feito' : 'previsto') : 'calculado pelo app'}</small></span><b class="${e.valor > 0 ? 'bom' : ''}">${e.valor > 0 ? '+' : ''}${brl(e.valor)}</b>`;
-        return gh && it && LISTAS_CAIXA.includes(e.key) ? `<li><button type="button" class="rec-linha" data-conta="${esc(e.key)}|${esc(it.id)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
-      }).join('')}</ul>
-    </section>` : '';
-  return [botoesContas(ctx, gh, 'conta'), bloco('entra', 'Entradas', 'Nenhuma entrada.'), bloco('sai', 'Saídas', 'Nenhuma saída.'), bloco('inv', 'Investimentos e dividendos', 'Nenhum aporte, resgate ou dividendo este mês.'), outros].join('');
+const PAGAVEIS = ['receitas', 'despesasFixas', 'despesasVariaveis', 'obrigacoesCaixa'];
+const conf = it => it.status === 'confirmado';
+// Cada item das listas do caixa: { lista, it, grupo: 'entra' | 'sai' | 'inv', sinal }
+function itensDoMes(dados) {
+  const itens = [], add = (lista, grupo, sinal, filtro = () => true) => (dados[lista] || []).filter(filtro).forEach(it => itens.push({ lista, it, grupo: typeof grupo === 'function' ? grupo(it) : grupo, sinal: typeof sinal === 'function' ? sinal(it) : sinal }));
+  add('receitas', it => (tickerDividendo(it.descricao) ? 'inv' : 'entra'), 1);
+  add('despesasFixas', 'sai', -1);
+  // a fatura do cartão (var-itau) é paga no mês seguinte: fica na vista Cartão, não nas saídas deste mês
+  add('despesasVariaveis', 'sai', -1, it => it.id !== 'var-itau' && !it.cicloSeguinte);
+  add('obrigacoesCaixa', 'sai', -1);
+  add('resgates', 'inv', 1);
+  add('ajustesCaixa', it => (it.categoria === 'investimento' ? 'inv' : it.valor >= 0 ? 'entra' : 'sai'), it => Math.sign(it.valor) || 1);
+  return itens;
 }
-function botoesContas(ctx, gh, onde) {
-  if (!gh) return '';
-  // v8.5: na Agenda da interface nova, só os três botões, sem cartão nem texto
-  if (onde === 'agenda-v8') return `<nav class="acoes-rapidas" aria-label="Adicionar ao mês">
-      <button type="button" class="botao-sec" data-nova-conta="receita">+ Entrada</button>
-      <button type="button" class="botao-sec" data-nova-conta="despesa">+ A pagar</button>
-      <button type="button" class="botao-sec" data-investir="aporte">+ Investir</button>
-    </nav>`;
-  return `<section class="cartao contas-acoes">
-      <div class="cartao-topo"><h2>${onde === 'agenda' ? 'Mudou alguma coisa?' : 'Contas do mês'}</h2></div>
-      <p class="cartao-sub">${onde === 'agenda' ? 'Toque no nome de um item da agenda para editar valor, dia ou categoria, marcar como pago ou excluir.' : `Tudo o que entra e sai do caixa em ${MESES[ctx.mes - 1]}. Toque numa conta para editar, marcar como paga ou excluir.`}</p>
-      <div class="modelo-botoes">
-        <button type="button" class="botao-sec" data-nova-conta="receita">+ Entrada</button>
-        <button type="button" class="botao-sec" data-nova-conta="despesa">+ A pagar</button>
-        <button type="button" class="botao-sec" data-investir="aporte">+ Investir</button>
-      </div>
-    </section>`;
+function linhaConta({ lista, it, sinal }, dados, ctx, gh, vencida = false) {
+  const v = sinal * Math.abs(it.valor), entrada = sinal > 0, pulado = it.puladoApp === dados.periodo; // v9.8.2: fora só deste mês
+  const estado = pulado ? 'fora deste mês, volta no próximo' : conf(it) ? (entrada ? 'recebido' : 'pago') : vencida ? `<span class="cai">${entrada ? 'era para entrar' : 'venceu'} dia ${it.dia}</span>` : entrada ? 'a receber' : 'a pagar';
+  // dividendo: o nome já diz ("Dividendo HGLG11"); código cru do agente ganha maiúscula
+  const cat = lista === 'receitas' ? (tickerDividendo(it.descricao) ? '' : ROTULO_RECEITA[it.categoria] || (it.categoria ? maiuscula(it.categoria) : ''))
+    : it.ativo ? nomeAtivo(it.ativo) : it.categoria ? categoriaDoItem(it) : '';
+  return linhaCv({
+    icone: it.dia ? diaCv(it.dia, SEMANA[new Date(ctx.ano, ctx.mes - 1, it.dia).getDay()], it.dia === ctx.diaHoje && !ctx.mesPassou) : diaCvVazio, titulo: nomeCurto(it.descricao), sub: [estado, esc(cat)].filter(Boolean).join(' · '),
+    valor: pulado ? `<s>${esc(brl(sinal * (it.valorBase || 0)))}</s>` : `${entrada ? '+' : ''}${esc(brl(entrada ? v : Math.abs(v)))}`, attr: gh ? `data-conta="${esc(lista)}|${esc(it.id)}"` : '',
+    acao: gh && !pulado && !conf(it) && PAGAVEIS.includes(lista) ? { rotulo: entrada ? 'Recebi' : 'Paguei', attr: `data-pagar="${esc(lista)}|${esc(it.id)}"`, icone: CHECK } : null,
+  });
 }
+const diaCvVazio = '<span class="dia-cv"><b>–</b></span>';
+// Uma lista que mostra só o começo; "Ver tudo" abre o resto no lugar (data-abrir, estado.abertos)
+const cortada = (linhas, chave, o, cabem = 6) => { const todas = linhas.length <= cabem + 1 || o.abertos?.has(chave); return `${listaCv(todas ? linhas : linhas.slice(0, cabem))}${linhas.length > cabem + 1 ? linkCv(todas ? 'Ver menos' : `Ver tudo (${linhas.length})`, `data-${todas ? 'fechar' : 'abrir'}="${chave}"`) : ''}`; };
 
+function contasCv(m, dados, ctx, o) {
+  const gh = !!o.github, partes = [], itens = itensDoMes(dados);
+  let contas = [];
+  try { contas = proximasContas(m, dados, o.agora || new Date(), { vencidas: true }); } catch { /* sem agenda */ }
+  // o que ainda vem: as contas e o salário (proximasContas, com o dia já ajustado), mais as outras entradas ainda não confirmadas
+  const na = new Set(contas.map(x => x.item).filter(Boolean)), hoje = o.hoje || hojeBrasil();
+  const faltam = itens.filter(x => x.grupo !== 'inv' && !conf(x.it) && x.it.valor && x.it.puladoApp !== dados.periodo && !na.has(x.it.id));
+  const vem = [
+    ...contas.map(x => {
+      const dono = x.item && itens.find(i => i.lista === x.lista && i.it.id === x.item), pode = gh && x.item && PAGAVEIS.includes(x.lista);
+      return { data: x.data, html: linhaCv({
+        icone: diaCv(x.dia, SEMANA[new Date(`${x.data}T12:00:00`).getDay()], x.data === hoje), titulo: nomeCurto(x.desc), sub: x.vencida ? `<span class="cai">${x.valor > 0 ? 'era para entrar' : 'venceu'} ${ctx.mesPassou ? ddmm(x.data) : `dia ${x.dia}`}</span>` : [x.valor > 0 ? 'a receber' : 'a pagar', dono?.it.categoria && x.lista !== 'receitas' ? esc(categoriaDoItem(dono.it)) : ''].filter(Boolean).join(' · '),
+        valor: `${x.valor > 0 ? '+' : ''}${esc(brl(Math.abs(x.valor)))}`, attr: pode ? `data-conta="${esc(x.lista)}|${esc(x.item)}"` : '',
+        acao: pode ? { rotulo: x.valor > 0 ? 'Recebi' : 'Paguei', attr: `data-pagar="${esc(x.lista)}|${esc(x.item)}"`, icone: CHECK } : null,
+      }) };
+    }),
+    ...faltam.map(x => ({ data: `${dados.periodo}-${pad(x.it.dia || 99)}`, html: linhaConta(x, dados, ctx, gh, !ctx.mesPassou && x.it.dia < ctx.diaHoje) })),
+  ].sort((a, b) => a.data.localeCompare(b.data)).map(x => x.html);
+  // v13.1: o mês virou: as contas não somem até o fechamento. As que ficaram abertas têm o Paguei; as do mês novo já aparecem
+  const virou = ctx.mesPassou ? `<p class="cv-nota">${esc(maiuscula(MESES[ctx.mes - 1]))} ainda não foi fechado. As contas dele que ficaram abertas continuam aqui; as do mês novo ganham o Paguei quando ele abrir (Hoje).</p>` : '';
+  partes.push(secaoCv('Ainda vem', { id: 'v10-mes-agenda', contagem: vem.length || null, link: gh ? `<span>${linkCv('A pagar', 'data-nova-conta="despesa"')}${linkCv('Entrada', 'data-nova-conta="receita"')}</span>` : '' }),
+    virou, vem.length ? cortada(vem, 'contas-mes', o) : '<p class="cv-nota">Nada a pagar nem a receber até o fim do mês.</p>');
+  // o que já passou, o mais novo primeiro; o que ficou fora só deste mês fica aqui também
+  const passou = itens.filter(x => x.grupo !== 'inv' && (conf(x.it) || x.it.puladoApp === dados.periodo || !x.it.valor)).sort((a, b) => (b.it.dia ?? 0) - (a.it.dia ?? 0));
+  partes.push(secaoCv('Já passou', { id: 'v10-mes-contas', contagem: passou.length || null, link: linkCv('Extrato', 'data-extrato-abrir') }), passou.length ? cortada(passou.map(x => linhaConta(x, dados, ctx, gh)), 'contas:passou', o, 4) : '<p class="cv-nota">Nada confirmado ainda neste mês.</p>');
+  // v7.7: o que a agenda do motor tem e as listas não (o app calcula sozinho) entra junto dos investimentos
+  const mostrados = new Set(itens.map(x => x.it)), listados = new Set(contas.map(x => `${x.dia}|${x.desc}`));
+  const calculado = (m?.tl?.porDia || []).flatMap(p => p.eventos.map(e => ({ e, dia: p.dia, it: e.key ? dados[e.key]?.[e.idx] : null })))
+    .filter(({ e, dia, it }) => Math.abs(e.valor) >= 0.5 && !mostrados.has(it) && it?.id !== 'var-itau' && !listados.has(`${dia}|${e.desc}`));
+  const inv = [...itens.filter(x => x.grupo === 'inv').sort((a, b) => (a.it.dia ?? 99) - (b.it.dia ?? 99)).map(x => linhaConta(x, dados, ctx, gh)),
+    ...calculado.map(({ e, dia, it }) => { const meu = gh && it && LISTAS_CAIXA.includes(e.key); return linhaCv({ icone: diaCv(dia, SEMANA[new Date(ctx.ano, ctx.mes - 1, dia).getDay()]), titulo: nomeCurto(e.desc), sub: it && LISTAS_CAIXA.includes(e.key) ? (e.status === 'confirmado' ? 'feito' : 'previsto') : 'o app calcula sozinho; para mudar, peça ao Claude', valor: `${e.valor > 0 ? '+' : ''}${esc(brl(Math.abs(e.valor)))}`, attr: meu ? `data-conta="${esc(e.key)}|${esc(it.id)}"` : '' }); })];
+  if (inv.length || gh) partes.push(secaoCv('Investimentos e dividendos', { contagem: inv.length || null, link: gh ? linkCv('Investir', 'data-investir="aporte"') : '' }), inv.length ? cortada(inv, 'contas:inv', o, 3) : '<p class="cv-nota">Nenhum aporte, resgate ou dividendo neste mês.</p>');
+  return partes;
+}
 
 // ---------- as sub-abas de cada aba ----------
 export const SUBABAS = {
@@ -184,7 +171,6 @@ export const SUBABAS = {
   carteira: [['visao', 'Visão'], ['aloc', 'Alocação'], ['ativos', 'Ativos'], ['renda', 'Renda'], ['futuro', 'Evolução']],
   analises: [['saude', 'Saúde'], ['mercado', 'Mercado'], ['historico', 'Histórico'], ['conferir', 'Conferir']],
 };
-
 
 export function subPadrao(aba) {
   return SUBABAS[aba]?.[0][0] || '';
@@ -195,40 +181,10 @@ const rotuloMes = chave => {
   const [a, mm] = chave.split('-').map(Number);
   return { curto: MES3[mm - 1], longo: `${maiuscula(MESES[mm - 1])}/${String(a).slice(2)}` };
 };
-const valorMes = h => h.patrimonio_total ?? h.patrimonio_parcial
-  ?? Object.values(h.composicao || {}).reduce((s, c) => s + (c.valor || 0), 0);
 
 // Texto do agente com negrito: escapa tudo e devolve só o <b>
 const comNegrito = t => esc(String(t || '')).replace(/&lt;(\/?)b&gt;/g, '<$1b>');
 const sinal = v => (typeof v === 'number' ? `${v > 0 ? '+' : ''}${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%` : '—');
-
-// v10.0 (o Bruno: "o roteiro está muito confuso — tem que ficar claro o que eu tenho que fazer"): o que falta, agrupado
-// pelo dia (com quanto falta para ele), cada passo com o valor e o "Feito"; os feitos numa linha só que abre.
-export function roteiroCv(cart, podeMarcar = false, hoje = hojeBrasil()) {
-  const pa = cart.plano_acao;
-  if (!pa?.passos?.length) return null;
-  const ok = p => /conclu|decidid|cancel/i.test(p.status || '');
-  const abertos = pa.passos.filter(p => !ok(p)), prontos = pa.passos.filter(ok);
-  const dias = d => Math.round((Date.parse(`${d}T12:00:00`) - Date.parse(`${hoje}T12:00:00`)) / 864e5);
-  const quando = d => {
-    if (!/^\d{4}-\d{2}-\d{2}/.test(d || '')) return 'Sem data';
-    const n = dias(d.slice(0, 10)), dm = `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-    const sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(`${d.slice(0, 10)}T12:00:00`).getDay()];
-    return `${sem}, ${dm} · ${n < 0 ? `atrasado ${-n} ${-n === 1 ? 'dia' : 'dias'}` : n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `daqui a ${n} dias`}`;
-  };
-  const grupos = [...new Set(abertos.map(p => String(p.quando || '').slice(0, 10)))].sort((a, b) => (a || '9').localeCompare(b || '9'));
-  const linha = p => linhaCv({
-    icone: `<span class="passo-n-cv">${esc(p.n)}</span>`, titulo: String(p.titulo || '').replace(/^(seg|ter|qua|qui|sex|s[áa]b|dom)\w*\s+\d{1,2}\/\d{1,2}:\s*/i, ''),
-    sub: `${p.nota ? `<span class="passo-nota-cv">${comNegrito(p.nota)}</span>` : ''}${podeMarcar ? `<button type="button" class="link-cv suave" data-passo="${esc(p.n)}" data-como="cancelar">Não vou fazer</button>` : ''}`,
-    valor: Number(p.valor) > 0 ? esc(brl(p.valor)) : '',
-    acao: podeMarcar ? { rotulo: 'Feito', attr: `data-passo="${esc(p.n)}"`, icone: CHECK } : null,
-  });
-  return `<p class="cv-resumo"><b>${abertos.length ? `${abertos.length} a fazer` : 'Tudo feito'}</b> · ${prontos.length} ${prontos.length === 1 ? 'feito' : 'feitos'}${pa.atualizado_em ? ` · plano de ${esc(pa.atualizado_em.slice(8, 10))}/${esc(pa.atualizado_em.slice(5, 7))}` : ''}</p>
-    <i class="cv-barra"><i style="width:${Math.round((prontos.length / pa.passos.length) * 100)}%"></i></i>
-    ${grupos.map(g => `<p class="passo-dia-cv${g && dias(g) < 0 ? ' cai' : ''}">${esc(quando(g))}</p>${listaCv(abertos.filter(p => String(p.quando || '').slice(0, 10) === g).map(linha))}`).join('')}
-    ${prontos.length ? `<details class="feitos-cv"><summary>${prontos.length} ${prontos.length === 1 ? 'passo feito ou descartado' : 'passos feitos ou descartados'}</summary>${listaCv(prontos.map(p => linhaCv({ icone: `<span class="passo-n-cv feito">${/conclu/i.test(p.status || '') ? '✓' : '–'}</span>`, titulo: p.titulo, sub: esc(String(p.status || '').toLowerCase()), valor: Number(p.valor) > 0 ? esc(brl(p.valor)) : '' })))}</details>` : ''}`;
-}
-
 
 // ---------- estimativa "Hoje" (cotações ao vivo; cotacoes.js) ----------
 // Só aparece com cotação para pelo menos metade da carteira; o valor oficial continua sendo o do agente.
@@ -248,7 +204,7 @@ export const estimativaValida = est => !!est && est.cobertura >= COBERTURA_MINIM
 // num dia depois da posição gravada (no mesmo dia são dois números quase iguais) e com cotação para metade da carteira.
 function estimativaCv(est, o, cart, modelos) {
   if (String(posicao(cart).data).slice(0, 10) >= (o.hoje || hojeBrasil())) return '';
-  if (!estimativaValida(est)) return est?.faltaChaveB3 && o.github ? blocoCv('<p class="cv-nota">Para ver o valor de hoje pelas cotações, falta a chave gratuita da brapi no Cloudflare (passo a passo no README).</p>') : '';
+  if (!estimativaValida(est)) return est?.faltaChaveB3 && o.github ? linhaCv({ titulo: 'O valor de hoje pelas cotações', sub: 'falta a chave gratuita da brapi no Cloudflare (passo a passo no README)' }) : '';
   const base = baseMesAnterior(cart), noMes = base?.noMes(est.total);
   const v = noMes ? noMes.valor : est.variacao, ref = noMes ? noMes.base : est.oficial;
   const varItem = i => (base ? base.var(i.chave, i.hoje) : i.variacao);
@@ -256,8 +212,8 @@ function estimativaCv(est, o, cart, modelos) {
   modelos.push(detalheCv('det-estimativa', 'Quanto vale hoje', `<p class="cv-resumo"><b>${esc(brl(est.total))}</b> pelas cotações de ${esc(horaCotacao(est.cotadoEm))}</p>
     ${linhasDet(est.itens.map(i => [i.nome, esc(brl0(i.hoje)), `${esc(i.fonte)} · ${varItem(i) == null ? '—' : pctSinal(varItem(i))}`]))}
     <p class="cv-texto">Conta do app: valor oficial × variação de cada ativo desde ${ddmm(est.ref)}.${base ? ` As porcentagens comparam com o fechamento de ${mesCurto(base.mes)}, sem os aportes e resgates do mês.` : ''} B3 com até 30 min de atraso.${parcial} É uma estimativa — o número oficial é o do gestor de carteira.</p>`));
-  return blocoCv(listaCv([linhaCv({ titulo: 'Hoje, pelas cotações', sub: 'estimativa · toque para ver ativo por ativo', valor: `≈ ${esc(brl(est.total))}`,
-    valorSub: `<span class="${v < 0 ? 'cai' : 'sobe'}">${esc(brlSinal(v))} (${pctSinal(ref ? v / ref : 0)}) ${noMes ? 'no mês' : `desde ${ddmm(est.ref)}`}</span>`, attr: 'data-detalhe="det-estimativa"' })]));
+  return linhaCv({ titulo: 'Hoje, pelas cotações', sub: 'estimativa, ativo por ativo', valor: `≈ ${esc(brl(est.total))}`,
+    valorSub: `<span class="${v < 0 ? 'cai' : 'sobe'}">${esc(brlSinal(v))} (${pctSinal(ref ? v / ref : 0)}) ${noMes ? 'no mês' : `desde ${ddmm(est.ref)}`}</span>`, attr: 'data-detalhe="det-estimativa"' });
 }
 
 function semCarteira(opcoes) {
@@ -271,7 +227,6 @@ function semCarteira(opcoes) {
 }
 
 // v8.1: quanto do patrimônio investido tem exposição ao dólar e a meta (que o Claude revisa no modo PLANO)
-const pct1 = v => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 // ---------- v8.8: orçamento, renda passiva, dólar mês a mês, assinaturas, metas, imposto de renda ----------
 const pctBr = v => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
@@ -480,34 +435,11 @@ function hojeV10(m, dados, cart, ctx, opcoes) {
     let salario = null, resumoMes = null;
     try { salario = ctx.mesPassou ? null : planoSalario(m, dados); } catch { /* sem motor */ }
     try { const rm = resumoDoMes(m, dados, cart, ctx); resumoMes = mostrarResumoNoHoje(rm, dados, ctx) ? rm : null; } catch { /* sem meses fechados */ }
-    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: limiteDoCartao(dados), ctx, github: !!opcoes.github, relance: relanceHoje(m, dados, cart, opcoes.agora), organizar: !!opcoes.organizar, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes });
+    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: limiteDoCartao(dados), ctx, github: !!opcoes.github, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes });
   } catch (e) {
     console.warn('Hoje indisponível:', e);
     return blocoCv('<p class="cv-nota">Não deu para montar o Hoje com estes dados. O Mês, o Patrimônio e o Plano continuam abertos.</p>');
   }
-}
-
-// v11.8 (o Bruno: "o Hoje tem que ter o principal de cada aba"): o número de cima de cada aba, numa faixa só. São os
-// mesmos números (numerosDoTopo), para nunca haver dois valores diferentes para a mesma coisa.
-function relanceHoje(m, dados, cart, agora = new Date()) {
-  const txt = p => (typeof p === 'string' ? { texto: p, tom: '' } : { texto: `${p?.seta === 'cai' ? '▼ ' : p?.seta === 'sobe' ? '▲ ' : ''}${p?.texto || ''}`, tom: p?.tom || (p?.seta === 'cai' ? 'ruim' : '') });
-  const um = (aba, rotulo, escolher = ps => ps[0]) => {
-    try {
-      const t = numerosDoTopo(aba, m, dados, cart, agora);
-      const valor = t.valor != null ? brl(t.valor) : t.numeroTexto ? `${t.numeroTexto}${t.numeroSufixo || ''}` : null;
-      return valor == null ? null : { aba, rotulo, valor, ...txt(escolher(t.pilulas || [])) };
-    } catch { return null; }
-  };
-  const faixa = [
-    um('mes', 'Na conta'),
-    um('cartao', 'Cartão', () => { const proj = m?.c?.itauProjetado, lim = limiteDoCartao(dados); return Number.isFinite(proj) && proj > 0 ? { texto: `fecha em ${brl(proj)}`, tom: lim && proj > lim ? 'ruim' : '' } : null; }),
-    um('carteira', 'Investido', ps => ps.find(p => /a liquidar/.test(txt(p).texto)) || ps.find(p => / no mês/.test(txt(p).texto)) || ps[0]),
-    um('analises', 'Plano', ps => ps.find(p => /Próximo/.test(txt(p).texto)) || ps[0]),
-  ].filter(Boolean);
-  // v11.15: a ordem arrastada (Organizar); v11.25: a publicada (ordemApp, igual em todos os aparelhos) vale antes da deste aparelho
-  let ordem = dados?.ordemApp?.hoje; if (!Array.isArray(ordem)) try { ordem = JSON.parse(localStorage.getItem('lastro-ordem-relance') || '[]'); } catch { ordem = []; }
-  const pos = a => { const i = ordem.indexOf(a); return i < 0 ? 99 : i; };
-  return faixa.sort((a, b) => pos(a.aba) - pos(b.aba));
 }
 
 // v9.1: um cartão só, uma linha por assunto; tocar leva à tela de cada um
@@ -552,186 +484,34 @@ export function htmlAba(aba, m, dados, opcoes = {}) {
   const ctx = contexto(dados, opcoes.agora || new Date());
   if (aba === 'mais') return maisCv(m, dados, ctx, opcoes); // v12.0
   if (!TELAS_CV[aba]) return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
-  // v12.7: Mês, Patrimônio e Plano têm a chave "Resumo · Detalhes" no topo; o Detalhes é só daquela aba (detalhes.js)
-  if (!ABAS_DETALHES.includes(aba)) return TELAS_CV[aba](m, dados, ctx, opcoes);
-  // v14.4: no Mês a chave tem também o Cartão. Com outro mês escolhido (opcoes.mesVer) o Resumo e o Cartão mostram aquele mês
-  const assuntos = assuntosDetalhes(m, dados, opcoes.carteira).filter(a => a.aba === aba), mes = aba === 'mes';
-  if (!assuntos.length && !mes) return TELAS_CV[aba](m, dados, ctx, opcoes);
-  const vista = mes && opcoes.abertos?.has('cartao-mes') ? 'cartao' : assuntos.length && !opcoes.mesVer && opcoes.abertos?.has(`detalhes-${aba}`) ? 'detalhes' : 'resumo';
-  return chaveDetalhes(aba, vista, ['resumo', ...(mes ? ['cartao'] : []), ...(assuntos.length ? ['detalhes'] : [])])
-    + (vista === 'cartao' ? cartaoDoMesCv(m, dados, ctx, opcoes) : vista === 'detalhes' ? htmlDetalhesDaAba(aba, assuntos, opcoes.abertos)
-      : mes && opcoes.mesVer ? telaDoMes(opcoes.mesVer, m, dados, opcoes) : TELAS_CV[aba](m, dados, ctx, opcoes));
+  // as vistas da aba são o título dela (v10.js). Com outro mês escolhido (opcoes.mesVer), a Conta e o Cartão mostram aquele mês
+  if (aba === 'mes') return opcoes.abertos?.has('cartao-mes') ? cartaoDoMesCv(m, dados, ctx, opcoes) : opcoes.mesVer ? telaDoMes(opcoes.mesVer, m, dados, opcoes) : mesCv(m, dados, ctx, opcoes);
+  const assuntos = ABAS_DETALHES.includes(aba) && opcoes.abertos?.has(`detalhes-${aba}`) ? assuntosDetalhes(m, dados, opcoes.carteira).filter(a => a.aba === aba) : [];
+  return assuntos.length ? htmlDetalhesDaAba(aba, assuntos, opcoes.abertos) : TELAS_CV[aba](m, dados, ctx, opcoes);
 }
 
- // o bloco "steps" do painel, trocado por roteiroCarteira
-
-// ---------- v9.26: o redesenho "Carteira de cartões" (escolhido pelo Bruno em 15/11/2026; .impeccable/surfaces) ----------
-// Cada tela da interface nova é desenhada do zero com os componentes de carvao.js — o que importa vira um cartão que se
-// desliza (o que encaixa acende em brasa: ligarCarrosseis) e tocar abre a folha do item; os blocos do painel do Claude
-// saem da frente e ficam em "Tudo do painel" (LEITURAS_V10, a leitura de antes), no fim de cada tela. As âncoras
-// v10-aba-sub continuam: os links "aba/sub" rolam até a seção certa.
-const DIAS_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const semanaDe = iso => DIAS_SEM[new Date(`${iso}T12:00:00`).getDay()];
-const tomTile = tom => `<span class="ic-tile tom-${tom}">${tom === 'ideia' ? svg(ICONE_IDEIA) : icTom(tom)}</span>`;
-const tile = d => `<span class="ic-tile">${svg(d)}</span>`;
-const PAGAVEIS = ['receitas', 'despesasFixas', 'despesasVariaveis', 'obrigacoesCaixa'];
-// A folha de detalhe de um cartão (só leitura, serve à Rafael também): o conteúdo vai num <template> ao lado do
-// cartão e o toque (data-detalhe) abre ele numa folha. Quem publica continua com as folhas que gravam onde já existiam.
+// A gaveta de um item (só leitura, serve à Rafael também): o conteúdo vai num <template> ao lado da linha e o toque
+// (data-detalhe) abre ele numa folha. Quem publica continua com as folhas que gravam onde já existiam.
 const detalheCv = (id, titulo, corpo) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2>${corpo}</template>`;
 const linhasDet = pares => listaCv(pares.filter(Boolean).map(([t, v, sub = '']) => linhaCv({ titulo: t, valor: v, sub })));
+const iconeTom = tom => `<span class="ic-tom tom-${tom}">${icTom(tom)}</span>`;
+const pct1v = v => `${String(Math.round(v * 10) / 10).replace('.', ',')}%`;
+const TOM_VEREDITO = { promissor: 'bom', cautela: 'atencao', ruim: 'ruim' }, ROTULO_VEREDITO = { promissor: 'Promissor', cautela: 'Cautela', ruim: 'Ruim' };
 const tomMercado = u => ({ alta: 'ruim', media: 'atencao', média: 'atencao' }[String(u || '').toLowerCase()] || 'bom');
 const ROTULO_MERCADO = { ruim: 'Agir', atencao: 'Acompanhar', bom: 'Tranquilo' };
 const RESULTADO_ATIVO = { bem: 'Foi bem', mal: 'Foi mal', neutro: 'Neutro' };
-const TOM_VEREDITO = { promissor: 'bom', cautela: 'atencao', ruim: 'ruim' }, ROTULO_VEREDITO = { promissor: 'Promissor', cautela: 'Cautela', ruim: 'Ruim' };
 const ORDEM_TOM = { ruim: 0, atencao: 1, bom: 2 };
 
-function investimentosCv(m, dados, ctx, o) {
-  const cart = o.carteira, gh = !!o.github;
-  if (!cart) return `<span id="v10-carteira-visao"></span>${semCarteira(o)}`;
-  const partes = ['<span id="v10-carteira-visao"></span>'], modelos = [];
-  const aloc = alocacaoVsAlvo(cart);
-  const merc = cart.analise_mercado?.ativos || [];
-  // 1. seus ativos: os cartões; "Ver todos" troca o carrossel pela grade inteira
-  const ativos = variacaoAtivos(cart).filter(a => a.valor > 0).sort((a, b) => b.valor - a.valor);
-  if (ativos.length) {
-    const todos = (o.abertos || new Set()).has('cv:ativos');
-    const cartao = (a, i) => {
-      const cod = codigoAtivo(a.nome), id = `det-ativo-${i}`;
-      if (!gh) {
-        const cl = aloc?.linhas.find(l => l.classe === a.classe);
-        const mk = merc.find(x => codigoAtivo(x.n) === cod);
-        modelos.push(detalheCv(id, a.nome, `${linhasDet([
-          ['Valor', esc(brl(a.valor))],
-          a.var != null ? ['Variação no mês', `${a.var < 0 ? '−' : '+'}${pct1(Math.abs(a.var * 100))}`] : null,
-          ['Peso na carteira', pct1(a.pct * 100)],
-          cl ? [cl.nome, `${pct1(cl.pct)}`, `alvo ${pct1(cl.alvo)} para a classe`] : null,
-        ])}${mk ? `<p class="cv-resumo">${chip(tomMercado(mk.urgencia), ROTULO_MERCADO[tomMercado(mk.urgencia)])}</p><p class="cv-texto">${comNegrito(mk.acao || '')}</p>` : ''}`));
-      }
-      // v9.30 (o Bruno: no "Ver todos" só o primeiro ficava em brasa): na grade, todos acesos, um tom quente por classe
-      return cartaoCv({
-        codigo: cod, nome: a.nome, valor: esc(brl(a.valor)), destaque: !todos && i === 0, classe: todos ? `aceso classe-${String(a.classe || 'outro').replace(/[^a-z_]/g, '')}` : '',
-        rodape: `${valorVelho(cart, a.chave) ? `<span class="cai">${valorVelho(cart, a.chave)}</span>` : variacaoCv(a.var, `${pct1(Math.abs((a.var || 0) * 100))} no mês`)}<span>${pct1(a.pct * 100)} da carteira</span>`,
-        attr: gh ? `data-ativo-abrir="${esc(a.chave)}"` : `data-detalhe="${id}"`,
-      });
-    };
-    partes.push(secaoCv('Seus ativos', { id: 'v10-carteira-ativos', contagem: ativos.length, link: ativos.length > 2 ? (todos ? linkCv('Ver menos', 'data-fechar="cv:ativos"') : linkCv('Ver todos', 'data-abrir="cv:ativos"')) : '' }),
-      todos ? `<div class="grade-cv">${ativos.map(cartao).join('')}</div>` : carrosselCv(ativos.map(cartao), 'Seus ativos'));
-  }
-  // 3. o próximo passo, em destaque; o resto do que pede ação numa lista curta
-  let fazer = [];
-  try { fazer = linhasDoHoje(m, dados, cart, ctx, o).filter(l => (/^carteira/.test(l.ir || '') || l.attr === 'data-levar-claude') && (l.tom !== 'info' || l.acao)); } catch { /* sem linhas */ }
-  const destino = l => l.attr || `data-ir-aba="${esc(l.ir || 'carteira')}"`;
-  if (fazer.length) {
-    const [p1] = fazer; // o resto do que pede ação já está nas faixas do Hoje
-    // o botão é o da própria linha; sem ele, "Investir" quando a linha é o aporte do mês; sem nenhum, a seta (leva ao assunto)
-    const acao1 = gh ? p1.acao || (/aporte/i.test(p1.texto) ? { rotulo: 'Investir', attr: 'data-aporte-plano' } : null) : null;
-    partes.push(`<div class="passo-cv tom-${p1.tom}"><button type="button" class="passo-txt" ${destino(p1)}>${tomTile(p1.tom)}<span><b>${esc(p1.texto)}</b><small>próximo passo</small></span>${acao1 ? '' : svg('<path d="m9 6 6 6-6 6"/>', 'li-seta')}</button>${acao1 ? `<button type="button" class="li-acao principal" ${acao1.attr}>${esc(acao1.rotulo)}</button>` : ''}</div>`);
-  }
-  // 3b. v10.0 (áudio do Bruno, 18/11): a projeção de cada ativo, ao lado da do total. Quem calcula é o Claude no
-  // fechamento (`projecao_ativos`, contrato em projeto.txt) — o app só mostra; sem o campo, nada aparece.
-  const pj = cart.projecao_ativos;
-  const proj = (pj?.ativos || []).filter(a => a?.ativo && Array.isArray(a.anos) && a.anos.length);
-  if (proj.length) {
-    const fim = a => a.anos[a.anos.length - 1];
-    const anoFim = Math.max(...proj.map(a => Number(fim(a).ano) || 0));
-    const total = proj.reduce((s, a) => s + (Number(fim(a).valor) || 0), 0);
-    const pct = v => `${String(Math.round(Number(v) * 10) / 10).replace('.', ',')}% a.a.`;
-    modelos.push(detalheCv('det-proj-total', `Carteira em ${anoFim}`, `<p class="cv-resumo"><b>${esc(brl(total))}</b> somando a projeção de cada ativo, sem aportes novos</p>${linhasDet(proj.map(a => [a.nome || nomeAtivo(a.ativo), esc(brl(fim(a).valor)), Number.isFinite(Number(a.taxa_anual)) ? pct(a.taxa_anual) : '']))}<p class="cv-nota">Projeção do Claude${pj.atualizado_em ? ` de ${esc(ddmm(pj.atualizado_em))}` : ''}. É uma estimativa com as premissas de cada ativo, não uma promessa.</p>`));
-    const cards = [cartaoCv({ codigo: 'TOTAL', nome: 'Carteira toda', valor: esc(brl(total)), destaque: true, attr: 'data-detalhe="det-proj-total"', rodape: `<span>em ${anoFim} · sem aportes novos</span>` })];
-    proj.forEach((a, i) => {
-      modelos.push(detalheCv(`det-proj-${i}`, a.nome || nomeAtivo(a.ativo), `${a.premissa ? `<p class="cv-texto">${esc(a.premissa)}</p>` : ''}${linhasDet(a.anos.map(x => [String(x.ano), esc(brl(x.valor))]))}`));
-      cards.push(cartaoCv({ codigo: codigoAtivo(a.nome || nomeAtivo(a.ativo)), nome: a.nome || nomeAtivo(a.ativo), valor: esc(brl(fim(a).valor)), attr: `data-detalhe="det-proj-${i}"`,
-        rodape: `<span>em ${esc(fim(a).ano)}${Number.isFinite(Number(a.taxa_anual)) ? ` · ${pct(a.taxa_anual)}` : ''}</span>` }));
-    });
-    partes.push(secaoCv('Projeção de cada ativo', { contagem: proj.length }), carrosselCv(cards, 'Projeção de cada ativo'));
-  }
-  // 4. v12.6: as metas moram só no Plano (Metas, junto da reserva e do dólar); aqui era a mesma lista
-  // 5. movimentar (quem publica): uma fileira de ícones (os documentos para o Claude foram para Configurações › Suporte, v12.6)
-  if (gh) {
-    const acao = (rot, attr, d) => `<button type="button" ${attr}><span class="ic-tile">${svg(d)}</span>${rot}</button>`;
-    partes.push(`<div class="acoes-ic-cv">${[
-      acao('Aporte', 'data-investir="aporte"', '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/>'),
-      acao('Resgate', 'data-investir="resgate"', '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>'),
-      acao('Dividendo', 'data-investir="dividendo"', '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 1.9 0 2.6 5 1.4 5 4 0 1.1-1.1 1.9-2.5 1.9-1.2 0-2.2-.5-2.7-1.4M12 6.8v1.5M12 15.7v1.5"/>'),
-      acao('Valores', 'data-investir="valores"', '<path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/>'),
-    ].join('')}</div>`);
-  }
-  partes.push(...modelos); // a data da posição está no topo
-  return partes.join('');
-}
-
-// v11.1: as contas daqui em diante (com Paguei/Recebi), os botões de lançar e o extrato — do Caixa e do Mês
-function contasCv(m, dados, ctx, o) {
-  const gh = !!o.github, partes = [];
-  // contas e entradas daqui em diante (o salário a entrar fica junto, separado no total)
-  let contas = [];
-  try { contas = proximasContas(m, dados, new Date(), { vencidas: true }); } catch { /* sem agenda */ }
-  const hoje = o.hoje || hojeBrasil();
-  const aPagar = contas.filter(x => x.valor < 0).reduce((s, x) => s - x.valor, 0);
-  const aEntrar = contas.filter(x => x.valor > 0).reduce((s, x) => s + x.valor, 0);
-  partes.push(secaoCv(aEntrar ? 'Contas e entradas' : 'Contas a pagar', { id: 'v10-mes-agenda', contagem: contas.length || null, link: linkCv('O mês inteiro', 'data-extrato-abrir') }));
-  const todas = o.abertos?.has('contas-mes');
-  // v13.1: o mês virou: as contas não somem até o fechamento. As que ficaram abertas têm o Paguei; as do mês novo já aparecem
-  const virou = ctx.mesPassou ? `<p class="cv-nota">${esc(maiuscula(MESES[ctx.mes - 1]))} ainda não foi fechado. As contas dele que ficaram abertas continuam aqui; as do mês novo ganham o Paguei quando ele abrir (Hoje).</p>` : '';
-  const quando = x => (ctx.mesPassou ? ddmm(x.data) : `dia ${x.dia}`);
-  partes.push(blocoCv(contas.length
-      ? `${virou}<p class="cv-resumo"><b>${esc(brl(aPagar))}</b> a pagar${aEntrar ? ` · <b class="sobe">${esc(brl(aEntrar))}</b> a entrar` : ''} até o fim do mês</p>${listaCv(contas.slice(0, todas ? contas.length : 5).map(x => {
-        const pode = gh && x.item && PAGAVEIS.includes(x.lista);
-        return linhaCv({
-          icone: diaCv(x.dia, semanaDe(x.data), x.data === hoje), titulo: nomeCurto(x.desc), sub: x.vencida ? `<span class="cai">${x.valor > 0 ? 'era para entrar' : 'venceu'} ${quando(x)}</span>` : x.valor > 0 ? 'a receber' : 'a pagar',
-          valor: `${x.valor > 0 ? '+' : ''}${esc(brl(Math.abs(x.valor)))}`, attr: pode ? `data-conta="${esc(x.lista)}|${esc(x.item)}"` : '',
-          acao: pode ? { rotulo: x.valor > 0 ? 'Recebi' : 'Paguei', attr: `data-pagar="${esc(x.lista)}|${esc(x.item)}"`, icone: CHECK } : null,
-        });
-      }))}${contas.length > 5 && !todas ? linkCv(`Ver todas (${contas.length})`, 'data-abrir="contas-mes"') : ''}`
-      : `${virou}<p class="cv-nota">Nada a pagar até o fim do mês.</p>`));
-  if (gh) partes.push(acoesCv([{ rotulo: '+ Entrada', attr: 'data-nova-conta="receita"' }, { rotulo: '+ A pagar', attr: 'data-nova-conta="despesa"' }, { rotulo: '+ Investir', attr: 'data-investir="aporte"' }]));
-  partes.push(blocoCv(listaCv([linhaCv({ icone: tile('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'), titulo: 'Extrato do mês', sub: 'Busque em tudo: contas, cartão e investimentos', attr: 'data-extrato-abrir' })]), 'compacto'));
-  return partes;
-}
-
-// próximos 12 meses: um cartão por mês com a sobra; tocar abre o que entra e o que sai (as gavetas vão em `modelos`)
-function mesesCv(m, modelos) {
-  const partes = [];
-  const meses = m.p12?.meses?.length ? resumoMeses(m.p12.meses) : [];
-  if (meses.length) {
-    const media = meses.reduce((s, x) => s + x.sobra, 0) / meses.length;
-    partes.push(secaoCv('Próximos 12 meses', { id: 'v10-mes-meses' }),
-      `<p class="cv-resumo fora">Sobra média <b class="${media < 0 ? 'cai' : ''}">${esc(brl(media))}</b> por mês</p>`,
-      carrosselCv(meses.map((x, i) => {
-        modelos.push(detalheCv(`det-mes-${i}`, x.label, `${linhasDet([['Entra', esc(brl(x.entra))], ['Sai', esc(brl(-x.sai))], ['Sobra do mês', esc(brl(x.sobra))], ['Começar o mês com', esc(brl(x.colchao)), 'a conta desce antes do salário'], x.vermelho ? ['Vermelho no dia', String(x.minDia)] : null])}${x.fora?.length ? `<p class="cv-nota">Fora do comum: ${x.fora.map(e => esc(nomeCurto(e.desc))).join(', ')}.</p>` : ''}`));
-        return cartaoCv({
-          codigo: x.label, destaque: i === 0, classe: `mes${x.sobra < 0 ? ' negativo' : ''}`, attr: `data-detalhe="det-mes-${i}"`,
-          valor: `${x.sobra > 0 ? '+' : ''}${esc(brl(x.sobra))}`,
-          rodape: `<span>começar com ${esc(brl(x.colchao))}</span>${x.vermelho ? `<span class="cai">vermelho no dia ${x.minDia}</span>` : ''}`,
-        });
-      }), 'Próximos 12 meses'));
-  }
-  return partes;
-}
-
-// ---------- v11.1 (Repaginação 360, Meia-noite): o Mês — Caixa e Cartão juntos ----------
-// Em cima, o aviso do cheque especial (descasamento); depois a vista (Calendário, Linha, 12 meses), os três baldes do
-// mês e os filtros (Próximos e Conta). Vista e filtro são rádios (o CSS mostra o painel escolhido, sem
-// JS); a escolha fica em o.mesSel para sobreviver ao redesenho (app.js guarda no change). As peças de antes entram como
-// estão: as contas com Paguei/Recebi, a tela do Cartão inteira (faturas, compras com edição, recorrentes), os 12 meses.
-const k1 = v => `${v < 0 ? '−' : ''}${(Math.abs(v) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: Math.abs(v) < 10000 ? 1 : 0 })}k`;
-function calendarioCv({ tl }, ctx, modelos) {
-  const ini = new Date(ctx.ano, ctx.mes - 1, 1).getDay();
-  const dias = tl.porDia.map(p => {
-    const evs = (p.eventos || []).filter(e => Math.abs(e.valor) >= 50);
-    const pontos = [evs.some(e => e.valor > 0) && 'sobe', evs.some(e => e.valor <= -500 || /fatura/i.test(e.desc)) && 'cai'].filter(Boolean);
-    const cls = [!ctx.mesPassou && p.dia < ctx.diaHoje && 'passou', !ctx.mesPassou && p.dia === ctx.diaHoje && 'hoje', p.saldo < 0 && 'neg'].filter(Boolean).join(' ');
-    if (evs.length) modelos.push(detalheCv(`det-cal-${p.dia}`, `Dia ${p.dia} · saldo ${brl(p.saldo)}`, linhasDet(evs.map(e => [nomeCurto(e.desc), `${e.valor > 0 ? '+' : '−'}${esc(brl(Math.abs(e.valor)))}`, e.status === 'confirmado' ? (e.valor > 0 ? 'recebido' : 'pago') : '']))));
-    return `<button type="button" class="cal11-dia ${cls}"${evs.length ? ` data-detalhe="det-cal-${p.dia}"` : ' tabindex="-1"'} aria-label="Dia ${p.dia}, saldo ${esc(brl(p.saldo))}${evs.length ? `, ${evs.length} movimentos` : ''}">
-      <b>${p.dia}</b><span class="cal11-pts">${pontos.map(t => `<i class="${t}"></i>`).join('')}</span><small>${k1(p.saldo)}</small></button>`;
-  });
-  return `<div class="cal11" role="grid" aria-label="O mês dia a dia">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(d => `<span class="cal11-sem">${d}</span>`).join('')}${'<span></span>'.repeat(ini)}${dias.join('')}</div>
-    <p class="cal11-leg"><span><i class="sobe"></i>entra dinheiro</span><span><i class="cai"></i>conta grande ou fatura</span><span><i class="neg"></i>no negativo</span><span>toque num dia com ponto</span></p>`;
-}
+// ---------- o Mês › Conta (v11.1; em listas desde a v15.0) ----------
+// No alto (cabeca.js): o saldo dia a dia, e tocar num dia abre a gaveta dele (det-cal-N, feita aqui). Embaixo: o aviso do cheque
+// especial, o que ainda vem, o que já passou, os investimentos, os 12 meses, o que o app notou e as conferências.
 function mesCv(m, dados, ctx, o) {
-  const c = m.c || {}, modelos = [], partes = ['<span id="v10-mes-geral"></span>'], sel = o.mesSel || {};
-  const radio = (nome, valor, rotulo, padrao) => `<label class="seg11-op"><input type="radio" name="${nome}" value="${valor}"${(sel[nome] || padrao) === valor ? ' checked' : ''}><span>${rotulo}</span></label>`;
-  // 1. o cheque especial (o bancário): dias no negativo e, se a culpa é do vencimento da fatura, a sugestão
+  const c = m.c || {}, modelos = [], partes = ['<span id="v10-mes-geral"></span>'];
+  for (const p of m.tl?.porDia || []) {
+    const evs = (p.eventos || []).filter(e => Math.abs(e.valor) >= 1);
+    if (evs.length) modelos.push(detalheCv(`det-cal-${p.dia}`, `Dia ${p.dia}: saldo ${brl(p.saldo)}`, linhasDet(evs.map(e => [nomeCurto(e.desc), `${e.valor > 0 ? '+' : '−'}${esc(brl(Math.abs(e.valor)))}`, e.status === 'confirmado' ? (e.valor > 0 ? 'recebido' : 'pago') : e.valor > 0 ? 'a receber' : 'a pagar']))));
+  }
+  // o cheque especial (o bancário): dias no negativo e, se a culpa é do vencimento da fatura, a sugestão
   let d = null;
   try { d = ctx.mesPassou ? null : descasamento(m, dados); } catch { /* sem agenda */ }
   if (d) {
@@ -739,154 +519,126 @@ function mesCv(m, dados, ctx, o) {
     const faixa = d.dias.length > 1 ? `nos dias ${d.dias[0]} a ${d.dias[d.dias.length - 1]}` : `no dia ${d.dias[0]}`;
     modelos.push(detalheCv('det-venc', 'A conta no negativo', `${linhasDet([['Dias no negativo', d.dias.join(', ')], ['Pior saldo', esc(brl(d.pior.saldo)), `dia ${d.pior.dia}`], d.venc ? ['A fatura vence', `dia ${d.venc}`] : null, d.volta ? ['A conta volta ao positivo', `dia ${d.volta}`] : null])}
       <p class="cv-texto">${d.sugestao ? `A fatura vence antes de o dinheiro entrar. Pedir ao Itaú para mudar o vencimento para o <b>dia ${d.sugestao}</b> tira a conta do negativo todo mês.` : 'Deixe a reserva de liquidez diária pronta para cobrir esses dias.'} No cheque especial o banco cobra juros e IOF por dia.</p>`));
-    partes.push(`<button type="button" class="aviso11" data-detalhe="det-venc"><span><b>A conta ${passou ? 'ficou' : 'fica'} no negativo ${faixa}</b><small>${d.sugestao ? `a fatura vence dia ${d.venc} e o dinheiro só entra dia ${d.volta} — ${passou ? 'vai se repetir no mês que vem' : 'cheque especial cobra juros e IOF'}` : `pior saldo ${esc(brl(d.pior.saldo))} no dia ${d.pior.dia}`}</small></span><em>Como evitar</em></button>`);
+    partes.push(listaCv([linhaCv({ icone: iconeTom(passou ? 'atencao' : 'ruim'), titulo: `A conta ${passou ? 'ficou' : 'fica'} no negativo ${faixa}`, sub: d.sugestao ? `a fatura vence dia ${d.venc} e o dinheiro só entra dia ${d.volta}: ${passou ? 'vai se repetir no mês que vem' : 'cheque especial cobra juros e IOF'}` : `pior saldo ${esc(brl(d.pior.saldo))} no dia ${d.pior.dia}`, attr: 'data-detalhe="det-venc"' })]));
   }
-  // 2. a vista do mês
-  const curva = secao(() => curvaCv(m, ctx));
-  const meses = mesesCv(m, modelos);
-  partes.push(`<section class="mes11-vista"><div class="seg11" role="radiogroup" aria-label="Ver o mês">${radio('mes-vista', 'cal', 'Calendário', 'cal')}${radio('mes-vista', 'linha', 'Linha', 'cal')}${meses.length ? radio('mes-vista', 'meses', '12 meses', 'cal') : ''}</div>
-    <div class="mv11 mv11-cal">${secao(() => calendarioCv(m, ctx, modelos))}</div>
-    <div class="mv11 mv11-linha">${curva ? blocoCv(`${curva}${o.github ? acoesCv([{ rotulo: 'Conferir com o saldo do banco', attr: 'data-conferir-banco' }]) : ''}`) : ''}</div>
-    <div class="mv11 mv11-meses">${meses.join('')}</div></section>`);
-  // 3. o mês em três baldes (Monarch): fixo, livre e a sobra (a taxa de poupança)
-  const rec = c.receitas || 0, fixo = (c.fixas || 0) + (c.comprometido || 0), livre = c.gastoLivre || 0, sobra = c.saldoProj ?? c.saldo ?? 0;
-  if (rec > 0) {
-    const pc = v => `${Math.max(1, Math.min(100, Math.round((Math.abs(v) / rec) * 100)))}%`;
-    partes.push(secaoCv('O mês em três baldes', { link: `<span class="cv-nota">${esc(brl(rec))} entraram</span>` }), `<div class="baldes11">
-      <div><span><b>Fixo</b><b class="num">${esc(brl(fixo))}</b></span><i class="tr11"><i style="width:${pc(fixo)}"></i></i><small>contas fixas ${esc(brl(c.fixas || 0))} + o que o cartão já tem comprometido ${esc(brl(c.comprometido || 0))}</small></div>
-      <div><span><b>Livre</b><b class="num">${esc(brl(livre))}</b></span><i class="tr11"><i class="livre" style="width:${pc(livre)}"></i></i><small>o gasto do dia a dia no cartão${c.itauDia ? ` até o dia ${c.itauDia}` : ''}</small></div>
-      <div><span><b>Sobra</b><b class="num ${sobra < 0 ? 'cai' : 'sobe'}">${esc(brl(sobra))} · ${esc(pct1v((sobra / rec) * 100))}</b></span><i class="tr11"><i class="${sobra < 0 ? 'neg' : 'sobra'}" style="width:${pc(sobra)}"></i></i><small>projetada — é a taxa de poupança do mês</small></div></div>`);
+  // o mês em três baldes (Monarch): fixo, livre e a sobra (a taxa de poupança) — abre na frase do alto
+  const rec = c.receitas || 0, sobra = c.saldoProj ?? c.saldo ?? 0;
+  if (rec > 0) modelos.push(detalheCv('det-baldes', `Entraram ${brl(rec)} no mês`, linhasDet([
+    ['Fixo', esc(brl((c.fixas || 0) + (c.comprometido || 0))), `contas fixas ${esc(brl(c.fixas || 0))} e o que o cartão já tem comprometido, ${esc(brl(c.comprometido || 0))}`],
+    ['Livre', esc(brl(c.gastoLivre || 0)), `o gasto do dia a dia no cartão${c.itauDia ? ` até o dia ${c.itauDia}` : ''}`],
+    ['Sobra', `<span class="${sobra < 0 ? 'cai' : ''}">${esc(brl(sobra))}</span>`, `projetada: ${esc(pct1v((sobra / rec) * 100))} do que entrou, a taxa de poupança do mês`]])));
+  partes.push(...contasCv(m, dados, ctx, o));
+  // os próximos 12 meses: a sobra de cada um; tocar abre o que entra e o que sai
+  const meses = m.p12?.meses?.length ? resumoMeses(m.p12.meses) : [];
+  if (meses.length) {
+    const media = meses.reduce((s, x) => s + x.sobra, 0) / meses.length;
+    partes.push(secaoCv('Os próximos 12 meses', { id: 'v10-mes-meses', link: `<span class="cv-nota">média ${esc(brl0(media))}</span>` }), cortada(meses.map((x, i) => {
+      modelos.push(detalheCv(`det-mes-${i}`, x.label, `${linhasDet([['Entra', esc(brl(x.entra))], ['Sai', esc(brl(-x.sai))], ['Sobra do mês', esc(brl(x.sobra))], ['Começar o mês com', esc(brl(x.colchao)), 'a conta desce antes do salário'], x.vermelho ? ['Vermelho no dia', String(x.minDia)] : null])}${x.fora?.length ? `<p class="cv-nota">Fora do comum: ${x.fora.map(e => esc(nomeCurto(e.desc))).join(', ')}.</p>` : ''}`));
+      return linhaCv({ titulo: x.label, sub: x.vermelho ? `<span class="cai">vermelho no dia ${x.minDia}</span>` : `começar com ${esc(brl(x.colchao))}`, valor: `<span class="${x.sobra < 0 ? 'cai' : ''}">${x.sobra > 0 ? '+' : ''}${esc(brl(x.sobra))}</span>`, attr: `data-detalhe="det-mes-${i}"` });
+    }), 'meses-12', o, 3));
   }
-  // 3b. v11.30 (pedido do Bruno): o que o app notou comparando com o histórico (padroes.js); tocar abre mês a mês
+  // v11.30 (pedido do Bruno): o que o app notou comparando com o histórico (padroes.js); tocar abre mês a mês
   let pads = [];
   try { pads = padroesDoMes(dados, ctx); } catch { /* sem histórico */ }
-  if (pads.length) {
-    const todos = o.abertos?.has('padroes-mes'), vis = todos ? pads : pads.slice(0, 4);
-    partes.push(secaoCv('O app notou', { id: 'v10-mes-padroes', contagem: pads.length }), blocoCv(`${listaCv(vis.map((p, i) => {
-      modelos.push(detalheCv(`det-pad-${i}`, p.titulo, `${linhasDet(linhasDoPadrao(p).map(([n, v, nota]) => [n, esc(v), esc(nota)]))}<p class="cv-texto">${esc(p.texto)}.</p>`));
-      return linhaCv({ icone: tomTile(p.tom), titulo: p.titulo, sub: esc(p.texto), attr: `data-detalhe="det-pad-${i}"` });
-    }))}${pads.length > 4 && !todos ? linkCv(`Ver todos (${pads.length})`, 'data-abrir="padroes-mes"') : ''}<p class="cv-legenda">comparando com os seus meses fechados · atualiza sozinho</p>`));
-  }
-  // 4. os filtros: Próximos (contas com Paguei) e Conta. O Cartão e as Categorias viraram a vista Cartão (v14.4)
-  partes.push(`<section class="mes11-filtros"><div class="chips11" role="radiogroup" aria-label="Mostrar">${radio('mes-filtro', 'prox', 'Próximos', 'prox')}${radio('mes-filtro', 'conta', 'Conta', 'prox')}</div>
-    <div class="mf11 mf11-prox">${contasCv(m, dados, ctx, o).join('')}</div>
-    <div class="mf11 mf11-conta"><span id="v10-mes-contas"></span>${secao(() => contasDoMes(dados, ctx, o, m))}</div></section>`);
+  if (pads.length) partes.push(secaoCv('O app notou', { id: 'v10-mes-padroes', contagem: pads.length }), cortada(pads.map((p, i) => {
+    modelos.push(detalheCv(`det-pad-${i}`, p.titulo, `${linhasDet(linhasDoPadrao(p).map(([n, v, nota]) => [n, esc(v), esc(nota)]))}<p class="cv-texto">${esc(p.texto)}.</p>`));
+    return linhaCv({ titulo: p.titulo, sub: esc(p.texto), attr: `data-detalhe="det-pad-${i}"` });
+  }), 'padroes-mes', o, 3));
+  if (o.github) partes.push(acoesCv([{ rotulo: 'Conferir com o saldo do banco', attr: 'data-conferir-banco' }]));
   partes.push(...modelos);
   return partes.join('');
 }
 
-// ---------- v11.2 (Repaginação 360, Meia-noite): o Patrimônio ----------
-// O mapa (cada classe do tamanho do que vale, acima ou abaixo do alvo; tocar abre a gaveta com os ativos dela), o que
-// mudou no mês em degraus, o futuro com o marco do 13º/PPR (liga e desliga, sem JS), a renda e o aviso do come-cotas. O
-// resto da Carteira de antes (seus ativos, próximo passo, projeção de cada ativo, metas, movimentar) vem logo depois.
-const pct1v = v => `${String(Math.round(v * 10) / 10).replace('.', ',')}%`;
+// ---------- o Patrimônio (v11.2; em listas desde a v15.0) ----------
+// No alto (cabeca.js): o investido nos últimos 12 meses e os fatos, que abrem as gavetas feitas aqui (o que mudou no mês, a renda e
+// para onde vai). Embaixo: o que fazer, onde está o dinheiro contra o alvo, seus ativos, a liquidar e a carteira contra o CDI.
 function patrimonioCv(m, dados, ctx, o) {
-  const cart = o.carteira;
-  if (!cart) return investimentosCv(m, dados, ctx, o);
-  const partes = [], modelos = [], gh = !!o.github; // a âncora v10-carteira-visao vem do investimentosCv
-  // 0. v11.6 (pedido do Bruno): quanto a carteira vale hoje pelas cotações (o topo é o valor da última atualização)
-  const est = secao(() => estimativaCv(o.estimativa, o, cart, modelos));
-  if (est) partes.push(est);
-  // 0b. v11.7 (pedido do Bruno: seguir a ordem do banco): compra que ainda não liquidou e resgate que ainda não caiu na conta
-  const liq = secao(() => {
+  const cart = o.carteira, gh = !!o.github, topo = '<span id="v10-carteira-visao"></span><span id="v10-carteira-renda"></span><span id="v10-carteira-futuro"></span>';
+  if (!cart) return topo + semCarteira(o);
+  const partes = [topo], modelos = [], merc = cart.analise_mercado?.ativos || [];
+  // o próximo passo da carteira e o valor de hoje pelas cotações
+  let fazer = [];
+  try { fazer = linhasDoHoje(m, dados, cart, ctx, o).filter(l => (/^carteira/.test(l.ir || '') || l.attr === 'data-levar-claude') && (l.tom !== 'info' || l.acao)); } catch { /* sem linhas */ }
+  const [p1] = fazer, acao1 = gh && p1 ? p1.acao || (/aporte/i.test(p1.texto) ? { rotulo: 'Investir', attr: 'data-aporte-plano' } : null) : null;
+  const cc = comeCotas(o.hoje || hojeBrasil(), cart);
+  if (cc) modelos.push(detalheCv('det-comecotas', `Come-cotas em ${cc.data.slice(8, 10)}/${cc.data.slice(5, 7)}`, '<p class="cv-texto">No último dia útil de maio e de novembro esses fundos adiantam o IR: o valor líquido cai um pouco. É imposto, não perda.</p>'));
+  const agora = [
+    p1 && linhaCv({ titulo: p1.texto, sub: 'próximo passo', attr: acao1 ? '' : p1.attr || (/^carteira/.test(p1.ir || '') ? '' : `data-ir-aba="${esc(p1.ir)}"`), acao: acao1 ? { ...acao1, principal: true } : null }),
+    secao(() => estimativaCv(o.estimativa, o, cart, modelos)),
+    cc && linhaCv({ titulo: `Come-cotas nos ${cc.fundos} fundos de renda fixa`, sub: `em ${cc.data.slice(8, 10)}/${cc.data.slice(5, 7)}: é imposto, não perda`, attr: 'data-detalhe="det-comecotas"' }),
+  ].filter(Boolean);
+  if (agora.length) partes.push(listaCv(agora));
+  if (gh) partes.push(acoesCv([{ rotulo: 'Aporte', attr: 'data-investir="aporte"' }, { rotulo: 'Resgate', attr: 'data-investir="resgate"' }, { rotulo: 'Dividendo', attr: 'data-investir="dividendo"' }, { rotulo: 'Valores', attr: 'data-investir="valores"' }]));
+  // onde está o dinheiro: cada classe contra o alvo; tocar abre os ativos dela
+  let aloc = null;
+  try { aloc = alocacaoVsAlvo(cart); } catch { /* carteira sem estratégia */ }
+  const ativos = variacaoAtivos(cart).filter(a => a.valor > 0).sort((a, b) => b.valor - a.valor), sub = a => [a.var != null ? `${a.var < 0 ? '−' : '+'}${pct1v(Math.abs(a.var * 100))} no mês` : '', valorVelho(cart, a.chave)].filter(Boolean).join(' · ');
+  if (aloc?.linhas?.length) {
+    const linhas = aloc.linhas.filter(l => l.atual > 0 || l.alvo > 0).sort((a, b) => b.atual - a.atual), lugares = valorPorFonte(cart), saude = saudeCarteira(aloc, reserva(cart));
+    partes.push(secaoCv('Onde está o dinheiro', { id: 'v10-carteira-aloc', link: gh ? linkCv('Revisar estratégia', 'data-revisar-estrategia') : '' }), barrasAlvoCv(linhas.map((l, i) => {
+      const d = l.pct - l.alvo, perto = Math.abs(d) < 0.5, doTipo = ativos.filter(a => a.classe === l.classe);
+      modelos.push(detalheCv(`det-classe-${i}`, l.nome, `${linhasDet([['Vale', esc(brl(l.atual))], ['Agora × alvo', `${pct1v(l.pct)} × ${pct1v(l.alvo)}`], [l.falta > 0 ? 'Falta para o alvo' : 'Acima do alvo', esc(brl(Math.abs(l.falta)))]])}
+        ${doTipo.length ? `<h3 class="detalhe-sub">${doTipo.length} ${doTipo.length === 1 ? 'ativo' : 'ativos'}</h3>${linhasDet(doTipo.map(a => [a.nome, esc(brl(a.valor)), sub(a)]))}` : ''}
+        <p class="cv-texto">${perto ? 'No alvo: segue só o que o plano manda.' : d > 0 ? 'Acima do alvo: o dinheiro novo vai para o que falta, sem vender nada.' : 'Abaixo do alvo: entra na frente na ordem dos aportes.'}${l.tese ? ` ${esc(l.tese)}` : ''}</p>`));
+      return { rotulo: l.nome, valor: brl0(l.atual), direita: pct1v(l.pct), atual: l.pct, alvo: l.alvo, detalhe: `det-classe-${i}` };
+    })), `<p class="cv-nota">${{ Saudável: 'Carteira saudável', Atenção: 'Carteira pede atenção' }[saude.estado] || saude.estado}: ${saude.fiel}% fiel ao alvo da estratégia, o risco laranja.${lugares ? ` ${lugares.map(f => `${esc(f.nome)} ${esc(brl0(f.valor))}`).join(', ')}.` : ''}</p>`);
+  }
+  if (ativos.length) partes.push(secaoCv('Seus ativos', { id: 'v10-carteira-ativos', contagem: ativos.length, link: gh ? linkCv('Pesquisar', 'data-pesquisar=""') : '' }), cortada(ativos.map((a, i) => {
+    if (!gh) {
+      const cl = aloc?.linhas.find(l => l.classe === a.classe), mk = merc.find(x => String(x.n || '').toLowerCase() === a.nome.toLowerCase());
+      modelos.push(detalheCv(`det-ativo-${i}`, a.nome, `${linhasDet([['Valor', esc(brl(a.valor))], a.var != null ? ['Variação no mês', `${a.var < 0 ? '−' : '+'}${pct1v(Math.abs(a.var * 100))}`] : null, ['Peso na carteira', pct1v(a.pct * 100)], cl ? [cl.nome, pct1v(cl.pct), `alvo ${pct1v(cl.alvo)} para a classe`] : null])}
+        ${mk ? `<p class="cv-texto"><b>${ROTULO_MERCADO[tomMercado(mk.urgencia)]}:</b> ${comNegrito(mk.acao || '')}</p>` : ''}`));
+    }
+    return linhaCv({ titulo: a.nome, sub: esc([sub(a), `${pct1v(a.pct * 100)} da carteira`].filter(Boolean).join(' · ')), valor: esc(brl(a.valor)), attr: gh ? `data-ativo-abrir="${esc(a.chave)}"` : `data-detalhe="det-ativo-${i}"` });
+  }), 'cv:ativos', o, 5));
+  // v11.7 (pedido do Bruno: seguir a ordem do banco): compra que ainda não liquidou e resgate que ainda não caiu na conta
+  partes.push(secao(() => {
     const a = o.hoje && aLiquidar(dados, cart, listaAtivos(cart), o.hoje);
     if (!a) return '';
     const nota = [a.aporte ? 'As compras já contam no patrimônio daqui; o banco só mostra depois de liquidar.' : '', a.resgate ? 'O resgate já saiu da carteira e entra no caixa no dia do crédito.' : ''].filter(Boolean).join(' ');
-    return secaoCv('A liquidar', { contagem: a.itens.length }) + blocoCv(`<ul class="linhas">${a.itens.map(i => linha(`${esc(i.nome)} <small class="suave">${i.tipo === 'aporte' ? 'compra · entra no banco' : 'resgate · cai na conta'} ${i.ate.slice(8, 10)}/${i.ate.slice(5, 7)}</small>`, esc(brl(i.valor)))).join('')}</ul><p class="cv-legenda">${nota}</p>`);
-  });
-  if (liq) partes.push(liq);
-  // 1. o mapa
-  let aloc = null;
-  try { aloc = alocacaoVsAlvo(cart); } catch { /* carteira sem estratégia */ }
-  if (aloc?.linhas?.length) {
-    const ativos = variacaoAtivos(cart).filter(a => a.valor > 0);
-    const linhas = aloc.linhas.filter(l => l.atual > 0).sort((a, b) => b.atual - a.atual);
-    const W = 358, H = 280, caixas = treemap(linhas.map(l => ({ v: l.atual })), W, H);
-    const tiles = linhas.map((l, i) => {
-      const r = caixas[i], d = l.pct - l.alvo, perto = Math.abs(d) < 0.5, pequeno = r.w < 86 || r.h < 64;
-      const doTipo = ativos.filter(a => a.classe === l.classe).sort((a, b) => b.valor - a.valor);
-      modelos.push(detalheCv(`det-classe-${i}`, l.nome, `${linhasDet([['Vale', esc(brl(l.atual))], ['Agora × alvo', `${pct1v(l.pct)} × ${pct1v(l.alvo)}`], [l.falta > 0 ? 'Falta para o alvo' : 'Acima do alvo', esc(brl(Math.abs(l.falta)))]])}
-        ${doTipo.length ? `<p class="detalhe-sub">${doTipo.length} ${doTipo.length === 1 ? 'ativo' : 'ativos'}</p>${linhasDet(doTipo.map(a => [a.nome, esc(brl(a.valor)), [a.var != null ? `${a.var < 0 ? '−' : '+'}${pct1v(Math.abs(a.var * 100))} no mês` : '', valorVelho(cart, a.chave)].filter(Boolean).join(' · ')]))}` : ''}
-        <p class="cv-texto">${perto ? 'No alvo: segue só o que o plano manda.' : d > 0 ? 'Acima do alvo: o dinheiro novo vai para o que falta, sem vender nada.' : 'Abaixo do alvo: entra na frente na ordem dos aportes.'}${l.tese ? ` ${esc(l.tese)}` : ''}</p>`));
-      const nota = perto ? 'no alvo' : `${d > 0 ? '+' : '−'}${String(Math.abs(Math.round(d * 10) / 10)).replace('.', ',')} ${d > 0 ? 'acima' : 'do alvo'}`;
-      return `<button type="button" class="tm11 tm11-${i % 7} ${d > 0.5 ? 'acima' : d < -0.5 ? 'abaixo' : ''}" style="left:${(r.x / W * 100).toFixed(2)}%;top:${(r.y / H * 100).toFixed(2)}%;width:${(r.w / W * 100).toFixed(2)}%;height:${(r.h / H * 100).toFixed(2)}%" data-detalhe="det-classe-${i}" aria-label="${esc(l.nome)}: ${pct1v(l.pct)}, alvo ${pct1v(l.alvo)}">
-        ${r.w < 58 || r.h < 46 ? '' : pequeno ? `<b class="num">${pct1v(l.pct)}</b><small>${esc(l.nome.split(' ')[0])}</small>` : `<span>${esc(l.nome)}</span><b class="num">${pct1v(l.pct)}</b><small>${nota}</small>`}</button>`;
-    }).join('');
-    partes.push(secaoCv('Onde está o dinheiro', { id: 'v10-carteira-aloc' }),
-      `<div class="mapa11">${tiles}</div><ul class="mapa11-lista">${linhas.map((l, i) => `<li><button type="button" data-detalhe="det-classe-${i}"><i class="tm11-${i % 7}"></i><span>${esc(l.nome)}</span><b class="num">${pct1v(l.pct)}</b><small class="num">${esc(brl0(l.atual))}</small></button></li>`).join('')}</ul><p class="cv-legenda mapa11-leg">cada retângulo do tamanho do que vale · toque para ver os ativos e o alvo</p>`,
-      gh ? acoesCv([{ rotulo: 'Revisar estratégia', attr: 'data-revisar-estrategia' }, { rotulo: 'Pesquisar ativo', attr: 'data-pesquisar=""' }]) : '');
-  }
-  // 1b. v11.10 (A4): a carteira contra o CDI, pela rentabilidade do app do Itaú (o Claude grava dos prints)
-  const rc = secao(() => {
+    return `${secaoCv('A liquidar', { contagem: a.itens.length })}${linhasDet(a.itens.map(i => [i.nome, esc(brl(i.valor)), `${i.tipo === 'aporte' ? 'compra, entra no banco' : 'resgate, cai na conta'} ${i.ate.slice(8, 10)}/${i.ate.slice(5, 7)}`]))}<p class="cv-nota">${nota}</p>`;
+  }));
+  // v11.10 (A4): a carteira contra o CDI, pela rentabilidade do app do Itaú (o Claude grava dos prints)
+  partes.push(secao(() => {
     const r = rentabilidadeVsCdi(cart);
     if (!r || !Number.isFinite(r.carteira) || !Number.isFinite(r.cdi)) return '';
-    const pc = v => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    const pc = v => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`, n = r.meses.length;
     const dm = s => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)}` : /^\d{4}-\d{2}$/.test(s || '') ? `${MESES[Number(s.slice(5)) - 1].slice(0, 3)}/${s.slice(2, 4)}` : '');
-    const abaixo = r.carteira < r.cdi;
-    const grafico = r.meses.length >= 2 ? `${linhas([
-        { nome: 'Carteira', classe: 's1', valores: r.meses.map(m => m.acumCarteira) },
-        { nome: 'CDI', classe: 's2', valores: r.meses.map(m => m.acumCdi) },
-      ], { formatoY: v => `${Math.round(v)}%`, dicas: r.meses.map(m => `${dm(m.mes)}: carteira ${pc(m.carteira)} no mês (${pc(m.acumCarteira)} no ano) · CDI ${pc(m.cdi)} (${pc(m.acumCdi)})`),
-        rotulosX: r.meses.map((m, i) => ({ i, texto: dm(m.mes) })).filter((_, i, l) => i === 0 || i === l.length - 1 || i % 3 === 0) })}
-      <ul class="legenda horizontal"><li><i class="s1"></i>Carteira (acumulado)</li><li><i class="s2"></i>CDI (acumulado)</li></ul>` : '';
-    return secaoCv('Carteira × CDI', { link: `<span class="cv-nota">rentabilidade ${esc(r.modalidade)} · Itaú</span>` }) + blocoCv(`
-      <div class="cdi11"><div><small>Carteira</small><b class="num">${pc(r.carteira)}</b></div><div><small>CDI</small><b class="num">${pc(r.cdi)}</b></div><div><small>da carteira sobre o CDI</small><b class="num ${abaixo ? 'ruim' : 'bom'}">${r.pctDoCdi != null ? pc(r.pctDoCdi) : '—'}</b></div></div>
-      <p class="cv-legenda">${r.de ? `de ${dm(r.de)} ` : ''}${r.ate ? `a ${dm(r.ate)}` : ''}${r.rendimento != null ? ` · ${esc(brl(r.rendimento))} de rendimento` : ''}. ${abaixo ? 'A carteira rendeu menos que o CDI no período: a renda fixa sozinha teria rendido mais.' : 'A carteira rendeu mais que o CDI no período.'}</p>
-      ${grafico}`);
-  });
-  if (rc) partes.push(rc);
-  // 2. o que mudou no mês, em degraus: o mês anterior → resgates → aportes → mercado → agora
+    const grafico = n >= 2 ? `${linhaRegua({ pontos: r.meses.map(x => ({ v: x.acumCarteira, dica: `${dm(x.mes)}: carteira ${pc(x.carteira)} no mês (${pc(x.acumCarteira)} no ano) · CDI ${pc(x.cdi)} (${pc(x.acumCdi)})` })), outra: r.meses.map(x => x.acumCdi), partes: 4,
+      rotulos: Object.fromEntries(r.meses.map((x, i) => [i, dm(x.mes).slice(0, 3)]).filter(([i]) => n < 8 || (n - 1 - i) % 2 === 0)), rotulo: 'Carteira e CDI, acumulado mês a mês' })}<p class="cv-legenda"><span><i class="s1"></i>carteira</span><span><i class="s2"></i>CDI</span></p>` : '';
+    return `${secaoCv('Carteira × CDI', { link: `<span class="cv-nota">${esc(r.modalidade)}, Itaú</span>` })}${fatosCv([{ rotulo: 'Carteira', valor: pc(r.carteira) }, { rotulo: 'CDI', valor: pc(r.cdi) }, { rotulo: 'do CDI', valor: r.pctDoCdi != null ? pc(r.pctDoCdi) : '–' }])}${grafico}
+      <p class="cv-nota">${r.de ? `De ${dm(r.de)} ` : ''}${r.ate ? `a ${dm(r.ate)}` : ''}${r.rendimento != null ? `, ${esc(brl(r.rendimento))} de rendimento` : ''}. ${r.carteira < r.cdi ? 'A carteira rendeu menos que o CDI no período: a renda fixa sozinha teria rendido mais.' : 'A carteira rendeu mais que o CDI no período.'}</p>`;
+  }));
+  // as gavetas do alto: o que mudou no mês, a renda e para onde vai
   const r = resultadoDoMes(cart);
   if (r.base != null && r.patrimonio != null) {
-    const passos = [['antes', r.base, 'total'], ['resgates', -(r.resgates || 0), 'cai'], ['aportes', r.aportes || 0, 'sobe'], ['mercado', r.mercado || 0, (r.mercado || 0) < 0 ? 'cai' : 'sobe'], ['agora', r.patrimonio, 'total']];
-    const topo = Math.max(r.base, r.patrimonio, r.base + (r.aportes || 0)) * 1.04, Y = v => 128 - (v / topo) * 110;
-    let acum = r.base;
-    const barras = passos.map(([rot, v, tipo], i) => {
-      const x = 14 + i * 66, de = tipo === 'total' ? 0 : acum, ate = tipo === 'total' ? v : acum + v;
-      if (tipo !== 'total') acum = ate;
-      const y1 = Y(Math.max(de, ate)), alt = Math.max(3, Math.abs(Y(de) - Y(ate)));
-      const txt = tipo === 'total' ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : `${v < 0 ? '−' : '+'}${Math.abs(v) >= 1000 ? `${(Math.abs(v) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : brl0(Math.abs(v)).replace('R$ ', '')}`;
-      return `<rect x="${x}" y="${y1.toFixed(1)}" width="48" height="${alt.toFixed(1)}" rx="6" class="dg11 ${tipo}"></rect><text x="${x + 24}" y="${(y1 - 6).toFixed(1)}" text-anchor="middle" class="dg11-v ${tipo}">${esc(txt)}</text><text x="${x + 24}" y="146" text-anchor="middle" class="dg11-r">${rot}</text>`;
-    }).join('');
+    const v = (x, s) => esc(`${x < 0 ? '−' : s && x > 0 ? '+' : ''}${brl(Math.abs(x))}`);
     const frase = (r.resgates || 0) > Math.abs(r.mercado || 0) && r.patrimonio < r.base ? `A queda foi <b>resgate</b> (dinheiro que foi para o caixa e para o plano), não prejuízo: o mercado ${r.mercado < 0 ? `tirou ${esc(brl0(-r.mercado))}` : `rendeu ${esc(brl0(r.mercado))}`}.`
       : `O mercado ${(r.mercado || 0) < 0 ? `tirou ${esc(brl0(-(r.mercado || 0)))}` : `rendeu ${esc(brl0(r.mercado || 0))}`} no mês${r.aportes ? ` e entraram ${esc(brl0(r.aportes))} de aportes` : ''}.`;
-    partes.push(secaoCv('O que mudou no mês'), blocoCv(`<svg viewBox="0 0 350 152" class="dg11-svg" role="img" aria-label="De ${esc(brl0(r.base))} a ${esc(brl0(r.patrimonio))}: resgates, aportes e mercado">${barras}</svg><p class="cv-texto">${frase}</p>`));
+    modelos.push(detalheCv('det-mudou', 'O que mudou no mês', `${linhasDet([['No fim do mês passado', v(r.base)], ['Aportes', v(r.aportes || 0, true)], ['Resgates', v(-(r.resgates || 0), true)], ['Mercado', v(r.mercado || 0, true)], ['Agora', v(r.patrimonio)]])}<p class="cv-texto">${frase}</p>`));
   }
-  // 3. o futuro: o passado (investido) e a projeção do painel (patrimônio, inclui a conta); o marco do 13º/PPR liga e desliga
-  const hist = Object.keys(cart.historico_mensal || {}).sort().map(k => valorMes(cart.historico_mensal[k])).filter(v => v > 0).slice(-13);
-  const fut = (m.plp?.meses || []).map(x => x.patrimonio).filter(Number.isFinite);
-  if (hist.length > 1 && fut.length > 1) {
-    const taxa = m.plp?.TAXA_MENSAL || 0.00643;
-    const extra = ctx.mesPassou ? 0 : (m.tl?.porDia || []).filter(p => p.dia >= ctx.diaHoje).flatMap(p => p.eventos || []).filter(e => e.valor > 0 && e.status !== 'confirmado' && /13º|ppr/i.test(e.desc)).reduce((s, e) => s + e.valor, 0);
-    const futExtra = fut.map((v, k) => v + extra * (1 + taxa) ** (k + 1));
-    const todos = [...hist, ...fut, ...(extra ? futExtra : [])], mn = Math.min(...todos) * 0.96, mx = Math.max(...todos) * 1.02;
-    const Y = v => 108 - ((v - mn) / (mx - mn || 1)) * 96, xP = i => (i / (hist.length - 1)) * 110, xF = i => 110 + ((i + 1) / fut.length) * 230;
-    const caminho = (vals, xf, ini) => `${ini}${vals.map((v, i) => ` L${xf(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}`;
-    const pPas = `M0 ${Y(hist[0]).toFixed(1)}${hist.slice(1).map((v, i) => ` L${xP(i + 1).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}`;
-    const ini = `M110 ${Y(hist[hist.length - 1]).toFixed(1)}`, ult = m.plp.meses[m.plp.meses.length - 1];
-    partes.push(secaoCv('Para onde vai', { id: 'v10-carteira-futuro' }), `<section class="bloco-cv fut11">
-      ${extra ? `<label class="fut11-marco"><input type="checkbox"><span>Investir o 13º e o PPR (+${esc(brl0(extra))})</span></label>` : ''}
-      <p class="fut11-num">Em ${esc(`${ult.mesLabel}/${ult.ano}`.toLowerCase())}: <b class="num sem13">${esc(brl0(fut[fut.length - 1]))}</b>${extra ? `<b class="num com13">${esc(brl0(futExtra[futExtra.length - 1]))}</b>` : ''}</p>
-      <svg viewBox="0 0 340 122" class="fut11-svg" role="img" aria-label="Patrimônio dos últimos meses e a projeção até ${esc(String(ult.ano))}">
-        <path d="${pPas}" class="f11-pas"></path><path d="${caminho(fut, xF, ini)}" class="f11-fut"></path>${extra ? `<path d="${caminho(futExtra, xF, ini)}" class="f11-extra"></path>` : ''}
-        <circle cx="110" cy="${Y(hist[hist.length - 1]).toFixed(1)}" r="4.5" class="f11-pt"></circle><text x="0" y="120" class="f11-t">há 1 ano</text><text x="110" y="120" text-anchor="middle" class="f11-t">hoje</text><text x="340" y="120" text-anchor="end" class="f11-t">${esc(String(ult.ano))}</text>
-      </svg>
-      <p class="cv-legenda">linha cheia: investido até hoje · tracejada: projeção do painel a ${esc((taxa * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))}% ao mês (inclui a conta) — estimativa, não promessa</p></section>`);
-  }
-  // 4. a renda que a carteira paga (dividendos mês a mês) e o come-cotas (o contador)
-  const meses = Object.keys(cart.historico_mensal || {}).sort().slice(-12);
-  const divs = meses.map(k => Number(cart.historico_mensal[k].dividendos) || 0);
-  if (divs.some(v => v > 0)) {
-    const mx = Math.max(...divs), fechados = divs.slice(0, -1).filter(v => v > 0), media = fechados.length ? fechados.reduce((s, v) => s + v, 0) / fechados.length : divs[divs.length - 1];
-    partes.push(secaoCv('Renda da carteira', { id: 'v10-carteira-renda', link: `<span class="cv-nota">média ${esc(brl0(media))}/mês</span>` }),
-      blocoCv(`<div class="renda11" role="img" aria-label="Dividendos dos últimos ${divs.length} meses">${divs.map((v, i) => `<i style="height:${Math.max(4, Math.round((v / (mx || 1)) * 100))}%"${i === divs.length - 1 ? ' class="agora"' : ''} data-dica="${esc(rotuloMes(meses[i]).curto)}: ${esc(brl(v))}"></i>`).join('')}</div>
-        <p class="cv-texto">${esc(brl(divs[divs.length - 1]))} em ${esc(rotuloMes(meses[meses.length - 1]).curto)}${r.emAndamento ? ' até agora' : ''}. FIIs pagam isento de IR: é renda líquida.</p>`));
-  }
-  const cc = comeCotas(o.hoje || hojeBrasil(), cart);
-  if (cc) partes.push(`<p class="ok-cv cc11">${icTom('info')}<span><b>${cc.data.slice(8, 10)}/${cc.data.slice(5, 7)}: come-cotas nos ${cc.fundos} fundos de renda fixa</b><small>No último dia útil de maio e de novembro esses fundos adiantam o IR: o valor líquido cai um pouco. É imposto, não perda.</small></span></p>`);
-  // 5. o resto da Carteira de antes: seus ativos, próximo passo, projeção de cada ativo, metas, movimentar, Tudo do painel
-  partes.push(investimentosCv(m, dados, ctx, o), ...modelos);
+  const chaves = Object.keys(cart.historico_mensal || {}).sort().slice(-12), divs = chaves.map(k => Number(cart.historico_mensal[k].dividendos) || 0);
+  const fechados = divs.slice(0, -1).filter(v => v > 0), media = fechados.length ? fechados.reduce((s, v) => s + v, 0) / fechados.length : divs.at(-1) || 0;
+  modelos.push(detalheCv('det-renda', `Renda média: ${brl0(media)} por mês`, divs.some(v => v > 0) ? `${colunasRegua({ itens: divs.map((v, i) => ({ rotulo: rotuloMes(chaves[i]).curto.toLowerCase(), valor: v, marcada: i === divs.length - 1, dica: `${rotuloMes(chaves[i]).curto}: ${brl(v)}` })), rotulo: `Dividendos dos últimos ${divs.length} meses` })}
+    <p class="cv-texto">${esc(brl(divs.at(-1)))} em ${esc(rotuloMes(chaves.at(-1)).longo.toLowerCase())}${r.emAndamento ? ' até agora' : ''}. FIIs pagam isento de IR: é renda líquida.</p>` : '<p class="cv-nota">Nenhum dividendo registrado nos últimos 12 meses.</p>'));
+  modelos.push(secao(() => futuroCv(m, ctx, cart)));
+  partes.push(...modelos);
   return partes.join('');
+}
+
+// Para onde vai: a projeção do painel (patrimônio, inclui a conta), com e sem o 13º e o PPR, e a de cada ativo (quem calcula é o
+// Claude, `projecao_ativos` em projeto.txt)
+function futuroCv(m, ctx, cart) {
+  const fut = (m.plp?.meses || []).filter(x => Number.isFinite(x.patrimonio));
+  if (fut.length < 2) return '';
+  const taxa = m.plp.TAXA_MENSAL || 0.00643, ult = fut.at(-1), n = fut.length;
+  const extra = ctx.mesPassou ? 0 : (m.tl?.porDia || []).filter(p => p.dia >= ctx.diaHoje).flatMap(p => p.eventos || []).filter(e => e.valor > 0 && e.status !== 'confirmado' && /13º|ppr/i.test(e.desc)).reduce((s, e) => s + e.valor, 0);
+  const com = (v, k) => v + extra * (1 + taxa) ** (k + 1), anos = Object.fromEntries(fut.map((x, i) => [i, x]).filter(([i, x]) => i === 0 || x.ano !== fut[i - 1].ano).map(([i, x]) => [i, String(x.ano)]));
+  const proj = (cart.projecao_ativos?.ativos || []).filter(a => a?.ativo && Array.isArray(a.anos) && a.anos.length), fim = a => a.anos[a.anos.length - 1], pct = v => `${String(Math.round(Number(v) * 10) / 10).replace('.', ',')}% ao ano`;
+  return detalheCv('det-futuro', `Em ${`${ult.mesLabel}/${ult.ano}`.toLowerCase()}: ${brl0(ult.patrimonio)}`, `${linhaRegua({ pontos: fut.map(x => ({ v: x.patrimonio, dica: `${`${x.mesLabel}/${x.ano}`.toLowerCase()}: ${brl0(x.patrimonio)}` })), de: Math.min(...fut.map(x => x.patrimonio)) * 0.9, rotulos: anos, outra: extra ? fut.map((x, k) => com(x.patrimonio, k)) : null, rotulo: `Projeção do patrimônio até ${ult.ano}` })}
+    ${extra ? `<p class="cv-texto">Investindo o 13º e o PPR (${esc(brl0(extra))}), chega a <b>${esc(brl0(com(ult.patrimonio, n - 1)))}</b>: é a linha mais apagada.</p>` : ''}
+    <p class="cv-nota">Projeção do painel a ${esc((taxa * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }))}% ao mês, com a conta junto. É uma estimativa, não uma promessa.</p>
+    ${proj.length ? `<h3 class="detalhe-sub">Cada ativo, sem aportes novos</h3>${linhasDet(proj.map(a => [a.nome || nomeAtivo(a.ativo), esc(brl0(fim(a).valor)), esc([`em ${fim(a).ano}`, Number.isFinite(Number(a.taxa_anual)) ? pct(a.taxa_anual) : '', a.premissa || ''].filter(Boolean).join(' · '))]))}` : ''}`);
 }
 
 // ---------- v11.3 (Repaginação 360, Meia-noite): o Plano — o lugar das Análises e do "Tudo do painel" ----------
@@ -894,7 +646,7 @@ function patrimonioCv(m, dados, ctx, o) {
 // reserva, dólar), a linha do tempo das decisões (passos do plano com Feito) e "O Claude notou". Depois, o que as Análises
 // tinham (análises do Claude, alertas, mercado, conferir, meses fechados e o Tudo do painel); a nota de saúde sai.
 function planoCv(m, dados, ctx, o) {
-  const cart = o.carteira, gh = !!o.github, hoje = o.hoje || hojeBrasil(), partes = [], modelos = [];
+  const cart = o.carteira, gh = !!o.github, hoje = o.hoje || hojeBrasil(), partes = [], modelos = [], como = [];
   const ddmmIso = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   // 1. a revisão do mês
   let rev = [];
@@ -902,27 +654,50 @@ function planoCv(m, dados, ctx, o) {
   if (rev.length) {
     const fmt = x => (x.pct != null ? pct1v(x.pct * 100) : x.meses != null ? `${String(Math.round(x.meses * 10) / 10).replace('.', ',')} meses` : x.dif != null ? brl0(Math.abs(x.dif)) : brl0(x.valor));
     const exp = {
-      poup: x => [[['Sobra projetada do mês', esc(brl(m.c.saldoProj ?? m.c.saldo))], ['Entrou no mês', esc(brl(m.c.receitas))]], 'Taxa de poupança: quanto do que entrou sobra. Consultores olham a média do ano — meses com 13º e PPR puxam para cima.'],
+      poup: () => [[['Sobra projetada do mês', esc(brl(m.c.saldoProj ?? m.c.saldo))], ['Entrou no mês', esc(brl(m.c.receitas))]], 'Taxa de poupança: quanto do que entrou sobra. Consultores olham a média do ano — meses com 13º e PPR puxam para cima.'],
       pl: x => [[['Patrimônio líquido', esc(brl(x.valor))], ['Investido', esc(brl(m.c.patInvest ?? 0))], ['Na conta', esc(brl(m.c.caixa ?? 0))], x.faturas > 0 && ['Fatura do cartão a pagar', esc(brl(-x.faturas))]].filter(Boolean), 'Tudo o que vocês têm (investido e conta) menos o que devem (a fatura). Vale olhar a direção a cada fechamento.'],
       res: x => [[['Guardado', esc(brl(x.atual))], ['Meta', esc(brl(x.alvo))], x.custo && ['Custo da família por mês (média dos meses fechados)', esc(brl(x.custo))], ['Só as contas fixas por mês', esc(brl(m.c.fixas)), `${String(Math.round((x.atual / m.c.fixas) * 10) / 10).replace('.', ',')} meses`]].filter(Boolean), 'Quantos meses a família vive só com a reserva, gastando como gasta hoje (contas, cartão e o resto). O comum é de 3 a 6 meses. Fica em liquidez diária para não precisar de cheque especial.'],
-      cart: x => [[['Fatura até agora', esc(brl(m.c.itau))], ['Meta do mês', esc(brl(limiteDoCartao(dados)))]], 'Acima de 80% o mês aperta; acima de 100% a fatura come a sobra do mês que vem.'],
+      cart: () => [[['Fatura até agora', esc(brl(m.c.itau))], ['Meta do mês', esc(brl(limiteDoCartao(dados)))]], 'Acima de 80% o mês aperta; acima de 100% a fatura come a sobra do mês que vem.'],
       ritmo: x => [[['Gasto livre até o dia ' + x.dia, esc(brl(x.gasto))], ['O ritmo que fecha na meta', esc(brl(x.ideal))]], x.dif > 0 ? `Está ${brl0(x.dif)} acima do ritmo: o que passar disso sai da sobra.` : 'Dentro do ritmo.'],
     };
-    partes.push(secaoCv('Como estamos', { link: '<span class="cv-nota">revisão do mês</span>' }), `<div class="sinais11">${rev.map(x => {
+    como.push(secaoCv('Como estamos', { link: '<span class="cv-nota">revisão do mês</span>' }), listaCv(rev.map(x => {
       const [ls, nota] = exp[x.id](x);
       modelos.push(detalheCv(`det-rev-${x.id}`, `${x.rotulo}: ${fmt(x)}${x.id === 'ritmo' ? (x.dif > 0 ? ' acima do ritmo' : ' abaixo do ritmo') : ''}`, `${linhasDet(ls)}<p class="cv-texto">${esc(nota)}</p>`));
-      return `<button type="button" class="sinal11 tom-${x.tom}" data-detalhe="det-rev-${x.id}"><span><i></i>${esc(x.rotulo)}</span><b class="num">${esc(fmt(x))}</b><small>${esc(x.sub)}</small></button>`;
-    }).join('')}</div>`);
+      return linhaCv({ titulo: x.rotulo, sub: esc(x.sub), valor: `<span class="${x.tom === 'ruim' ? 'cai' : ''}">${esc(fmt(x))}</span>`, attr: `data-detalhe="det-rev-${x.id}"` });
+    })));
+  }
+  // 4. o que há para fazer, numa lista só (v14.1, fazer.js): contas vencidas, passos do plano e o que o Claude anotou
+  const passos = cart?.plano_acao?.passos || [], lim = new Date(Date.parse(`${hoje}T12:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
+  let itens = [];
+  try { itens = paraFazer(dados, cart, hoje, { vencidas: ctx.mesPassou && gh ? [] : proximasContas(m, dados, o.agora || new Date(), { vencidas: true }).filter(x => x.vencida) }); } catch (e) { console.warn('Para fazer:', e); }
+  const grupo = (titulo, lista, urg) => (lista.length ? `<h3 class="grupo-cv">${titulo}</h3>${listaCv(lista.map((x, i) => {
+    const det = x.nota ? `det-fazer-${titulo.length}-${i}` : '', q = x.quando;
+    if (det) modelos.push(detalheCv(det, x.titulo, `<p class="cv-texto">${esc(x.nota)}</p><p class="cv-nota">Anotação do Claude${q ? ` · ${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(0, 4)}` : ''}` : ''}</p>`));
+    const sub = [x.feito || (q ? `${q < hoje ? 'era ' : ''}${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(2, 4)}` : ''}` : ''), x.valor ? brl(x.valor) : '', x.tipo === 'pendencia' && !x.feito ? 'do Claude' : ''].filter(Boolean).map(esc).join(' · ');
+    const acao = x.tipo === 'conta' ? ['Paguei', `data-pagar="${esc(x.ref)}"`] : x.tipo === 'passo' ? (x.n != null ? ['Feito', `data-passo="${esc(x.n)}"`] : null) : [x.feito ? 'Tirar' : 'Feito', `data-pendencia="${x.indice}"`];
+    return linhaCv({ marca: gh && acao ? { attr: acao[1], rotulo: acao[0] } : null, titulo: x.titulo, sub: urg ? `<span class="cai">${sub}</span>` : sub, attr: det ? `data-detalhe="${det}"` : '' });
+  }))}` : '');
+  // v14.0: abrir o mês novo, ou levar para a revisão o que o app fechou
+  const rever = mesARevisar(dados), fechar = !gh ? null : ctx.mesPassou ? [`Abrir ${MESES[ctx.mes % 12]}`, 'o mês já acabou', 'data-virar-mes', 'Abrir'] : rever ? [`Revisar ${MESES[Number(rever.periodo.slice(5)) - 1]} com o Claude`, 'o app já fechou o mês', 'data-levar-claude', 'Levar'] : null;
+  const feitos = passos.filter(p => /conclu/i.test(p.status || '')).length, totalP = passos.filter(p => !/cancel/i.test(p.status || '')).length;
+  if (itens.length || fechar) {
+    const vivos = itens.filter(x => !x.feito), semana = vivos.filter(x => x.quando && x.quando <= lim), depois = vivos.filter(x => !semana.includes(x));
+    const todos = !!o.abertos?.has('fazer'), cabem = todos ? depois : depois.slice(0, 4);
+    partes.push(secaoCv('Para fazer', { id: 'v10-analises-decisoes', contagem: vivos.length || null, link: totalP ? `<span class="cv-nota">plano: ${feitos} de ${totalP} feitos</span>` : '' }),
+      fechar ? listaCv([linhaCv({ titulo: fechar[0], sub: fechar[1], acao: { rotulo: fechar[3], attr: fechar[2], principal: true } })]) : '',
+      grupo('Agora', semana.filter(x => x.quando < hoje), true), grupo('Esta semana', semana.filter(x => x.quando >= hoje), false), grupo('Depois', cabem, false),
+      depois.length > 4 ? linkCv(todos ? 'Ver menos' : `Ver todas (${depois.length})`, `data-${todos ? 'fechar' : 'abrir'}="fazer"`) : '',
+      grupo('Parece feito', itens.filter(x => x.feito), false));
   }
   // 2. a sobra com destino: os aportes do plano e se eles cabem no pior dia do mês que vem
   let sd = null;
   try { sd = cart ? sobraComDestino(m, dados, cart, ctx) : null; } catch { /* sem plano */ }
   if (sd?.destinos.length) {
     const depois = sd.piso != null ? sd.piso - sd.total : null;
-    partes.push(secaoCv('Para onde vai a sobra', { link: `<span class="cv-nota">${esc(brl(sd.total))} do plano</span>` }), blocoCv(`${listaCv(sd.destinos.map(d => linhaCv({ titulo: d.titulo, sub: d.quando ? (d.quando < hoje ? `era ${ddmmIso(d.quando)}` : `até ${ddmmIso(d.quando)}`) : sd.dia ? (sd.dia <= ctx.diaHoje ? 'já dá para fazer' : `a partir do dia ${sd.dia}`) : '', valor: esc(brl(d.valor)) })))}
-      ${depois != null ? `<p class="sobra11 ${depois < 0 ? 'cai' : ''}"><span>Pior dia dos próximos 12 meses${sd.mesPior ? ` (${esc(sd.mesPior.toLowerCase())})` : ''} depois dos aportes</span><b class="num">${esc(brl(depois))}</b></p>` : ''}
-      ${(() => { try { const oa = ondeAplicar(m, dados, cart, ctx); return oa?.modo === 'aplicar' ? `<p class="sobra11"><span>Além do plano, sobra para aplicar</span><b class="num">${esc(brl(oa.valor))}</b></p>${linkCv('Onde pôr', 'data-ir-aba="mais/sobra"')}` : ''; } catch { return ''; } })()}
-      ${sd.divisao ? `<p class="sugestao11"><b>Sugestão do app:</b> ${esc(sd.divisao.passo.titulo)} com ${esc(brl0(sd.divisao.agora))} agora e ${esc(brl0(sd.divisao.depois))} no mês que vem. O pior dia dos próximos 12 meses fica em ${esc(brl0(sd.divisao.piso))}.</p>` : !sd.planoPassa ? `<p class="cv-nota">Cabe: os aportes não deixam a conta abaixo da folga de ${esc(brl0(sd.folga))}.</p>` : `<p class="cv-nota">Não cabe inteiro: faltam ${esc(brl0(sd.planoPassa))} para manter a folga de ${esc(brl0(sd.folga))} na conta.</p>`}`));
+    partes.push(secaoCv('Para onde vai a sobra', { id: 'v10-analises-sobra', link: `<span class="cv-nota">${esc(brl(sd.total))} do plano</span>` }), blocoCv(`${listaCv(sd.destinos.map(d => linhaCv({ titulo: d.titulo, sub: d.quando ? (d.quando < hoje ? `era ${ddmmIso(d.quando)}` : `até ${ddmmIso(d.quando)}`) : sd.dia ? (sd.dia <= ctx.diaHoje ? 'já dá para fazer' : `a partir do dia ${sd.dia}`) : '', valor: esc(brl(d.valor)) })))}
+      ${depois != null ? linhasDet([[`Pior dia dos próximos 12 meses${sd.mesPior ? ` (${sd.mesPior.toLowerCase()})` : ''}`, `<span class="${depois < 0 ? 'cai' : ''}">${esc(brl(depois))}</span>`, 'depois dos aportes']]) : ''}
+      ${(() => { try { const oa = ondeAplicar(m, dados, cart, ctx); return oa?.modo === 'aplicar' ? listaCv([linhaCv({ titulo: 'Além do plano, sobra para aplicar', sub: 'ver onde pôr', valor: esc(brl(oa.valor)), attr: 'data-ir-aba="mais/sobra"' })]) : ''; } catch { return ''; } })()}
+      ${sd.divisao ? `<p class="cv-texto"><b>Sugestão do app:</b> ${esc(sd.divisao.passo.titulo)} com ${esc(brl0(sd.divisao.agora))} agora e ${esc(brl0(sd.divisao.depois))} no mês que vem. O pior dia dos próximos 12 meses fica em ${esc(brl0(sd.divisao.piso))}.</p>` : !sd.planoPassa ? `<p class="cv-nota">Cabe: os aportes não deixam a conta abaixo da folga de ${esc(brl0(sd.folga))}.</p>` : `<p class="cv-nota">Não cabe inteiro: faltam ${esc(brl0(sd.planoPassa))} para manter a folga de ${esc(brl0(sd.folga))} na conta.</p>`}`));
   }
   // 3. os potes: as metas, a reserva e o dólar
   const potes = [];
@@ -935,30 +710,8 @@ function planoCv(m, dados, ctx, o) {
   const dl = aloc?.linhas.find(l => l.classe === 'dolar');
   if (dl?.alvo) potes.push({ nome: 'Dólar', valor: pct1v(dl.pct), pct: dl.pct / dl.alvo, sub: `alvo ${pct1v(dl.alvo)}${cart.meta_dolarizacao?.prazo ? ` até ${mesCurto(cart.meta_dolarizacao.prazo)}` : ''}` });
   metas.forEach(mt => potes.push({ nome: mt.nome, valor: brl(mt.atual), pct: mt.pct, sub: mt.concluida ? 'meta alcançada' : mt.porMes ? `${brl0(mt.porMes)}/mês até ${mesCurto(mt.prazo)}` : `faltam ${brl0(mt.falta)}`, attr: gh ? `data-meta="${esc(mt.id)}"` : '' }));
-  if (potes.length || gh) partes.push(secaoCv('Metas', { contagem: potes.length || null, link: gh ? linkCv('Nova meta', 'data-meta="nova"') : '' }), `<div class="potes11">${potes.map(p => `<${p.attr ? 'button type="button"' : 'div'} class="pote11" ${p.attr || ''}><span>${esc(p.nome)}</span><b class="num">${esc(p.valor)}</b><i class="tr11"><i style="width:${Math.max(3, Math.min(100, Math.round(p.pct * 100)))}%"></i></i><small>${esc(p.sub)}</small></${p.attr ? 'button' : 'div'}>`).join('')}${gh ? '<button type="button" class="pote11 novo" data-meta="nova">+ Nova meta<small>apê, viagem: quanto e até quando</small></button>' : ''}</div>`);
-  // 4. o que há para fazer, numa lista só (v14.1, fazer.js): contas vencidas, passos do plano e o que o Claude anotou
-  const passos = cart?.plano_acao?.passos || [], lim = new Date(Date.parse(`${hoje}T12:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
-  let itens = [];
-  try { itens = paraFazer(dados, cart, hoje, { vencidas: ctx.mesPassou && gh ? [] : proximasContas(m, dados, o.agora || new Date(), { vencidas: true }).filter(x => x.vencida) }); } catch (e) { console.warn('Para fazer:', e); }
-  const grupo = (titulo, lista, urg) => (lista.length ? `<p class="gr11">${titulo}</p><div class="passos11">${lista.map((x, i) => {
-    const det = x.nota ? `det-fazer-${titulo.length}-${i}` : '', q = x.quando;
-    if (det) modelos.push(detalheCv(det, x.titulo, `<p class="cv-texto">${esc(x.nota)}</p><p class="cv-nota">Anotação do Claude${q ? ` · ${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(0, 4)}` : ''}` : ''}</p>`));
-    const sub = [x.feito || (q ? `${q < hoje ? 'era ' : ''}${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(2, 4)}` : ''}` : ''), x.valor ? brl(x.valor) : '', x.tipo === 'pendencia' && !x.feito ? 'do Claude' : ''].filter(Boolean).map(esc).join(' · ');
-    const acao = x.tipo === 'conta' ? ['Paguei', `data-pagar="${esc(x.ref)}"`] : x.tipo === 'passo' ? (x.n != null ? ['Feito', `data-passo="${esc(x.n)}"`] : null) : [x.feito ? 'Tirar' : 'Feito', `data-pendencia="${x.indice}"`];
-    return `<div class="passo11 ${urg ? 'urg' : ''}">${det ? `<button type="button" class="passo11-txt" data-detalhe="${det}">` : ''}<span><b>${esc(x.titulo)}</b><small>${sub}</small></span>${det ? '</button>' : ''}${gh && acao ? `<button type="button" class="li-acao principal" ${acao[1]}>${acao[0]}</button>` : ''}</div>`;
-  }).join('')}</div>` : '');
-  // v14.0: abrir o mês novo, ou levar para a revisão o que o app fechou
-  const rever = mesARevisar(dados), fechar = !gh ? null : ctx.mesPassou ? [`Abrir ${MESES[ctx.mes % 12]}`, 'o mês já acabou', 'data-virar-mes', 'Abrir'] : rever ? [`Revisar ${MESES[Number(rever.periodo.slice(5)) - 1]} com o Claude`, 'o app já fechou o mês', 'data-levar-claude', 'Levar'] : null;
-  const feitos = passos.filter(p => /conclu/i.test(p.status || '')).length, totalP = passos.filter(p => !/cancel/i.test(p.status || '')).length;
-  if (itens.length || fechar) {
-    const vivos = itens.filter(x => !x.feito), semana = vivos.filter(x => x.quando && x.quando <= lim), depois = vivos.filter(x => !semana.includes(x));
-    const todos = !!o.abertos?.has('fazer'), cabem = todos ? depois : depois.slice(0, 4);
-    partes.push(secaoCv('Para fazer', { id: 'v10-analises-decisoes', contagem: vivos.length || null, link: totalP ? `<span class="cv-nota">plano: ${feitos} de ${totalP} feitos</span>` : '' }), `<i class="prog11"><i style="width:${totalP ? Math.round((feitos / totalP) * 100) : 0}%"></i></i>`,
-      fechar ? `<div class="passos11"><div class="passo11 urg"><span><b>${esc(fechar[0])}</b><small>${fechar[1]}</small></span><button type="button" class="li-acao principal" ${fechar[2]}>${fechar[3]}</button></div></div>` : '',
-      grupo('Agora', semana.filter(x => x.quando < hoje), true), grupo('Esta semana', semana.filter(x => x.quando >= hoje), false), grupo('Depois', cabem, false),
-      depois.length > 4 ? linkCv(todos ? 'Ver menos' : `Ver todas (${depois.length})`, `data-${todos ? 'fechar' : 'abrir'}="fazer"`) : '',
-      grupo('Parece feito', itens.filter(x => x.feito), false));
-  }
+  if (potes.length || gh) partes.push(secaoCv('Metas', { id: 'v10-analises-metas', contagem: potes.length || null, link: gh ? linkCv('Nova meta', 'data-meta="nova"') : '' }), potes.length ? barrasAlvoCv(potes.map(p => ({ rotulo: p.nome, valor: p.valor, direita: `${Math.round(p.pct * 100)}%`, atual: Math.min(100, p.pct * 100), alvo: 100, nota: p.sub, attr: p.attr }))) : '<p class="cv-nota">Uma meta diz quanto e até quando: a troca do carro, uma viagem.</p>');
+  partes.push(...como);
   // 5. o Claude notou: o que pede decisão, com o número na frente (estratégia, caixa, orçamento, bancário, contador)
   const notas = [];
   if (aloc) {
@@ -986,7 +739,7 @@ function planoCv(m, dados, ctx, o) {
   if (cc) notas.push([ddmmIso(cc.data), 'Come-cotas nos fundos de renda fixa', 'Contador: no último dia útil de maio e novembro esses fundos adiantam o IR. O líquido cai um pouco; é imposto, não perda.']);
   // v14.1: os alertas do motor na mesma lista (o do cartão e o do salário são os números do Mês e do Mais)
   for (const a of (m.alertas || []).filter(a => !/^(Cart[ãa]o projetado|Sal[áa]rio não cobre)/.test(a.titulo))) notas.push(['Alerta', a.titulo, a.texto || '']);
-  if (notas.length) partes.push(secaoCv('Vale olhar', { id: 'v10-analises-olhar', contagem: notas.length }), `<div class="notou11">${notas.map(([n, t, s]) => `<div><b class="num">${esc(n)}</b><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`).join('')}</div>`);
+  if (notas.length) partes.push(secaoCv('Vale olhar', { id: 'v10-analises-olhar', contagem: notas.length }), listaCv(notas.map(([n, t, s]) => linhaCv({ titulo: t, sub: esc(s), valor: n === 'Alerta' ? '' : esc(n), classe: 'longa' }))));
   // 6. o que as Análises tinham (sem a nota de saúde): análises do Claude, alertas, mercado, conferir, meses fechados, Tudo do painel
   partes.push(analisesCv(m, dados, ctx, o), ...modelos);
   return partes.join('');
@@ -996,7 +749,6 @@ function analisesCv(m, dados, ctx, o) {
   const cart = o.carteira;
   const partes = [], modelos = [];
   // análises do Claude: um cartão por análise, a mais nova primeiro
-  const tons = { alerta: 'ruim', atencao: 'atencao', dica: 'ideia', conquista: 'bom', info: 'info' };
   const validas = (l, de) => (Array.isArray(l) ? l.filter(a => a && (a.titulo || a.texto)).map(a => ({ ...a, de })) : []);
   const lista = [...validas(dados.analises, 'caixa'), ...validas(cart?.analises, 'carteira')].sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
   // v11.14 (A2): só as abertas no carrossel — as dos últimos 30 dias que o Claude não marcou como resolvidas; as outras
@@ -1006,14 +758,13 @@ function analisesCv(m, dados, ctx, o) {
   const ultima = { caixa: '', carteira: '' };
   for (const a of lista) if (!a.resolvida && String(a.data || '') > ultima[a.de]) ultima[a.de] = String(a.data);
   const abertas = lista.filter(a => !a.resolvida && String(a.data || '') >= desde && a.data === ultima[a.de]), anteriores = lista.filter(a => !abertas.includes(a));
-  if (anteriores.length) modelos.push(detalheCv('det-analises-anteriores', `Análises anteriores (${anteriores.length})`, listaCv(anteriores.map(a => linhaCv({ icone: tomTile(tons[a.tipo] || 'info'), titulo: a.titulo || '', sub: esc([a.data ? ddmm(a.data) : '', a.de === 'carteira' ? 'carteira' : 'caixa', a.resolvida ? 'resolvida' : ''].filter(Boolean).join(' · ')) })))));
+  if (anteriores.length) modelos.push(detalheCv('det-analises-anteriores', `Análises anteriores (${anteriores.length})`, listaCv(anteriores.map(a => linhaCv({ titulo: a.titulo || '', sub: esc([a.data ? ddmm(a.data) : '', a.de === 'carteira' ? 'carteira' : 'caixa', a.resolvida ? 'resolvida' : ''].filter(Boolean).join(' · ')) })))));
   if (lista.length) {
     partes.push(secaoCv('Do Claude', { contagem: abertas.length || null, link: anteriores.length ? linkCv(`Anteriores (${anteriores.length})`, 'data-detalhe="det-analises-anteriores"') : '' }),
-      abertas.length ? '' : blocoCv('<p class="cv-nota">Nenhuma análise nova nos últimos 30 dias.</p>'));
-    if (abertas.length) partes.push(carrosselCv(abertas.map(a => `<article class="analise-cv tom-${tons[a.tipo] || 'info'}">
-        <span class="an-topo">${tomTile(tons[a.tipo] || 'info')}<small>${a.de === 'carteira' ? 'Carteira · ' : ''}${a.data ? esc(ddmm(a.data)) : ''}</small></span>
-        <b>${esc(a.titulo || '')}</b>${a.texto ? `<p>${esc(a.texto)}</p>` : ''}${a.acao ? `<p class="an-acao"><b>O que fazer:</b> ${esc(a.acao)}</p>` : ''}
-      </article>`), 'Análises do Claude'));
+      abertas.length ? cortada(abertas.map((a, i) => {
+        modelos.push(detalheCv(`det-analise-${i}`, a.titulo || 'Análise do Claude', `${a.texto ? `<p class="cv-texto">${esc(a.texto)}</p>` : ''}${a.acao ? `<p class="cv-texto"><b>O que fazer:</b> ${esc(a.acao)}</p>` : ''}<p class="cv-nota">${esc([a.de === 'carteira' ? 'Carteira' : 'Caixa', a.data ? ddmm(a.data) : ''].filter(Boolean).join(', '))}</p>`));
+        return linhaCv({ titulo: a.titulo || a.texto, sub: esc(a.acao || a.texto || ''), classe: 'corta', attr: `data-detalhe="det-analise-${i}"` });
+      }), 'analises-claude', o, 4) : '<p class="cv-nota">Nenhuma análise nova nos últimos 30 dias.</p>');
   }
   // v11.29: a análise 360 — o cenário do dia (um cartão por tema; tocar abre tudo e a fonte), a carteira, o plano e o que fazer
   const am = cart?.analise_mercado || {};
@@ -1028,61 +779,39 @@ function analisesCv(m, dados, ctx, o) {
   const tudo = inteira || !botao;
   if (cen.length || fazer.length || resumo360.length || ver) {
     partes.push(secaoCv('Mercado hoje', { id: 'v10-analises-cenario', contagem: am.data_geral ? ddmm(am.data_geral) : null }));
-    if (resumo360.length || fazer.length || ver) partes.push(blocoCv(`${ver ? `<p class="cv-resumo">${chip(TOM_VEREDITO[ver.tom], ROTULO_VEREDITO[ver.tom])}</p><p class="cv-texto">${comNegrito(ver.texto)}</p>${tudo && typeof ver.porque === 'string' && ver.porque.trim() ? `<p class="cv-texto"><b>Por quê:</b> ${comNegrito(ver.porque)}</p>` : ''}${Object.entries(PROPOSITOS).filter(([k]) => tudo && typeof ver.propositos?.[k] === 'string' && ver.propositos[k].trim()).map(([k, nome]) => `<p class="cv-texto"><b>${nome}:</b> ${comNegrito(ver.propositos[k])}</p>`).join('')}` : ''}${(tudo ? resumo360 : []).map(([t, x]) => `<p class="cv-texto"><b>${t}:</b> ${comNegrito(x)}</p>`).join('')}${fazer.length ? `<p class="cv-texto"><b>O que fazer:</b></p>${listaCv((tudo ? fazer : fazer.slice(0, 4)).map(t => linhaCv({ icone: tomTile('ideia'), titulo: t })))}` : ''}${botao}`));
-    if (tudo && cen.length) partes.push(carrosselCv(cen.map((t, i) => {
+    if (resumo360.length || fazer.length || ver) partes.push(blocoCv(`${ver ? `<p class="cv-resumo">${chip(TOM_VEREDITO[ver.tom], ROTULO_VEREDITO[ver.tom])}</p><p class="cv-texto">${comNegrito(ver.texto)}</p>${tudo && typeof ver.porque === 'string' && ver.porque.trim() ? `<p class="cv-texto"><b>Por quê:</b> ${comNegrito(ver.porque)}</p>` : ''}${Object.entries(PROPOSITOS).filter(([k]) => tudo && typeof ver.propositos?.[k] === 'string' && ver.propositos[k].trim()).map(([k, nome]) => `<p class="cv-texto"><b>${nome}:</b> ${comNegrito(ver.propositos[k])}</p>`).join('')}` : ''}${(tudo ? resumo360 : []).map(([t, x]) => `<p class="cv-texto"><b>${t}:</b> ${comNegrito(x)}</p>`).join('')}${fazer.length ? `<p class="cv-texto"><b>O que fazer:</b></p>${listaCv((tudo ? fazer : fazer.slice(0, 4)).map(t => linhaCv({ titulo: t, classe: 'longa' })))}` : ''}${botao}`));
+    if (tudo && cen.length) partes.push('<h3 class="grupo-cv">O cenário, tema por tema</h3>', listaCv(cen.map((t, i) => {
       const tema = TEMAS_360[t.tema] || t.tema || 'Mercado', titulo = t.titulo || tema;
-      modelos.push(detalheCv(`det-cen-${i}`, titulo, `${t.numero ? `<p class="cv-resumo"><b>${esc(t.numero)}</b> <span class="suave">${esc(tema)}</span></p>` : ''}
+      modelos.push(detalheCv(`det-cen-${i}`, titulo, `${t.numero ? `<p class="cv-resumo"><b>${esc(t.numero)}</b> ${esc(tema)}</p>` : ''}
         ${t.leitura ? `<p class="cv-texto">${comNegrito(t.leitura)}</p>` : ''}${t.efeito ? `<p class="cv-texto"><b>Na sua carteira:</b> ${comNegrito(t.efeito)}</p>` : ''}
         <p class="cv-nota">${esc([t.fonte, t.data ? ddmm(t.data) : ''].filter(Boolean).join(' · '))}</p>`));
-      return `<article class="analise-cv tom-info" role="button" tabindex="0" data-detalhe="det-cen-${i}" aria-label="${esc(`${titulo} — ler tudo`)}">
-        <span class="an-topo">${tomTile('info')}<small>${esc(tema)}${t.data ? ` · ${esc(ddmm(t.data))}` : ''}</small></span>
-        <b>${esc(titulo)}</b><p>${t.numero ? `<b>${esc(t.numero)}</b> · ` : ''}${comNegrito(t.leitura || '')}</p>${t.efeito ? `<p class="an-acao"><b>Na carteira:</b> ${comNegrito(t.efeito)}</p>` : ''}
-      </article>`;
-    }), 'Mercado hoje'));
+      return linhaCv({ titulo, sub: comNegrito(t.leitura || t.efeito || ''), valor: t.numero && t.numero.length <= 12 ? esc(t.numero) : '', classe: 'corta', attr: `data-detalhe="det-cen-${i}"` });
+    })));
   }
-  // mercado: um cartão por ativo, o que pede ação primeiro; tocar abre a ação inteira e o porquê
-  if (tudo && merc.length) {
-    partes.push(secaoCv('Mercado', { id: 'v10-analises-mercado', contagem: merc.length }), carrosselCv([...merc].sort((a, b) => ORDEM_TOM[tomMercado(a.urgencia)] - ORDEM_TOM[tomMercado(b.urgencia)]).map((a, i) => {
-      const tom = tomMercado(a.urgencia);
-      modelos.push(detalheCv(`det-merc-${i}`, a.n, `<p class="cv-resumo">${chip(tom, ROTULO_MERCADO[tom])}${a.classe ? ` <span class="suave">${esc(a.classe)}</span>` : ''}</p>
-        ${typeof a.dm === 'number' || RESULTADO_ATIVO[a.resultado] ? linhasDet([typeof a.dm === 'number' && ['No mês', sinal(a.dm)], typeof a.dm === 'number' && a.bench && [a.bench, sinal(a.benchm)], RESULTADO_ATIVO[a.resultado] && ['Resultado', RESULTADO_ATIVO[a.resultado]]]) : ''}
-        <p class="cv-texto"><b>Ação:</b> ${comNegrito(a.acao || '')}</p>${a.expl ? `<p class="cv-texto">${comNegrito(a.expl)}</p>` : ''}
-        <p class="cv-nota">Opinião do Claude a partir da sua estratégia e do mercado${a.data_ref ? ` em ${esc(ddmm(a.data_ref))}` : ''} — não é recomendação profissional.</p>`));
-      return cartaoCv({
-        codigo: codigoAtivo(a.n), nome: a.classe || a.n, classe: `mercado tom-${tom}`, destaque: i === 0, attr: `data-detalhe="det-merc-${i}"`,
-        topo: chip(tom, ROTULO_MERCADO[tom]),
-        valor: typeof a.dm === 'number' ? `${sinal(a.dm)}<small> no mês</small>` : '',
-        rodape: `<span>${comNegrito(a.acao || '')}</span>`,
-      });
-    }), 'Mercado'), '<p class="cv-nota fora">Opinião do Claude a partir da sua estratégia e do mercado — não é recomendação profissional.</p>');
-  }
+  // mercado: uma linha por ativo, o que pede ação primeiro; tocar abre a ação inteira e o porquê
+  if (tudo && merc.length) partes.push(secaoCv('Mercado', { id: 'v10-analises-mercado', contagem: merc.length }), cortada([...merc].sort((a, b) => ORDEM_TOM[tomMercado(a.urgencia)] - ORDEM_TOM[tomMercado(b.urgencia)]).map((a, i) => {
+    const tom = tomMercado(a.urgencia);
+    modelos.push(detalheCv(`det-merc-${i}`, a.n, `${linhasDet([['Situação', ROTULO_MERCADO[tom]], a.classe && ['Classe', esc(a.classe)], typeof a.dm === 'number' && ['No mês', sinal(a.dm)], typeof a.dm === 'number' && a.bench && [a.bench, sinal(a.benchm)], RESULTADO_ATIVO[a.resultado] && ['Resultado', RESULTADO_ATIVO[a.resultado]]])}
+      <p class="cv-texto"><b>Ação:</b> ${comNegrito(a.acao || '')}</p>${a.expl ? `<p class="cv-texto">${comNegrito(a.expl)}</p>` : ''}
+      <p class="cv-nota">Opinião do Claude a partir da sua estratégia e do mercado${a.data_ref ? ` em ${esc(ddmm(a.data_ref))}` : ''}. Não é recomendação profissional.</p>`));
+    return linhaCv({ titulo: a.n, sub: `<span class="${tom === 'ruim' ? 'cai' : ''}">${ROTULO_MERCADO[tom]}</span>: ${comNegrito(a.acao || '')}`, valor: typeof a.dm === 'number' ? sinal(a.dm) : '', classe: 'corta', attr: `data-detalhe="det-merc-${i}"` });
+  }), 'mercado-ativos', o, 6), '<p class="cv-nota">Opinião do Claude a partir da sua estratégia e do mercado. Não é recomendação profissional.</p>');
   // conferir caixa × carteira
   if (cart) {
     let itens = [];
     try { itens = itensConferencia(m, dados, cart, ctx); } catch { /* sem conferência */ }
     const pend = [...itens.filter(i => i.tom === 'ruim'), ...itens.filter(i => i.tom === 'atencao')], certos = itens.filter(i => !pend.includes(i));
-    if (itens.length) partes.push(secaoCv('Conferir caixa × carteira', { id: 'v10-analises-conferir', contagem: pend.length ? `${pend.length} a ver` : null }), blocoCv(`${listaCv((o.abertos?.has('conferir') ? pend : pend.slice(0, 2)).map(i => linhaCv({ icone: tomTile(i.tom), titulo: i.titulo, sub: i.texto || '' })))}${pend.length > 2 && !o.abertos?.has('conferir') ? linkCv(`Ver os ${pend.length}`, 'data-abrir="conferir"') : ''}${certos.length ? `<p class="ok-cv">${icTom('bom')}<span><b>${certos.length} ${certos.length === 1 ? 'ponto bate' : 'pontos batem'}</b><small>${esc(certos.map(i => i.titulo).join(' · '))}</small></span></p>` : ''}`));
+    if (itens.length) partes.push(secaoCv('Conferir caixa × carteira', { id: 'v10-analises-conferir', contagem: pend.length ? `${pend.length} a ver` : null }), blocoCv(`${listaCv((o.abertos?.has('conferir') ? pend : pend.slice(0, 2)).map(i => linhaCv({ icone: iconeTom(i.tom), titulo: i.titulo, sub: i.texto || '', classe: 'longa' })))}${pend.length > 2 && !o.abertos?.has('conferir') ? linkCv(`Ver os ${pend.length}`, 'data-abrir="conferir"') : ''}${certos.length ? listaCv([linhaCv({ icone: iconeTom('bom'), titulo: `${certos.length} ${certos.length === 1 ? 'ponto bate' : 'pontos batem'}`, sub: esc(certos.map(i => i.titulo).join(' · ')), classe: 'longa' })]) : ''}`));
   }
   const hist = secao(() => fechadosCv(dados));
-  if (hist) partes.push(secaoCv('Meses fechados', { id: 'v10-analises-historico' }), blocoCv(hist));
+  if (hist) partes.push(secaoCv('Meses fechados', { id: 'v10-analises-historico' }), hist);
   partes.push(...modelos);
   return partes.join('');
 }
 
-// v9.28: os gráficos no Carvão (carvao.js: areaCv, colunasCv) com os mesmos dados e dicas de antes
-function curvaCv({ tl }, ctx) {
-  const pontos = tl.porDia.map(p => {
-    const sem = SEMANA[new Date(ctx.ano, ctx.mes - 1, p.dia).getDay()];
-    const evs = p.eventos.filter(e => Math.abs(e.valor) >= 1).slice(0, 3).map(e => `${nomeCurto(e.desc)} ${e.valor > 0 ? '+' : ''}${brl(e.valor)}`);
-    return { x: p.dia, y: p.saldo, dica: `${pad(p.dia)}/${pad(ctx.mes)} (${sem}) · saldo ${brl(p.saldo)}${evs.length ? ` · ${evs.join(' · ')}` : ''}` };
-  });
-  return areaCv(pontos, { hojeX: ctx.mesPassou ? null : ctx.diaHoje, fim: true, rotulosX: [1, 8, 15, 22, ctx.dias].map(d => ({ x: d, texto: String(d) })), rotulo: 'Saldo da conta dia a dia. Toque ou arraste para ver cada dia.' });
-}
 function fechadosCv(dados) {
   const lista = (dados.mesesFechados || []).filter(m => m.resultado && typeof m.resultado.saldo === 'number').slice(-8);
-  if (!lista.length) return '';
-  return colunasCv(lista.map(m => ({ rotulo: MES3[Number(m.periodo.split('-')[1]) - 1], valor: m.resultado.saldo, dica: `${m.periodoLabel || m.periodo}: ${m.resultado.saldo >= 0 ? '+' : ''}${brl(m.resultado.saldo)}` })),
-    { formato: v => compacto(v), rotulo: 'Sobra de cada mês fechado' });
+  return lista.length < 2 ? '' : colunasRegua({ itens: lista.map((m, i) => ({ rotulo: MES3[Number(m.periodo.split('-')[1]) - 1].toLowerCase(), valor: m.resultado.saldo, marcada: i === lista.length - 1, dica: `${m.periodoLabel || m.periodo}: ${m.resultado.saldo >= 0 ? '+' : ''}${brl(m.resultado.saldo)}` })), rotulo: 'Sobra de cada mês fechado' });
 }
 
 // v11.1–11.3: as telas da Meia-noite (o Cartão é uma vista do Mês: telaCartao.js)
@@ -1099,37 +828,23 @@ export function mesesDoSeletor(dados, m) {
   const futuros = Math.max(m?.p12?.meses?.length || 0, (m?.cf?.meses || []).filter(x => x.chave > dados.periodo).length);
   return [...passados, dados.periodo, ...Array.from({ length: futuros }, (_, i) => somaMes(dados.periodo, i + 1))];
 }
-export function seletorMes(dados, m, mesVer) {
-  const lista = mesesDoSeletor(dados, m);
-  const atual = mesVer || dados.periodo, i = lista.indexOf(atual);
-  const tipo = atual === dados.periodo ? (hojeBrasil().slice(0, 7) > dados.periodo ? 'falta fechar' : 'este mês') : atual < dados.periodo ? 'fechado' : 'projeção';
-  const seta = (alvo, rot, d) => `<button type="button" class="sm-seta" ${alvo ? `data-mes-ver="${alvo}"` : 'disabled'} aria-label="${rot}">${svg(d)}</button>`;
-  return `<div class="seletor-mes${mesVer ? ' fora' : ''}" role="group" aria-label="Mês">
-    ${seta(lista[i - 1], 'Mês anterior', '<path d="m15 18-6-6 6-6"/>')}
-    <span class="sm-mes" aria-live="polite"><b>${nomeMes(atual)}</b><small>${tipo}</small></span>
-    ${seta(lista[i + 1], 'Próximo mês', '<path d="m9 18 6-6-6-6"/>')}
-  </div>${mesVer ? '<button type="button" class="link sm-hoje" data-mes-ver="">Voltar para o mês aberto</button>' : ''}`;
-}
 
+// Outro mês escolhido na Conta: o número e a frase estão no alto (cabeca.js); aqui, as contas dele
 export function telaDoMes(mes, m, dados, opcoes = {}) {
   const gh = !!opcoes.github, nome = nomeMes(mes);
   if (mes < dados.periodo) {
     const f = (dados.mesesFechados || []).find(x => x.periodo === mes);
-    if (!f) return `<section class="cartao"><p class="cartao-sub">${esc(nome)} não está no histórico deste painel.</p></section>`;
-    const r = f.resultado || {};
-    const corrigir = gh ? `<button type="button" class="botao-sec" data-mes-fechado="${esc(mes)}">Corrigir este mês</button>` : '';
-    return `<section class="cartao hero"><p class="rotulo">Sobra de ${esc(nome)}</p>
-      <p class="hero-valor${(r.saldo ?? 0) < 0 ? ' ruim' : ''}">${brl(r.saldo ?? 0)}</p>
-      <p class="hero-sub">Mês fechado${f.fechadoEm ? ` em ${esc(f.fechadoEm.split('-').reverse().join('/'))}` : ''}${f.editadoApp ? ' · corrigido no app' : ''}.</p>${corrigir}</section>
-      <section class="cartao"><ul class="linhas">
-        ${linha('Entrou', brl(r.receitaTotal ?? 0), 'bom')}${linha('Contas fixas', brl(-(r.fixasTotal ?? 0)))}${linha('Variáveis (com o cartão)', brl(-(r.variaveisTotal ?? 0)))}
-        ${Number.isFinite(f.itau) ? linha('Fatura do Itaú <small class="suave">já dentro das variáveis</small>', brl(f.itau), 'suave') : ''}${Number.isFinite(r.saldoSalario) ? linha('Só com o salário', brl(r.saldoSalario), r.saldoSalario < 0 ? 'ruim' : '') : ''}
-      </ul>${f.notas ? `<details class="dobra"><summary><span>Anotação do mês</span></summary><p class="nota">${esc(f.notas)}</p></details>` : ''}</section>`;
+    if (!f) return `<p class="cv-nota">${esc(nome)} não está no histórico deste painel.</p>`;
+    const r = f.resultado || {}, v = x => esc(brl(x));
+    return `${secaoCv('Como fechou')}${listaCv([
+      linhaCv({ titulo: 'Entrou', valor: v(r.receitaTotal ?? 0) }), linhaCv({ titulo: 'Contas fixas', valor: v(-(r.fixasTotal ?? 0)) }), linhaCv({ titulo: 'Variáveis, com o cartão', valor: v(-(r.variaveisTotal ?? 0)) }),
+      ...(Number.isFinite(f.itau) ? [linhaCv({ titulo: 'Fatura do Itaú', sub: 'já dentro das variáveis', valor: v(f.itau), attr: 'data-ver-cartao' })] : []),
+      ...(Number.isFinite(r.saldoSalario) ? [linhaCv({ titulo: 'Só com o salário', valor: `<span class="${r.saldoSalario < 0 ? 'cai' : ''}">${v(r.saldoSalario)}</span>` })] : []),
+    ])}${f.notas ? `${secaoCv('Anotação do mês')}<p class="cv-texto">${esc(f.notas)}</p>` : ''}${gh ? acoesCv([{ rotulo: 'Corrigir este mês', attr: `data-mes-fechado="${esc(mes)}"` }]) : ''}`;
   }
   // futuro
-  const i = mesesEntre(dados.periodo, mes) - 1;
-  const x = m?.p12?.meses?.length ? resumoMeses(m.p12.meses)[i] : null;
-  if (!x) return `<section class="cartao"><p class="cartao-sub">A projeção do painel não chega a ${esc(nome)}.</p></section>`;
+  const x = m?.p12?.meses?.length ? resumoMeses(m.p12.meses)[mesesEntre(dados.periodo, mes) - 1] : null;
+  if (!x) return `<p class="cv-nota">A projeção do painel não chega a ${esc(nome)}.</p>`;
   const conhecidos = dados.valoresConhecidos || [], fatura = faturasDoCartao(m, dados).find(f => f.ym === mes);
   const itemDe = desc => {
     for (const lista of ['despesasFixas', 'receitas', 'obrigacoesCaixa']) {
@@ -1139,29 +854,17 @@ export function telaDoMes(mes, m, dados, opcoes = {}) {
     return null;
   };
   // v11.22: as entradas agendadas no app entram na projeção (motor.js); tocar tira, como na lista de agendados
-  const entradasApp = (dados.entradasFuturasApp || []).filter(e => e.mes === mes);
-  const daApp = e => e.valor > 0 && entradasApp.find(a => a.descricao === e.desc && Math.abs(a.valor - e.valor) < 0.005);
+  const entradasApp = (dados.entradasFuturasApp || []).filter(e => e.mes === mes), [ano, mm] = mes.split('-').map(Number);
+  const daApp = e => e.valor > 0 && entradasApp.find(a => a.descricao === e.desc && Math.abs(a.valor - e.valor) < 0.005), dia = d => diaCv(d, SEMANA[new Date(ano, mm - 1, d).getDay()]);
   const evs = x.evs.filter(e => Math.abs(e.valor) >= 0.005).map(e => { // conta que não se repete fica com 0 no motor
-    const app = daApp(e);
-    if (app) {
-      const dentro = `<span class="conta-dia"><b>${pad(e.dia)}</b></span><span class="rec-nome">${esc(e.desc)}<small>lançada no app${gh ? ' · toque para tirar' : ''}</small></span><b class="bom">+${brl(e.valor)}</b>`;
-      return gh ? `<li><button type="button" class="rec-linha" data-entrada-futura="${esc(app.id)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
-    }
-    const ref = gh && itemDe(e.desc);
-    const sabido = ref && conhecidos.some(v => v.lista === ref.lista && v.id === ref.id && v.mes === mes);
-    const dentro = `<span class="conta-dia"><b>${pad(e.dia)}</b></span><span class="rec-nome">${esc(nomeCurto(e.desc))}<small>${sabido ? 'valor deste mês já informado' : e.est ? 'estimado' : ref ? 'toque para mudar só este mês' : ''}</small></span><b class="${e.valor > 0 ? 'bom' : ''}">${e.valor > 0 ? '+' : ''}${brl(e.valor)}</b>`;
-    return ref ? `<li><button type="button" class="rec-linha" data-valor-futuro="${esc(`${ref.lista}|${ref.id}|${mes}`)}">${dentro}</button></li>` : `<li class="rec-linha">${dentro}</li>`;
-  }).join('');
+    const app = daApp(e), valor = `${e.valor > 0 ? '+' : ''}${esc(brl(Math.abs(e.valor)))}`;
+    if (app) return linhaCv({ icone: dia(e.dia), titulo: e.desc, sub: `lançada no app${gh ? ', toque para tirar' : ''}`, valor, attr: gh ? `data-entrada-futura="${esc(app.id)}"` : '' });
+    const ref = gh && itemDe(e.desc), sabido = ref && conhecidos.some(v => v.lista === ref.lista && v.id === ref.id && v.mes === mes);
+    return linhaCv({ icone: dia(e.dia), titulo: nomeCurto(e.desc), sub: sabido ? 'valor deste mês já informado' : e.est ? 'estimado' : ref ? 'toque para mudar só este mês' : '', valor, attr: ref ? `data-valor-futuro="${esc(`${ref.lista}|${ref.id}|${mes}`)}"` : '' });
+  });
   const foraDoMotor = entradasApp.filter(a => !x.evs.some(e => daApp(e) === a)); // painel com outro código: lista à parte
-  const dia = pad(Math.min(Number((opcoes.hoje || '').slice(8, 10)) || 1, new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate()));
-  return `<section class="cartao hero"><p class="rotulo">Sobra prevista · ${esc(nome)}</p>
-    <p class="hero-valor${x.sobra < 0 ? ' ruim' : ''}">${x.sobra > 0 ? '+' : ''}${brl0(x.sobra)}</p>
-    <p class="hero-sub">Entra ${brl0(x.entra)} · sai ${brl0(x.sai)}. Projeção do painel com o que já se sabe hoje.</p>
-    <div class="chips">${x.vermelho ? chip('ruim', `Vermelho no dia ${x.minDia}`) : ''}${x.colchao ? chip('info', `Comece o mês com ${brl0(x.colchao)}`) : ''}</div>
-    ${gh ? `<div class="botoes-linha"><button type="button" class="botao-sec" data-nova-conta="despesa" data-nova-data="${mes}-${dia}">+ A pagar neste mês</button><button type="button" class="botao-sec" data-nova-conta="receita" data-nova-data="${mes}-${dia}">+ Entrada neste mês</button></div>` : ''}
-  </section>
-  <section class="cartao"><div class="cartao-topo"><h2>O que entra e o que sai</h2></div>
-    <p class="cartao-sub">${gh ? 'Contas que se repetem: toque para mudar o valor só deste mês.' : 'Previsto para o mês.'}</p>
-    <ul class="recorrentes lista-rec">${evs}${foraDoMotor.map(e => `<li class="rec-linha"><span class="conta-dia"><b>${pad(e.dia || 1)}</b></span><span class="rec-nome">${esc(e.descricao)}<small>lançada no app · entra quando o mês abrir</small></span><b class="bom">+${brl(e.valor)}</b></li>`).join('')}</ul>
-  </section>${fatura ? blocoCv(listaCv([linhaCv({ titulo: `Fatura de ${nome.toLowerCase()}`, sub: 'o que já está comprometido no cartão', valor: esc(brl(fatura.valor)), attr: 'data-ver-cartao' })])) : ''}`;
+  const d0 = pad(Math.min(Number((opcoes.hoje || '').slice(8, 10)) || 1, new Date(ano, mm, 0).getDate()));
+  return `${secaoCv('O que entra e o que sai', { contagem: evs.length || null, link: gh ? `<span>${linkCv('A pagar', `data-nova-conta="despesa" data-nova-data="${mes}-${d0}"`)}${linkCv('Entrada', `data-nova-conta="receita" data-nova-data="${mes}-${d0}"`)}</span>` : '' })}
+    ${listaCv([...evs, ...foraDoMotor.map(e => linhaCv({ icone: dia(e.dia || 1), titulo: e.descricao, sub: 'lançada no app, entra quando o mês abrir', valor: `+${esc(brl(e.valor))}` })),
+      ...(fatura ? [linhaCv({ titulo: `Fatura de ${nome.toLowerCase()}`, sub: 'o que já está comprometido no cartão', valor: esc(brl(fatura.valor)), attr: 'data-ver-cartao' })] : [])])}`;
 }

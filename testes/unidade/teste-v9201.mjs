@@ -24,9 +24,9 @@ confere('ícone de categoria salva com verde sai sem verde', !/#16a34a/.test(h) 
 
 const { htmlTopoCarvao } = await import('../../app/v10.js');
 const css = fs.readFileSync(new URL('../../app/estilo.css', import.meta.url), 'utf8');
-const t = htmlTopoCarvao({ titulo: 'Boa noite', sub: 'nov · 16 dias', eyebrow: 'Fatura até agora', valor: 2800, pilulas: [] });
+const t = htmlTopoCarvao({ titulo: 'Boa noite', sub: 'nov · 16 dias', eyebrow: 'Fatura até agora', valor: 2800 });
 confere('cabeçalho pequeno fora do topo (o overflow do topo o escondia)', t.indexOf('topo-mini') > t.indexOf('</header>') && t.includes('R$'), t.slice(-200));
-confere('o topo não encolhe mais ao rolar (era o que fazia a página pular)', !/.compacto .topo-(carvao|num|eyebrow|pilulas)/.test(css) && !/topo-carvao {[^}]*sticky/.test(css));
+confere('o topo não encolhe mais ao rolar (era o que fazia a página pular)', !/.compacto .topo-(carvao|num|eyebrow)/.test(css) && !/topo-carvao {[^}]*sticky/.test(css));
 confere('sem âmbar forçado nos ícones de categoria', !/.cat-ic { --cat/.test(css));
 console.log(`v9.20.1: ${ok} ok, ${falhas} falhas`);
 process.exitCode = falhas ? 1 : 0;

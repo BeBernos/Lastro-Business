@@ -82,6 +82,9 @@ export function mascarar(raiz) {
     b.setAttribute('aria-label', esconderValores ? 'Mostrar os valores' : 'Esconder os valores');
   });
   if (!esconderValores) return;
+  raiz.querySelectorAll('.rg-v').forEach(e => { e.textContent = '•••'; }); // valor sem o "R$" (regua.js)
+  // o balão do gráfico e o nome lido em voz alta também dizem o valor
+  for (const k of ['data-dica', 'aria-label']) raiz.querySelectorAll(`[${k}*="R$"]`).forEach(e => e.setAttribute(k, e.getAttribute(k).replace(RE_VALOR_BRL, '$1•••')));
   const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.includes('R$')) n.nodeValue = n.nodeValue.replace(RE_VALOR_BRL, '$1•••');
 }

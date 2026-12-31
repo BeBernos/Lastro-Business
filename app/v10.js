@@ -1,16 +1,16 @@
 // A casca do app (nasceu no Carvão, v9.18; Meia-noite desde a v11.4 e a única interface desde a v11.5). Funções puras:
 // os destinos da barra, os números do topo de cada tela, o HTML do topo, da barra e da abertura.
 import { brl, brl0, esc } from './graficos.js';
-import { posicao, reserva } from './carteira.js';
-import { alocacaoVsAlvo } from './estrategia.js';
-import { resultadoDoMes, valorPorFonte } from './investimentos.js';
+import { posicao } from './carteira.js';
+import { numeroCv, fatosCv } from './regua.js';
 import { emTransito } from './liquidez.js';
-import { contexto, mesDeHoje } from './resumo.js';
+import { contexto } from './resumo.js';
 import { livreDeVerdade, metaDoCartao } from './indicadores.js';
 import { cartaoDoMes } from './cartao.js';
 import { caixaHoje, hojeBrasil } from './lancamentos.js';
 import { planoSalario } from './v12.js';
 
+const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 // A barra: Hoje · Mês · Patrimônio · Plano · Mais · ＋ (v12.0; o ＋ na ponta desde a v12.2; o Cartão mora no Mês desde a v11.1). O menu (⋯) continua no
@@ -30,59 +30,43 @@ function saudacao(agora) {
   return h >= 5 && h < 12 ? 'Bom dia' : h >= 12 && h < 18 ? 'Boa tarde' : 'Boa noite'; // madrugada é "Boa noite"
 }
 
-// { titulo, sub, eyebrow, valor (número ou null), pilulas }
+// { titulo, sub, eyebrow, valor (número ou null), nota (o que a frase do topo acrescenta) }; no Plano, atrasados e proximo
 export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
   const ctx = contexto(dados, agora);
   // v11.19: o dia de hoje de verdade (não o último dia dos dados): com o mês ainda aberto depois da virada, o que liquidou
   // e os passos atrasados são os de hoje — o mesmo dia das telas e do Conferir com o banco
   const hoje = hojeBrasil(agora);
   const c = m?.c || {};
-  const sub = `${MESES[ctx.mes - 1].slice(0, 3)} · ${ctx.mesPassou ? 'falta fechar' : (n => (n > 1 ? `faltam ${n} dias` : n ? 'falta 1 dia' : 'último dia'))(ctx.dias - ctx.diaHoje)}`;
-  const base = { titulo: saudacao(agora), sub, eyebrow: '', valor: null, pilulas: [] };
+  const resta = `${MESES[ctx.mes - 1]}, ${ctx.mesPassou ? 'falta fechar' : (n => (n > 1 ? `faltam ${n} dias` : n ? 'falta 1 dia' : 'último dia'))(ctx.dias - ctx.diaHoje)}`;
+  const base = { titulo: 'Hoje', sub: `${SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()]}, ${Number(hoje.slice(8))} de ${MESES[Number(hoje.slice(5, 7)) - 1]}`, eyebrow: '', valor: null, nota: '' };
   if (aba === 'inicio') {
     if (ctx.mesPassou) return { ...base, eyebrow: `Falta fechar ${MESES[ctx.mes - 1]}` };
     // v11.0: o "Livre de verdade" — a sobra do mês já tem dono (os aportes do plano); livre é o que cabe no cartão
     if (m?.c) {
       const l = livreDeVerdade(m, dados, cart, ctx), mt = metaDoCartao(c, dados);
-      if (l.cartao) return { ...base, eyebrow: l.cartao.passou ? 'O cartão passou da meta' : 'Livre para gastar até a fatura fechar', valor: l.cartao.passou ? -l.cartao.passou : l.valor, detalhe: 'det-livre',
-        pilulas: [...(l.cartao.passou ? (mt ? [`Até ${brl0(mt.porDia)} por dia fecha em ${brl0(mt.alvo)}`] : []) : [`${brl(l.cartao.porDia)} por dia`]), l.planoPassa ? { texto: `Faltam ${brl(l.planoPassa)} para os aportes do plano caberem`, tom: 'ruim' } : 'O resto do mês já tem destino'] };
-      return { ...base, eyebrow: 'Livre para gastar', valor: l.valor, detalhe: 'det-livre', pilulas: l.aportes ? ['Já sem os aportes do plano'] : [] };
+      if (l.cartao) return { ...base, eyebrow: l.cartao.passou ? 'O cartão passou da meta' : 'Livre até a fatura fechar', valor: l.cartao.passou ? -l.cartao.passou : l.valor, detalhe: 'det-livre',
+        nota: l.cartao.passou && mt ? `Até ${brl0(mt.porDia)} por dia fecha em ${brl0(mt.alvo)}` : '' };
+      return { ...base, eyebrow: 'Livre para gastar', valor: l.valor, detalhe: 'det-livre' };
     }
-    const falta = ctx.dias - ctx.diaHoje, porDia = falta > 0 ? c.saldo / falta : c.saldo;
-    return { ...base, eyebrow: 'Dá para gastar até o fim do mês', valor: c.saldo, pilulas: [`Hoje ${brl(porDia)}`, `Semana ${brl(porDia * Math.min(7, Math.max(1, falta)))}`] };
+    return base;
   }
   if (aba === 'carteira') {
     if (!cart) return { ...base, eyebrow: 'Carteira ainda não carregada' };
-    const p = posicao(cart), r = resultadoDoMes(cart);
-    const mercado = Number(r?.mercado) || 0;
-    let s = { estado: null, fiel: null };
-    try { s = saudeCarteira(alocacaoVsAlvo(cart), reserva(cart)); } catch { /* carteira sem estratégia */ }
-    const tom = { Saudável: 'bom', Atenção: 'atencao', 'Fora do plano': 'ruim' }[s.estado];
+    const p = posicao(cart);
     // v10.0.1: a data dos valores (as atualizações automáticas), não a última data oficial do Claude — "posição de 13/11"
     // com valores de 19/11 confundia
-    const liq = emTransito(dados, cart, hoje); // v11.7: compras que o banco ainda não mostra (já contam aqui)
     const dv = [p.data, ...Object.values(p.h?.ativos_atualizado_em || {})].filter(d => /^\d{4}-\d{2}-\d{2}/.test(d || '')).sort().pop() || p.data;
-    return { ...base, titulo: 'Patrimônio', sub: `valores de ${dv.slice(8, 10)}/${dv.slice(5, 7)}`, eyebrow: 'Patrimônio investido', valor: p.total,
-      fontes: valorPorFonte(cart), // v9.30: Itaú e Binance logo embaixo do total
-      pilulas: [...(s.estado ? [{ texto: { Saudável: 'Carteira saudável', Atenção: 'Carteira pede atenção' }[s.estado] || s.estado, tom }] : []), { texto: `${brl(Math.abs(mercado))} no mês`, seta: mercado < 0 ? 'cai' : 'sobe' }, ...(s.fiel != null ? [`${s.fiel}% fiel ao alvo`] : []), ...(liq.aporte ? [`${brl(liq.aporte)} a liquidar`] : [])] }; // v11.6.2: rótulos que dizem de quê
+    return { ...base, titulo: 'Patrimônio', sub: `valores de ${dv.slice(8, 10)}/${dv.slice(5, 7)}`, eyebrow: 'Investido', valor: p.total };
   }
-  // v14.4: a vista Cartão do Mês já mostra a fatura no quadro dela; o topo só a repete na faixa pequena, com a tela rolada
-  if (aba === 'cartao') return { ...base, titulo: 'Mês', mini: [`Fatura de ${MESES[ctx.mes - 1]}`, cartaoDoMes(c, dados).fatura] };
+  if (aba === 'cartao') return { ...base, titulo: 'Mês', eyebrow: `Fatura de ${MESES[ctx.mes - 1]}`, valor: cartaoDoMes(c, dados).fatura };
   if (aba === 'mes' && Array.isArray(m?.tl?.porDia) && m.tl.porDia.length && Number.isFinite(c.caixa)) {
-    // v9.25: o Caixa também responde no topo — o saldo de hoje, o pior ponto daqui em diante e como o mês fecha
-    // v13.1: com o mês virado, o mês de hoje (projeção), nunca um dia que já passou
-    const novo = mesDeHoje(m, ctx), porDia = novo?.porDia || m.tl.porDia;
-    const futuro = porDia.filter(p => p.dia >= (novo?.dia || ctx.diaHoje));
-    const min = (futuro.length ? futuro : porDia).reduce((a, p) => (p.saldo < a.saldo ? p : a));
-    const fim = porDia[porDia.length - 1];
     // v11.6.3 (bug do Bruno): na conta = só o confirmado até hoje, como o banco e o "Conferir com o saldo do banco". A
     // v11.1 usava a agenda do dia, que soma também o "a receber": voltar uma entrada para "a receber" não mudava nada
     // v11.8: mais o aporte que o banco ainda não tirou da conta (o mesmo número do Conferir com o banco)
-    const hj = hoje, tr = emTransito(dados, cart, hj);
-    const valor = Math.round((caixaHoje(dados, hj) + tr.aporte) * 100) / 100;
+    const tr = emTransito(dados, cart, hoje);
+    const valor = Math.round((caixaHoje(dados, hoje) + tr.aporte) * 100) / 100;
     const sai = tr.itens.filter(i => i.tipo === 'aporte').map(i => i.ate).sort()[0];
-    return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor,
-      pilulas: [...(tr.aporte ? [`${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}`] : []), `${min.saldo < 0 ? 'Fica negativa' : 'Menor saldo'} ${brl(min.saldo)} no dia ${min.dia}`, `${novo ? `Fecha ${MESES[novo.mes - 1]}` : 'Fecha'} com ${brl(fim.saldo)}`] };
+    return { ...base, titulo: 'Mês', eyebrow: 'Na conta hoje', valor, nota: tr.aporte ? `${brl(tr.aporte)} de aporte sai ${sai.slice(8, 10)}/${sai.slice(5, 7)}` : '' };
   }
   if (aba === 'analises') {
     // v11.3: o Plano responde no topo com os passos feitos do plano; a nota de saúde saiu
@@ -90,45 +74,33 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
     const total = ps.filter(p => !/cancel/i.test(p.status || '')).length, feitos = ps.filter(p => /conclu/i.test(p.status || '')).length;
     const pend = ps.filter(p => !/conclu|decidid|cancel/i.test(p.status || '')), atras = pend.filter(p => String(p.quando || '').slice(0, 10) && String(p.quando).slice(0, 10) < hj).length;
     const prox = pend.map(p => String(p.quando || '').slice(0, 10)).filter(q => q >= hj).sort()[0];
-    return { ...base, titulo: 'Plano', eyebrow: total ? 'Passos do plano feitos' : 'Plano', valor: null, numeroTexto: total ? String(feitos) : '', numeroSufixo: total ? ` de ${total}` : '',
-      pilulas: [atras ? { texto: `${atras} ${atras === 1 ? 'atrasado' : 'atrasados'}`, tom: 'ruim' } : '', prox ? `Próximo: ${prox.slice(8, 10)}/${prox.slice(5, 7)}` : ''].filter(Boolean) };
+    return { ...base, titulo: 'Plano', sub: resta, eyebrow: total ? 'Passos do plano feitos' : 'Plano', valor: null, numeroTexto: total ? String(feitos) : '', numeroSufixo: total ? ` de ${total}` : '',
+      atrasados: atras, proximo: prox ? `${prox.slice(8, 10)}/${prox.slice(5, 7)}` : '' };
   }
   if (aba === 'mais') {
     // v12.0: o Mais responde no topo se o salário paga o mês (a meta de lá)
     let ps = null;
     try { ps = ctx.mesPassou ? null : planoSalario(m, dados); } catch { /* sem motor */ }
     // v14.1: um número no topo, como nas outras abas
-    return ps ? { ...base, titulo: 'Mais', eyebrow: ps.fecha ? 'Sobra só com o salário, no ritmo' : 'Falta para o salário pagar o mês', valor: ps.fecha ? ps.saldo : ps.falta,
-      pilulas: [{ texto: `${brl(ps.proj)} em variáveis no ritmo`, tom: ps.fecha ? 'bom' : 'ruim' }, `Meta: até ${brl(ps.teto)}`] } : { ...base, titulo: 'Mais', eyebrow: 'Para agir no mês', pilulas: [] };
+    return ps ? { ...base, titulo: 'Mais', sub: resta, eyebrow: ps.fecha ? 'Sobra só com o salário, no ritmo' : 'Falta para o salário pagar o mês', valor: ps.fecha ? ps.saldo : ps.falta } : { ...base, titulo: 'Mais', sub: resta, eyebrow: 'Para agir no mês' };
   }
   const nomes = { mes: 'Mês' };
   return { ...base, titulo: nomes[aba] || base.titulo, sub: '' };
 }
 
-const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
-// pílula do topo: texto, ou { texto, seta: 'sobe'|'cai' } (seta desenhada) ou { texto, tom } (estado: ícone + texto)
-const ESTADOS = {
-  ruim: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M12 7.6v5.2M12 16.4v.01" style="stroke:var(--cv-tinta)" stroke-width="2.6"/>',
-  atencao: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M12 7.6v5.2M12 16.4v.01" style="stroke:var(--cv-tinta)" stroke-width="2.6"/>',
-  bom: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="m8 12.3 2.8 2.8L16.2 9.6" style="stroke:var(--cv-tinta)" stroke-width="2.4"/>',
-};
-const SETAS = { sobe: '<path d="M12 18V6M7 11l5-5 5 5"/>', cai: '<path d="M12 6v12M7 13l5 5 5-5"/>' };
-const pilula = p => (typeof p === 'string' ? `<span>${esc(p)}</span>`
-  : `<span class="${p.seta || (p.tom ? `tom-${p.tom}` : '')}">${p.seta ? ic(SETAS[p.seta]) : p.tom ? ic(ESTADOS[p.tom] || ESTADOS.atencao) : ''}${esc(p.texto)}</span>`);
-
+// v15.0: o alto de toda tela, sempre na mesma ordem e altura: título (ou as vistas da aba), rótulo, número, uma frase, o gráfico e
+// até 3 fatos. info vem de cabecaDaTela (cabeca.js); frase e fatos já são HTML.
+const SETA = { antes: '<path d="m15 6-6 6 6 6"/>', depois: '<path d="m9 6 6 6-6 6"/>' };
 export function htmlTopoCarvao(info, { esconder = false } = {}) {
-  let numero = '';
-  if (info.valor != null) {
-    const [inteiro, cent] = brl(info.valor).split(',');
-    numero = `<b class="hero-valor topo-num num">${esc(inteiro)}${esconder || !cent ? '' : `<span class="cent">,${esc(cent)}</span>`}</b>`;
-  } else if (info.numeroTexto) {
-    numero = `<b class="topo-num num">${esc(info.numeroTexto)}${info.numeroSufixo ? `<span class="cent">${esc(info.numeroSufixo)}</span>` : ''}</b>`;
-  }
+  const numero = info.valor != null ? numeroCv(info.valor, { esconder }) : info.numeroTexto ? `<b class="topo-num num" data-tam="">${esc(info.numeroTexto)}${info.numeroSufixo ? `<small class="sufixo">${esc(info.numeroSufixo)}</small>` : ''}</b>` : '';
+  const titulo = info.vistas?.length ? `<div class="topo-vistas" role="radiogroup" aria-label="Ver a aba">${info.vistas.map(([v, r]) => `<label><input type="radio" name="det-${esc(info.id)}" value="${v}"${v === info.vista ? ' checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div>` : `<h1>${esc(info.titulo)}</h1>`;
+  const seta = (qual, rotulo) => `<button type="button" class="topo-seta" ${info.mes[qual] ? `data-mes-ver="${esc(info.mes[qual])}"` : 'disabled'} aria-label="${rotulo}">${ic(SETA[qual])}</button>`;
+  const sub = info.mes ? `<div class="topo-mes" role="group" aria-label="Mês">${seta('antes', 'Mês anterior')}${info.mes.fora ? `<button type="button" class="topo-mes-nome" data-mes-ver="" aria-label="Voltar para o mês aberto">${esc(info.mes.nome)}</button>` : `<span class="topo-mes-nome" aria-live="polite">${esc(info.mes.nome)}</span>`}${seta('depois', 'Próximo mês')}</div>` : info.sub ? `<p class="topo-sub">${esc(info.sub)}</p>` : '';
   return `<header class="topo-carvao">
-    <img class="topo-assinatura" src="icons/logo.svg" alt="">
     <div class="topo-linha">
-      <div class="topo-oi"><b>${esc(info.titulo)}</b>${info.sub ? `<span>${esc(info.sub)}</span>` : ''}</div>
+      <div class="topo-oi">${titulo}${sub}</div>
       <div class="topo-botoes">
         <button type="button" class="topo-btn" id="appBusca" aria-label="Buscar no app">${ic('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>')}</button>
         <button type="button" class="topo-btn" data-olho aria-label="Esconder os valores" aria-pressed="false">${ic('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>')}</button>
@@ -137,11 +109,11 @@ export function htmlTopoCarvao(info, { esconder = false } = {}) {
     </div>
     ${info.eyebrow ? `<p class="topo-eyebrow">${esc(info.eyebrow)}</p>` : ''}
     ${info.detalhe && numero ? `<button type="button" class="topo-num-btn" data-detalhe="${esc(info.detalhe)}" aria-label="Por que este número">${numero}</button>` : numero}
-    ${info.fontes?.length ? `<p class="topo-fontes">${info.fontes.map(f => `<span>${esc(f.nome)} <b class="num">${esc(brl(f.valor))}</b></span>`).join('')}</p>` : ''}
-    ${info.pilulas.length ? `<div class="topo-pilulas">${info.pilulas.map(pilula).join('')}</div>` : ''}
+    ${info.frase ? (info.fraseAttr ? `<button type="button" class="topo-frase" ${info.fraseAttr}>${info.frase}</button>` : `<p class="topo-frase">${info.frase}</p>`) : ''}
+    ${info.grafico || ''}
+    ${fatosCv(info.fatos || [])}
   </header>
-  <!-- v9.21: fora do header (o overflow dele escondia o cabeçalho fixo) -->
-  <div class="topo-mini" aria-hidden="true"><span>${esc(info.mini?.[0] || info.eyebrow || info.titulo)}</span>${info.mini ? `<b class="num">${esc(brl(info.mini[1]))}</b>` : info.valor != null ? `<b class="num">${esc(brl(info.valor))}</b>` : info.numeroTexto ? `<b class="num">${esc(info.numeroTexto)}${esc(info.numeroSufixo || '')}</b>` : ''}</div>`;
+  <div class="topo-mini" aria-hidden="true"><span>${esc(info.eyebrow || info.titulo)}</span>${info.valor != null ? `<b class="num">${esc(brl(info.valor))}</b>` : info.numeroTexto ? `<b class="num">${esc(info.numeroTexto)}${esc(info.numeroSufixo || '')}</b>` : ''}</div>`;
 }
 
 // v12.2: o ＋ entende a tela — no Patrimônio e no Plano ele abre o que é de investimento (e "Outros" leva ao de sempre)

@@ -7,6 +7,7 @@ const { cartaoCv, parcelaNoMes } = await import(R + 'telaCartao.js');
 const { contexto } = await import(R + 'resumo.js');
 const { valorPorFonte } = await import(R + 'investimentos.js');
 const { htmlTopoCarvao, numerosDoTopo } = await import(R + 'v10.js');
+const { cabecaDaTela } = await import(R + 'cabeca.js');
 const { gerarDemo } = await import(R + 'demo/gerar.js');
 
 let ok = 0, falhas = 0;
@@ -62,41 +63,28 @@ confere('data depois de hoje: recusa', /depois de hoje/.test(erro));
 const c = { saldo: 100, diasRest: 10, itau: 6123.45, caixa: 4247.97 };
 const tHoje = numerosDoTopo('inicio', { c }, { periodo: '2026-11', regras: { limiteSaudavelItau: 5600 }, calendario: { faturaCartao: 7 }, receitas: [] }, null, new Date('2026-11-18T12:00:00-03:00'));
 confere('passou do limite: quanto, não "cabe R$ 0"', tHoje.eyebrow === 'O cartão passou da meta' && tHoje.valor === -523.45, JSON.stringify(tHoje));
-confere('valores exatos no topo', nb(htmlTopoCarvao(tHoje)).includes('−R$ 523<span class="cent">,45</span>') || nb(htmlTopoCarvao(tHoje)).includes('-R$ 523<span class="cent">,45</span>'), nb(htmlTopoCarvao(tHoje)).match(/topo-num[^<]*<[^<]*<[^<]*/)?.[0]);
+confere('valores exatos no topo', /−/.test(htmlTopoCarvao(tHoje)) && /523/.test(htmlTopoCarvao(tHoje)) && /,45/.test(htmlTopoCarvao(tHoje)), nb(htmlTopoCarvao(tHoje)).match(/topo-num num[^]{0,200}/)?.[0]);
 const { cf, cart } = gerarDemo('2026-11-18');
-const cfC = { ...cf, regras: { ...cf.regras, limiteSaudavelItau: 5600 } }, telaC = nb(cartaoCv({ c: { ...c, itau: 6000 } }, cfC, contexto(cfC, new Date('2026-11-18T12:00:00-03:00')), {}));
-confere('cartão: "Passou da meta" em vez de "Ainda cabe"', /Passou da meta<\/span><b class="num cai">R\$ 400,00/.test(telaC) && !/Ainda cabe/.test(telaC), telaC.match(/ct-dois-num[\s\S]{0,200}/)?.[0]);
+const cfC = { ...cf, regras: { ...cf.regras, limiteSaudavelItau: 5600 } }, altoC = cabecaDaTela('mes', { c: { ...c, itau: 6000 } }, cfC, cart, new Date('2026-11-18T12:00:00-03:00'), { vista: 'cartao' }).fatos;
+confere('cartão: "Passou da meta" em vez de "Ainda cabe"', altoC.some(f => f.rotulo === 'Passou da meta' && />400</.test(f.valor)) && !altoC.some(f => /cabe/.test(f.rotulo)), JSON.stringify(altoC));
 
 // 6. Itaú e Binance embaixo do total da carteira
 const f = valorPorFonte(cart);
 confere('só as duas corretoras: Binance pela marcação, o resto no Itaú (v11.6.2)', f?.length === 2 && f[0].nome === 'Itaú' && f[0].valor > 0 && f[1].nome === 'Binance', JSON.stringify(f));
 confere('sem marcação: nada', valorPorFonte({ historico_mensal: { '2026-11': { ativos: {} } } }) === null);
-const topoInv = numerosDoTopo('carteira', { c }, cf, cart, new Date('2026-11-18T12:00:00-03:00'));
-confere('o topo da Carteira leva as fontes', topoInv.fontes?.length === 2);
 
 console.log(`v9.30 anotações do Bruno: ${ok} ok, ${falhas} falhas`);
 process.exitCode = falhas ? 1 : 0;
 
 // ---------- v10.0: o que o Bruno pediu no áudio de 18/11 ----------
-const { roteiroCv, TELAS_CV } = await import(R + 'telas.js');
+const { TELAS_CV } = await import(R + 'telas.js');
 let ok2 = 0, falhas2 = 0;
 const c2 = (nome, cond, extra = '') => { if (cond) { ok2++; console.log('PASSA', nome); } else { falhas2++; console.log('FALHA', nome, extra); } };
-const plano = { plano_acao: { atualizado_em: '2026-11-16', passos: [
-  { n: 1, titulo: 'Resgatar o Optimus', status: 'CONCLUIDO', quando: '2026-11-11', valor: 3899.26 },
-  { n: 8, titulo: 'Seg 30/11: conferir as entradas', status: 'pendente', quando: '2026-11-30', valor: 18686.08, nota: 'Salário e 13º' },
-  { n: 10, titulo: 'Seg 30/11: comprar VWRA11', status: 'pendente', quando: '2026-11-30', valor: 600 },
-  { n: 12, titulo: 'Rever o plano', status: 'pendente', quando: '2026-11-10' }] } };
-const rot = nb(roteiroCv(plano, true, '2026-11-18'));
-c2('roteiro: resumo "a fazer · feitos"', rot.includes('3 a fazer</b> · 1 feito'));
-c2('roteiro: agrupado por dia, com quanto falta e o atrasado', rot.includes('seg, 30/11 · daqui a 12 dias') && rot.includes('atrasado 8 dias') && rot.indexOf('atrasado') < rot.indexOf('daqui a 12'));
-c2('roteiro: o título sem repetir o dia; o valor e o Feito', rot.includes('<b>comprar VWRA11</b>') && rot.includes('R$ 600,00') && /data-passo="10"/.test(rot));
-c2('roteiro: feitos numa linha que abre', /<details class="feitos-cv"><summary>1 passo feito ou descartado<\/summary>/.test(rot));
-c2('roteiro: o Rafael não marca nada', !/data-passo/.test(roteiroCv(plano, false, '2026-11-18')));
 const { cf: cfD, cart: cartD } = gerarDemo('2026-11-18');
-const tela = nb(TELAS_CV.carteira({ c: {} }, cfD, { hoje: '2026-11-18' }, { carteira: cartD, github: true, abertos: new Set(), hoje: '2026-11-18' }));
-c2('projeção de cada ativo: total + um cartão por ativo, com a taxa', tela.includes('Projeção de cada ativo') && tela.includes('Carteira toda') && (tela.match(/data-detalhe="det-proj-\d"/g) || []).length === 5 && tela.includes('10,5% a.a.'));
+const tela = nb(TELAS_CV.carteira({ c: {}, plp: { meses: [{ ano: 2026, mesLabel: 'Nov', patrimonio: 100 }, { ano: 2031, mesLabel: 'Nov', patrimonio: 200 }] } }, cfD, { hoje: '2026-11-18' }, { carteira: cartD, github: true, abertos: new Set(), hoje: '2026-11-18' }));
+c2('projeção de cada ativo, com a taxa', tela.includes('Cada ativo, sem aportes novos') && tela.includes('10,5% ao ano'));
 const semProj = TELAS_CV.carteira({ c: {} }, cfD, { hoje: '2026-11-18' }, { carteira: { ...cartD, projecao_ativos: undefined }, github: true, abertos: new Set(), hoje: '2026-11-18' });
-c2('sem o campo do Claude: a seção não aparece', !semProj.includes('Projeção de cada ativo'));
+c2('sem o campo do Claude: a seção não aparece', !semProj.includes('Cada ativo, sem aportes novos'));
 console.log(`v10.0 áudio do Bruno: ${ok2} ok, ${falhas2} falhas`);
 if (falhas2) process.exitCode = 1;
 

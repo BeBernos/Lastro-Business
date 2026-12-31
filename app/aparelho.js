@@ -72,7 +72,7 @@ async function pedirSemToken(acao, corpo) {
 // Publicação (token do GitHub), Itaú e Binance — e a ordem dos valores e da faixa do Hoje — vão cifrados com a chave da
 // família para o Worker, sob um código de 6 números que vale 10 minutos e uma vez só. O outro aparelho, já aberto com a
 // senha da família, digita o código, abre e guarda tudo como se tivesse sido configurado nele.
-const LOCAIS_LEVAR = ['lastro-ordem-itau', 'lastro-ordem-relance', 'lastro-conector'];
+const LOCAIS_LEVAR = ['lastro-ordem-itau', 'lastro-conector'];
 export async function abrirLevarAparelho() {
   const folha = abrirFolha(`<h2>Levar para outro aparelho</h2>
     <p class="meta">Leva a publicação (token do GitHub), o Itaú e a Binance deste aparelho para outro, cifrados com a senha da família. No outro aparelho, abra o Lastro com a senha da família.</p>

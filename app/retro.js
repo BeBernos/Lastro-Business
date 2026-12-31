@@ -3,6 +3,7 @@
 // que está previsto nele. Função pura JSON → objeto e o desenho. Não importa do app.js nem do telas.js.
 import { brl0, esc } from './graficos.js';
 import { barrasAlvoCv, blocoCv, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
+import { fatosCv, valorCv } from './regua.js';
 import { mesmaCategoria, nomeCategoria } from './categorias.js';
 import { faturasFechadas } from './motor.js';
 import { metasDoCartao, totalDeOutros } from './cartao.js';
@@ -59,7 +60,7 @@ export function htmlRetro(r, aberto) {
   if (!r) return '';
   const ult = r.meses.at(-1), de = nomeDo(r.meses[0].ym), ate = nomeDo(ult.ym), completo = r.meses.length === 12;
   const cab = secaoCv(`Retrospectiva de ${r.ano}`, { id: 'v10-mais-retro', link: `<span class="cv-nota">${completo ? 'o ano inteiro' : `${esc(de)} a ${esc(ate)}`}</span>` });
-  const topo = `<div class="cdi11"><div><small>Entrou</small><b class="num">${esc(brl0(r.entrou))}</b></div><div><small>Saiu</small><b class="num">${esc(brl0(r.saiu))}</b></div><div><small>${r.sobrou < 0 ? 'Faltou' : 'Sobrou'}</small><b class="num ${r.sobrou < 0 ? 'ruim' : 'bom'}">${esc(brl0(Math.abs(r.sobrou)))}</b></div></div>`;
+  const topo = fatosCv([{ rotulo: 'Entrou', valor: valorCv(r.entrou) }, { rotulo: 'Saiu', valor: valorCv(r.saiu) }, { rotulo: r.sobrou < 0 ? 'Faltou' : 'Sobrou', valor: valorCv(Math.abs(r.sobrou)), tom: r.sobrou < 0 ? 'cai' : '' }]);
   const frase = `<p class="cv-texto">De cada R$ 100 que saíram, ${esc(brl0(r.destinos[0].parte * 100))} foram para ${esc(r.destinos[0].nome === 'Contas fixas' ? 'as contas fixas' : r.destinos[0].nome)} e ${esc(brl0(r.cartao / r.saiu * 100))} para o cartão inteiro.</p>`;
   if (!aberto) return cab + blocoCv(`${topo}${frase}${linkCv('Ver para onde foi', 'data-abrir="retro"')}`);
   const linhas = [
@@ -74,7 +75,7 @@ export function htmlRetro(r, aberto) {
     linhaCv({ titulo: 'Aportes', valor: esc(varia(k.aportes)) }), linhaCv({ titulo: 'Resgates', valor: esc(varia(-k.resgates)) }),
     linhaCv({ titulo: 'Valorização', sub: 'o que os investimentos subiram ou caíram', valor: esc(varia(k.para - k.de - k.aportes + k.resgates)) }), linhaCv({ titulo: 'Dividendos', sub: 'caíram na conta', valor: esc(brl0(k.dividendos)) })]);
   return cab + blocoCv(`${topo}
-    <p class="gr11">Para onde foi</p>${barrasAlvoCv(r.destinos.map(d => ({ rotulo: d.nome, valor: `${brl0(d.valor)} · ${pct(d.parte)}`, atual: d.valor, alvo: null })))}
+    <p class="gr11">Para onde foi</p>${barrasAlvoCv(r.destinos.map(d => ({ rotulo: d.nome, valor: brl0(d.valor), direita: pct(d.parte), atual: d.valor, alvo: null })))}
     <p class="gr11">Como foi</p>${listaCv(linhas)}${inv ? `<p class="gr11">Na carteira, no ano todo</p>${inv}` : ''}
     ${r.alvo ? `<p class="sugestao11"><b>Para ${Number(r.ano) + 1}:</b> 10% menos em ${esc(r.alvo.nomes.join(', ').replace(/, ([^,]*)$/, ' e $1'))} são ${esc(brl0(r.alvo.valor))} no ano.</p>` : ''}
     <p class="cv-nota">${completo ? '' : `O app tem o caixa completo desde ${esc(de)}. `}${ult.aberto ? `${esc(ate[0].toUpperCase() + ate.slice(1))} ainda está aberto: conta o que já foi lançado e o que está previsto no mês. ` : ''}As parcelas contam no mês em que caem na fatura.</p>${linkCv('Ver menos', 'data-fechar="retro"')}`);

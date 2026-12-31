@@ -2,6 +2,7 @@
 // Não importa nada do app.js: o que precisa de lá chega por configurarAjuda, chamado uma vez pelo app.js.
 import { ABAS, SUBABAS } from './telas.js';
 import { listaAtivos } from './investimentos.js';
+import { semRS } from './carvao.js';
 import { extratoDoMes, filtrarExtrato } from './extrato.js';
 import { norm } from './categorias.js';
 import { $, abrirFolha, aviso, brlTexto, esc, fecharFolha, icone } from './ui.js';
@@ -30,9 +31,9 @@ export function abrirBusca() {
     const at = ativos.filter(a => norm(`${a.nome} ${a.chave} ${a.rotulo}`).includes(t)).slice(0, 5);
     const grupo = (titulo, html) => (html ? `<p class="grupo">${titulo}</p><ul class="recorrentes">${html}</ul>` : '');
     const html = grupo('Telas', tl.map(x => `<li><button type="button" class="rec-linha" data-busca-tela="${x.aba}${x.sub ? `/${x.sub}` : ''}"><span class="rec-nome">${esc(x.nome)}</span></button></li>`).join(''))
-      + grupo(`No extrato do mês${ex.itens.length > 6 ? ` · ${ex.itens.length}` : ''}`, ex.itens.slice(0, 6).map(i => `<li><button type="button" class="rec-linha" data-busca-extrato="${esc(i.chave)}"><span class="rec-nome">${esc(i.descricao)}<small>${esc([i.categoria, i.detalhe].filter(Boolean).join(' · '))}</small></span><b class="${i.valor > 0 ? 'bom' : ''}">${i.valor > 0 ? '+' : '−'}${esc(brlTexto(Math.abs(i.valor)))}</b></button></li>`).join('')
+      + grupo(`No extrato do mês${ex.itens.length > 6 ? ` · ${ex.itens.length}` : ''}`, ex.itens.slice(0, 6).map(i => `<li><button type="button" class="rec-linha" data-busca-extrato="${esc(i.chave)}"><span class="rec-nome">${esc(i.descricao)}<small>${esc([i.categoria, i.detalhe].filter(Boolean).join(' · '))}</small></span><b>${i.valor > 0 ? '+' : '−'}${semRS(esc(brlTexto(Math.abs(i.valor))))}</b></button></li>`).join('')
         + (ex.itens.length > 6 ? `<li><button type="button" class="rec-linha" data-busca-todos><span class="rec-nome"><b>Ver os ${ex.itens.length} no extrato</b></span></button></li>` : ''))
-      + grupo('Investimentos', at.map(a => `<li><button type="button" class="rec-linha" data-busca-tela="carteira/ativos"><span class="rec-nome">${esc(a.nome)}<small>${esc(a.rotulo)}</small></span><b>${esc(brlTexto(a.valor))}</b></button></li>`).join(''));
+      + grupo('Investimentos', at.map(a => `<li><button type="button" class="rec-linha" data-busca-tela="carteira/ativos"><span class="rec-nome">${esc(a.nome)}<small>${esc(a.rotulo)}</small></span><b>${semRS(esc(brlTexto(a.valor)))}</b></button></li>`).join(''));
     return html || '<p class="nota">Nada encontrado.</p>';
   };
   const folha = abrirFolha(`
@@ -58,9 +59,9 @@ function passosTour() {
   return [
     ['Livre para gastar', 'O número grande do Hoje é quanto ainda dá para gastar até a fatura fechar, já descontando contas e cartão. Ele muda na hora a cada lançamento.'],
     publica
-      ? ['O "+" do meio', 'Compras no cartão, Pix, entradas e investimentos. Copie o SMS do Itaú e use "Colar SMS do Itaú": o app lê tudo e você só confere.']
+      ? ['O "+"', 'Compras no cartão, Pix, entradas e investimentos. Copie o SMS do Itaú e use "Colar SMS do Itaú": o app lê tudo e você só confere.']
       : ['Tudo atualizado sozinho', 'Quando o Bruno lança alguma coisa, o seu celular recebe o painel novo. Puxe a tela para baixo para buscar na hora.'],
-    ['O Mês', publica ? 'O Mês mostra o calendário, a conta e o cartão. Toque num dia ou numa conta para editar, marcar como pago ou excluir.' : 'O Mês mostra o calendário, a conta e o cartão: o que já foi pago e o que ainda vem.'],
+    ['O Mês', publica ? 'O Mês tem duas vistas no título: a Conta, com o saldo dia a dia, e o Cartão, com todas as faturas. Toque numa conta para editar, marcar como paga ou excluir.' : 'O Mês tem duas vistas no título: a Conta, com o que já foi pago e o que ainda vem, e o Cartão, com todas as faturas.'],
     ['Lupa, Plano, Mais e menu', 'A lupa acha qualquer conta, loja ou ativo. O Plano traz a revisão do mês, para onde vai a sobra e as análises do Claude. O Mais (última aba) tem a meta do salário, o "e se", o resumo do mês e onde pôr a sobra. No menu ⋯ ficam Ideias e feedback e "Como usar o Lastro".'],
   ];
 }
