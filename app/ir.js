@@ -47,13 +47,14 @@ export { PARENTESCO };
 
 // ---------- a renda ----------
 // Os 12 meses. Mês sem holerite usa o mais perto do ano (ou a folha do caixa) e vem marcado: estimado = já passou e falta o papel;
-// previsto = ainda não caiu. Ano sem nada do próprio ano não inventa renda.
+// previsto = ainda não caiu. A folha serve ao ano do
+// caixa e ao anterior (em janeiro o caixa já virou, e a declaração em jogo é a do ano que passou); mais velho que isso não inventa renda.
 export function mesesDoAno(dados, ano, hoje) {
   const l = (dados?.ir?.holerites || []).filter(h => h.mes.startsWith(`${ano}-`) && ['mensal', 'ferias'].includes(h.tipo)), f = dados?.folha;
   const de = mes => { const x = l.filter(h => h.mes === mes); return x.length ? { bruto: soma(x, h => h.bruto), inss: soma(x, h => h.inss), irrf: soma(x, h => h.irrf) } : null; };
   const temos = Array.from({ length: 12 }, (_, i) => de(`${ano}-${pad(i + 1)}`)), soMensal = l.filter(h => h.tipo === 'mensal').sort((a, b) => a.mes.localeCompare(b.mes));
   const bruto = num(f?.salarioBruto) + num(f?.trienio), inss = num(f?.inssTeto);
-  const daFolha = bruto > 0 && String(ano) === (dados?.periodo || '').slice(0, 4) ? { bruto, inss, irrf: Math.max(0, centavos((bruto - inss - num(f.dependentes) * num(f.deducaoPorDependente)) * num(f.aliquotaIRRF) - num(f.parcelaDeduzirIRRF))) } : null;
+  const daFolha = bruto > 0 && [0, 1].includes(Number((dados?.periodo || '').slice(0, 4)) - ano) ? { bruto, inss, irrf: Math.max(0, centavos((bruto - inss - num(f.dependentes) * num(f.deducaoPorDependente)) * num(f.aliquotaIRRF) - num(f.parcelaDeduzirIRRF))) } : null;
   return temos.map((x, i) => {
     const mes = `${ano}-${pad(i + 1)}`, perto = soMensal.findLast(h => h.mes < mes) || soMensal[0] || daFolha;
     return x ? { mes, ...x, origem: 'holerite' } : perto ? { mes, bruto: num(perto.bruto), inss: num(perto.inss), irrf: num(perto.irrf), origem: mes < hoje.slice(0, 7) ? 'estimado' : 'previsto' } : { mes, bruto: 0, inss: 0, irrf: 0, origem: 'vazio' };
@@ -193,7 +194,7 @@ export function faltasDoIR(c, dados, cart, hoje) {
   const semCusto = c.vendas.filter(v => v.custo == null);
   if (semCusto.length) f('custo', `${plural(semCusto.length, 'venda sem', 'vendas sem')} o preço de compra`, 'sem ele não dá para saber se houve lucro', `venda:${semCusto[0].id}`, true);
   const semHolerite = c.meses.filter(m => m.origem !== 'holerite' && m.origem !== 'previsto').map(m => m.mes).filter(m => m < hoje.slice(0, 7));
-  if (semHolerite.length && c.informe.renda == null) f('holerites', `${plural(semHolerite.length, 'mês sem', 'meses sem')} holerite`, `${nomes(semHolerite)}: por enquanto a conta usa uma estimativa`, `holerite:novo:${semHolerite[0]}`);
+  if (semHolerite.length && c.informe.renda == null) f('holerites', `${plural(semHolerite.length, 'mês sem', 'meses sem')} holerite`, `${nomes(semHolerite)}${c.renda ? ': por enquanto a conta usa uma estimativa' : ''}`, `holerite:novo:${semHolerite[0]}`);
   if (entrega && c.informe.renda == null) f('informe', 'O informe de rendimentos da empresa', 'sai até o fim de fevereiro: os números dele valem mais que a soma dos holerites', 'informe');
   const semPapel = c.pagamentos.filter(p => !p.comprovante && PAGAMENTOS[p.codigo]?.[1]);
   if (semPapel.length) f('comprovantes', `${plural(semPapel.length, 'pagamento sem', 'pagamentos sem')} recibo ou nota`, `${brl(soma(semPapel, p => p.valor))}: a Receita pode pedir por 5 anos`, `pagamento:${semPapel[0].id}`);

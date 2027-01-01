@@ -2,6 +2,9 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.7.1': [
+    ['O Imposto de Renda sem holerites', 'Com o ano virado, a tela pedia um holerite e não mostrava conta nenhuma. Agora ela já abre com a estimativa pelo seu salário, e cada holerite que entra troca a estimativa.', 'correcao'],
+  ],
   '15.7.0': [
     ['O Imposto de Renda do ano inteiro', 'No Mais, toque em IR. O número é quanto vai pagar ou receber, já comparando a declaração completa com a simplificada. Embaixo, tudo o que ainda falta juntar.', 'nova'],
     ['Fichas prontas para copiar', 'Dependentes, rendimentos, pagamentos e cada bem com o grupo, o código e o texto, com os mesmos nomes do programa da Receita. Toque num campo para copiar.', 'nova'],

@@ -36,6 +36,10 @@ const comInforme = I.contaDoIR({ ...d, ir: { ...ir, informes: { 2026: { renda: 1
 confere('o informe vale mais que a soma, campo a campo', comInforme.renda === 121000 && comInforme.retido === 18100 && comInforme.deducoes.inss === 10800);
 const fura = I.contaDoIR({ periodo: '2027-02', ir: { holerites: [mensal(2, { bruto: 9000 }), mensal(6, { bruto: 11000 })] } }, null, 2026, H).meses.map(m => `${m.bruto}${m.origem[0]}`).join(' ');
 confere('mês sem holerite usa o anterior mais perto, marcado', fura === '9000e 9000h 9000e 9000e 9000e 11000h 11000e 11000e 11000e 11000e 11000e 11000e', fura);
+// v15.7.1: em janeiro o caixa já virou, e a folha de agora ainda estima o ano que passou (a tela abria zerada)
+{ const folha = { salarioBruto: 9000, trienio: 100, inssTeto: 900, dependentes: 1, deducaoPorDependente: 189.59, aliquotaIRRF: 0.275, parcelaDeduzirIRRF: 908.73 };
+  for (const periodo of ['2026-12', '2027-01', '2027-05']) { const x = I.contaDoIR({ periodo, folha, ir: {} }, null, 2026, `${periodo}-28`); confere(`${periodo}: sem holerite, a renda de 2026 é estimada pela folha`, x.renda === 109200 && x.retido > 0 && x.meses.every(m => m.origem !== 'vazio'), x.renda); }
+  const virado = gerarDemo('2027-01-01').cf; confere('e a tela de 1º de janeiro já abre com número', I.contaDoIR({ ...virado, ir: { dependentes: virado.ir.dependentes } }, null, 2026, '2027-01-01').renda > 0); }
 confere('ano sem nada não inventa renda', I.contaDoIR({ periodo: '2027-02', folha: { salarioBruto: 9000 }, ir: {} }, null, 2025, H).renda === 0);
 confere('mês que ainda vai cair é previsto, não falta', I.mesesDoAno({ periodo: '2026-07', ir: { holerites: [mensal(1)] } }, 2026, '2026-07-10').map(m => m.origem[0]).join('') === 'heeeeepppppp');
 const ext = I.contaDoIR({ ...d, ir: { ...ir, rendimentos: [{ id: 'x', ano: 2026, ficha: 'exterior', nome: 'A', valor: 1000, imposto: 30 }, { id: 'y', ano: 2026, ficha: 'tributavel', nome: 'B', valor: 500, imposto: 10 }, { id: 'z', ano: 2025, ficha: 'isento', nome: 'C', valor: 9 }] } }, null, 2026, H);
