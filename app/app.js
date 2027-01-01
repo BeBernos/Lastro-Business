@@ -51,7 +51,7 @@ import { limparAmortizar } from './telaImovel.js';
 import { abrirImposto, configurarIR, verAnoIR } from './folhasIR.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '15.7.0';
+const VERSAO_APP = '15.7.1';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
