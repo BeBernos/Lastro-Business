@@ -131,7 +131,7 @@ button.topo-mes-nome{color:var(--pessego)}
 .rg-eixo i.g{height:10px;background:var(--dado);opacity:1}
 .rg-eixo i.f{opacity:.45}
 .rg-eixo small{position:absolute;bottom:-2px;transform:translateX(-50%);white-space:nowrap}
-.rg-eixo small.fim{transform:translateX(calc(-100% + 8px))}
+.rg-eixo small.fim{transform:translateX(calc(-100% + 8px))} .rg-eixo small.ini{transform:translateX(-8px)}
 .rg-eixo small.on{font-weight:600;color:var(--texto)}
 .rg-eixo small.hoje{font-weight:600;color:var(--pessego)}
 .rg-col{position:absolute;width:10px;transform:translateX(-50%);background:var(--dado-fraco)}
@@ -550,6 +550,7 @@ body:has(.arrastando){user-select:none;-webkit-user-select:none}
 .v12-atalhos button{min-height:44px;padding:0 16px;border:0;border-radius:var(--canto2);background:var(--campo);font-size:var(--t2);font-weight:500}
 .v12-campos{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;margin-bottom:16px}
 .v12-campos > label:first-child{grid-column:1/-1}
+[data-amortizar-bloco] .v12-campos{margin-top:16px} [data-amortizar-bloco] .v12-campos > label{grid-column:auto}
 .v12-campos label{margin:0}
 .v12-campos .campo{margin:8px 0 0}
 .v12-campos .marcar{align-items:center;min-height:44px}

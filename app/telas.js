@@ -6,6 +6,7 @@ import { brl, brl0, esc, icTom } from './graficos.js';
 import { contexto, mesDeHoje, proximasContas } from './resumo.js';
 import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
 import { linhasDoPadrao, padroesDoMes } from './padroes.js';
+import { imovelCv, semImovelCv } from './telaImovel.js';
 import { maisCv, mostrarResumoNoHoje, ondeAplicar, planoSalario, resumoDoMes } from './v12.js';
 import { acoesCv, barrasAlvoCv, blocoCv, CHECK, diaCv, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
 import { colunasRegua, fatosCv, linhaRegua } from './regua.js';
@@ -492,7 +493,7 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
 // opcoes: { carteira (JSON), estimativa (cotacoes.js), abertos (Set), github, agora, tudo }
 export function htmlAba(aba, m, dados, opcoes = {}) {
   const ctx = contexto(dados, opcoes.agora || new Date());
-  if (aba === 'mais') return maisCv(m, dados, ctx, opcoes); // v12.0
+  if (aba === 'mais') return dados.imovel && opcoes.abertos?.has('detalhes-mais') ? imovelCv(dados.imovel, dados, opcoes.carteira, opcoes.hoje || hojeBrasil(opcoes.agora), opcoes) : maisCv(m, dados, ctx, opcoes) + (dados.imovel ? '' : semImovelCv(opcoes.github)); // v12.0; v15.6: a vista do imóvel
   if (!TELAS_CV[aba]) return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
   // as vistas da aba são o título dela (v10.js). Com outro mês escolhido (opcoes.mesVer), a Conta e o Cartão mostram aquele mês
   if (aba === 'mes') return opcoes.abertos?.has('cartao-mes') ? cartaoDoMesCv(m, dados, ctx, opcoes) : opcoes.mesVer ? telaDoMes(opcoes.mesVer, m, dados, opcoes) : mesCv(m, dados, ctx, opcoes);

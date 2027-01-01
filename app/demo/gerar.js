@@ -117,6 +117,7 @@ export function gerarDemo(hoje = new Date().toISOString().slice(0, 10)) {
     pendencias: ['Confirmar o valor da nota fiscal do projeto residencial do Batel (Marina).'],
     atualizacoes: [{ data: `${periodo}-01`, acao: `Abertura de ${MESES[mesN - 1]} depois do fechamento de ${MESES[Number(anterior.slice(5)) - 1]}.` }],
     parcelamentosExternos: [], valoresConhecidos: [], reconciliacoes: [],
+    imovel: gerarImovel(hoje),
     orcamentos: [{ cat: 'Supermarket', limite: 1400 }, { cat: 'Food Delivery', limite: 300 }, { cat: 'Restaurant', limite: 350 }, { cat: 'Transportation', limite: 600 }, { cat: 'Clothing', limite: 250 }],
     capacidadeAporte: { calculadoEm: hoje, meses: Array.from({ length: 12 }, (_, i) => ({ mes: somaMes(periodo, i), sobraSegura: [1850, 1200, 2100, 1650, 1900, 2300, 1400, 2000, 2150, 1700, 2250, 2400][i] })), nota: 'Quanto dá para investir por mês sem deixar a conta abaixo da reserva.' },
     analises: [
@@ -125,6 +126,20 @@ export function gerarDemo(hoje = new Date().toISOString().slice(0, 10)) {
     ],
   };
   return { cf, cart: gerarCarteira(hoje, patrimonio) };
+}
+
+// v15.6: o apartamento na planta que eles estão comprando (chaves daqui a 5 meses); fora da projeção até confirmarem os números
+function gerarImovel(hoje) {
+  const periodo = hoje.slice(0, 7), pago = (i, valor, tipo, comprovante = true) => ({ id: `pg-demo-${i}`, data: `${somaMes(periodo, -i)}-10`, valor, tipo, comprovante });
+  return {
+    nome: 'Residencial Bosque', tipo: 'Apartamento', compradoEm: `${somaMes(periodo, -12)}-10`, preco: 480000, chaves: somaMes(periodo, 5), mudanca: somaMes(periodo, 6),
+    saldo: { valor: 408000, em: `${periodo}-01` }, indice: { nome: 'INCC', aoAno: 6 }, parcelaObra: { valor: 1500, ate: somaMes(periodo, 4) },
+    fgts: { valor: 61000, em: `${periodo}-01` }, renda: 17800, comprometer: 30, tr: 1.9, banco: 'bc-demo-1',
+    bancos: [{ id: 'bc-demo-1', nome: 'Caixa SBPE', taxa: 10.5, sistema: 'sac', prazo: 420, cota: 80 }, { id: 'bc-demo-2', nome: 'Itaú', taxa: 12.1, sistema: 'sac', prazo: 420, cota: 80 }, { id: 'bc-demo-3', nome: 'Santander Price', taxa: 12.4, sistema: 'price', prazo: 420, cota: 70 }],
+    itbi: { pct: 2.7 }, custos: [{ id: 'registro', nome: 'Registro', valor: 4300 }], condominio: 690, iptu: 1680, saem: ['fix-aluguel', 'fix-condominio'], fundo: ['cdb_banco_inter'],
+    obra: [{ id: 'ob-demo-1', nome: 'Piso e pintura', valor: 14500, antes: true }, { id: 'ob-demo-2', nome: 'Cozinha planejada', valor: 21000, antes: true }, { id: 'ob-demo-3', nome: 'Armários dos quartos', valor: 18500, antes: false, mes: somaMes(periodo, 12) }],
+    pagamentos: [pago(12, 48000, 'entrada'), ...Array.from({ length: 11 }, (_, i) => pago(11 - i, 1500, 'obra', i < 9))],
+  };
 }
 
 // ---------- carteira ----------

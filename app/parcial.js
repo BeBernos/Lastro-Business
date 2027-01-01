@@ -6,12 +6,13 @@ import { conferirAlvos, derivarTarget, mudancasEstrategia } from './ficha.js';
 import { posicao, valoresAtivos } from './carteira.js';
 import { conhecidosNaProjecao } from './lancamentos.js';
 import { rodarMotor } from './motor.js';
+import { errosDoImovel } from './imovel.js';
 export const CAMPOS_PARCIAIS = {
   // v9.10: meta de alocação e análise de mercado também (o PLANO não conseguia corrigi-las fora do fechamento)
   carteira: { plano_aportes: 'lista', meta_dolarizacao: 'objeto', estrategia: 'objeto', analises: 'lista', metas: 'lista', fichas_ativos: 'objeto', plano_acao: 'objeto', projecao_ativos: 'objeto', target_allocation: 'objeto', analise_mercado: 'objeto', rentabilidade_banco: 'objeto' },
-  caixa: { analises: 'lista', orcamentos: 'lista', capacidadeAporte: 'objeto', valoresConhecidos: 'lista' },
+  caixa: { analises: 'lista', orcamentos: 'lista', capacidadeAporte: 'objeto', valoresConhecidos: 'lista', imovel: 'objeto' },
 };
-export const NOME_CAMPO = { rentabilidade_banco: 'rentabilidade do Itaú', projecao_ativos: 'projeção de cada ativo', fichas_ativos: 'fichas dos ativos', plano_aportes: 'plano de aportes', meta_dolarizacao: 'meta de dólar', estrategia: 'estratégia', analises: 'análises', metas: 'metas', orcamentos: 'orçamentos', capacidadeAporte: 'capacidade de aporte', valoresConhecidos: 'valores conhecidos', plano_acao: 'plano de ação', target_allocation: 'meta de alocação', analise_mercado: 'análise de mercado' };
+export const NOME_CAMPO = { rentabilidade_banco: 'rentabilidade do Itaú', projecao_ativos: 'projeção de cada ativo', fichas_ativos: 'fichas dos ativos', plano_aportes: 'plano de aportes', meta_dolarizacao: 'meta de dólar', estrategia: 'estratégia', analises: 'análises', metas: 'metas', orcamentos: 'orçamentos', capacidadeAporte: 'capacidade de aporte', valoresConhecidos: 'valores conhecidos', imovel: 'compra do imóvel', plano_acao: 'plano de ação', target_allocation: 'meta de alocação', analise_mercado: 'análise de mercado' };
 
 export function lerParcial(texto) {
   if (!/^\s*\{/.test(texto)) return null;
@@ -42,7 +43,8 @@ export function juntarParcial(base, parcial) {
     }
     if (k === 'estrategia') conferirAlvos(v.alvos); // v9.13: alvos que não somam 100% quebrariam a meta do painel
     if (k === 'rentabilidade_banco') { dados.rentabilidade_banco = juntarRentabilidade(base.rentabilidade_banco, v); mudou.push(k); continue; }
-    if (k === 'fichas_ativos') dados.fichas_ativos = { ...(base.fichas_ativos || {}), ...v }; // ficha nova troca só a daquele ativo
+    if (k === 'imovel') dados.imovel = Object.fromEntries(Object.entries({ ...base.imovel, ...v }).filter(([, x]) => x != null)); // v15.6: só os campos que vieram; os pagamentos registrados ficam
+    else if (k === 'fichas_ativos') dados.fichas_ativos = { ...(base.fichas_ativos || {}), ...v }; // ficha nova troca só a daquele ativo
     else if (k === 'analises') {
       const titulos = new Set(v.map(a => a?.titulo));
       dados.analises = [...(base.analises || []).filter(a => !titulos.has(a?.titulo)), ...v];
@@ -174,6 +176,7 @@ export function errosDosDados(dados, arquivo) {
     }
     const g = dados.antesDeFechar; // v15.5: o mês que fechou, como estava (virada.js)
     if (g != null && !(/^\d{4}-\d{2}$/.test(g.periodo || '') && g.periodo < dados.periodo && Array.isArray(g.foram) && g.dados && typeof g.dados === 'object')) erros.push('antesDeFechar é do app: não mude');
+    erros.push(...errosDoImovel(dados.imovel));
     // v13.0: as contas são do app: dado que o motor não consegue calcular deixaria a família sem tela
     for (const h of dados.historicoItau || []) if (h?.composicao && !(numero(h.composicao.parcelas) && numero(h.composicao.agendado))) erros.push(`historicoItau ${h.mes}: composicao precisa de parcelas e agendado em número`);
     if (!erros.length) try { // dado de forma errada também aparece como conta sem número (v14.3)
@@ -211,7 +214,7 @@ export const textoRecusa = erros => `Nada foi gravado: os dados ficariam quebrad
 // do Lastro que atravessam os meses (a lista "não podem sumir" do projeto.txt; os de cada mês, como lancamentosApp, podem
 // recomeçar ao abrir o mês novo).
 export const CAMPOS_PROTEGIDOS = {
-  caixa: ['categoriasApp', 'orcamentos', 'capacidadeAporte', 'valoresConhecidos', 'ordemApp', 'descricoesApp', 'cartaoFechaDia', 'gastosGrandes'],
+  caixa: ['categoriasApp', 'orcamentos', 'capacidadeAporte', 'valoresConhecidos', 'ordemApp', 'descricoesApp', 'cartaoFechaDia', 'gastosGrandes', 'imovel'],
   carteira: ['meta_dolarizacao', 'plano_aportes', 'metas', 'fichas_ativos', 'estrategia', 'rentabilidade_banco'],
 };
 

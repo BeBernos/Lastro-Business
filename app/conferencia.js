@@ -7,6 +7,8 @@ import { composicaoFatura } from './extrato.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { livreDeVerdade, piorAFrente } from './indicadores.js';
 import { ondeAplicar } from './v12.js';
+import { contaDaCompra, financiado } from './imovel.js';
+import { hojeBrasil } from './lancamentos.js';
 
 const soma = l => l.reduce((t, v) => t + (Number(v) || 0), 0);
 
@@ -44,6 +46,15 @@ export function conferirNumeros(m, dados, cart, ctx) {
     const media = l => soma(l) / l.length;
     return fechadas.length && previstas.length && media(previstas) < media(fechadas) * 0.55
       ? `Os próximos meses contam com faturas de ${brl0(media(previstas))} e as 3 últimas foram de ${brl0(media(fechadas))}: a projeção pode estar otimista.` : '';
+  });
+
+  // v15.6: a compra do imóvel: as partes somam o que se deve, a dívida acaba no fim e, levada para a projeção, a parcela está lá
+  if (dados.imovel) tenta('imovel', 'A conta do imóvel não fecha', () => {
+    const im = dados.imovel, hoje = hojeBrasil(), f = financiado(im, hoje), c = contaDaCompra(im, { hoje }), sim = f?.sim || c.sim;
+    if (!f && Math.abs(c.saldo.chaves - c.usado - c.financiar - c.falta) > 0.02) return `FGTS, banco e entrada somam ${brl(c.usado + c.financiar + c.falta)} e a dívida nas chaves é ${brl(c.saldo.chaves)}.`;
+    if (sim && sim.saldos.at(-1) > 1) return `No fim do prazo ainda sobrariam ${brl(sim.saldos.at(-1))} a pagar ao banco.`;
+    const g = im.naProjecao && (dados.gastosGrandes || []).find(x => x.id === 'imovel-parcela'), ult = m?.p12?.meses?.at(-1);
+    return g && ult && g.mes <= `${ult.ano}-${String(ult.mes).padStart(2, '0')}` && !(ult.evs || []).some(e => e.desc.includes(g.nome)) ? 'A parcela do banco não está na projeção.' : '';
   });
 
   if (!cart) return out;

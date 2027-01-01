@@ -32,6 +32,7 @@ const { agendaDeContas, contexto, proximasContas } = await import(R + 'resumo.js
 const { errosNovos } = await import(R + 'parcial.js');
 const { acertarCaixa, cartaoDoMes } = await import(R + 'cartao.js');
 const { tirarPendencia } = await import(R + 'fazer.js');
+const { registrarPagamento, salvarImovel } = await import(R + 'imovel.js');
 const { lojaDaParcela } = await import(R + 'fatura.js');
 const { conferirNumeros } = await import(R + 'conferencia.js');
 const { lancarNoFechado, mesReaberto, virarMes } = await import(R + 'virada.js');
@@ -153,6 +154,9 @@ function usar({ cf, cart }, hoje, onde) {
     if (a) { faz('Aporte', d => L.novoAporte(d, { ativo: a.chave, nome: a.nome, valor: 100, dia: +noMes.slice(8) }, hoje, T), -100, { carteira: true });
       faz('Resgate', d => L.novoResgate(d, { ativo: a.chave, nome: a.nome, valor: 60, dia: +noMes.slice(8) }, hoje, T), 60, { carteira: true }); }
   }
+  // v15.6: a compra do imóvel (a conta, um pagamento e a ida para a projeção) em qualquer data
+  faz('Imóvel: dados da compra', d => salvarImovel(d, { nome: 'Casa', preco: 300000, chaves: L.somaMeses(hoje.slice(0, 7), 3), naProjecao: true }, 'Casa: teste.', hoje), 0);
+  faz('Imóvel: pagamento', d => registrarPagamento(d, { data: hoje, valor: 500, tipo: 'obra' }, hoje, { agora: T }), 0);
   for (const [i, texto] of (cf.pendencias || []).entries()) faz('Feito numa anotação do Claude', d => tirarPendencia(d, { indice: i, texto: typeof texto === 'string' ? texto : texto.texto }, hoje), 0);
   if (longe) return;
 
