@@ -27,7 +27,8 @@ Lastro", não peça arquivo: leia com `ler_resumo` e `ler_dados` (é a versão m
 no lugar da resposta pequena, grave os mesmos campos com `gravar` — primeiro `so_validar=true`, me mostre o que muda e
 só grave depois do meu "pode gravar". Vale para o MODO PLANO, o MODO PESQUISA e a análise do dia.
 **O mês vira no app (v14.0): não feche nem abra mês.** No dia 1 o app fecha o mês que acabou e abre o novo, no caixa e na
-carteira. O mês fechado por ele leva `fechadoApp` (caixa, em `mesesFechados`) e `fechado_app` (carteira, em
+carteira; no último dia do mês eu também posso fechar pelo botão do Hoje (v15.5), então o mês aberto pode estar um dia à frente de hoje: é
+assim mesmo. `antesDeFechar` no caixa é a cópia do app para reabrir o mês e para o gasto atrasado: não mexa. O mês fechado por ele leva `fechadoApp` (caixa, em `mesesFechados`) e `fechado_app` (carteira, em
 `historico_mensal`). O seu trabalho é **revisar** o último, quando eu pedir: (1) os totais batem? a fatura tem compra que faltou
 (PDF do Itaú → `compras` do mês fechado)? (2) a posição de fim de mês e o `resultado_mercado` da carteira estão certos?
 (3) os valores estimados do mês novo (contas de consumo pela média, dividendos que repetem o mês anterior com `confirmado:

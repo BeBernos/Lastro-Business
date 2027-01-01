@@ -379,7 +379,7 @@ export function metaDoCartao(c, dados) {
 }
 // O gasto livre (cartão sem o já comprometido) contra a linha que fecha no limite saudável: { gasto, ideal, dif, livre, dia }.
 export function ritmoLivre(c, limite, ctx) {
-  if (!limite || !(c?.gastoLivre > 0)) return null;
+  if (!limite || !(c?.gastoLivre >= 0)) return null; // v15.5: no dia 1, sem gasto ainda, o gráfico já aparece
   // v12.8: a fatura fecha antes do fim do mês; os dias do ciclo são os que o motor já conta (diasRest)
   const hoje = Math.max(c.itauDia || 0, ctx.diaHoje || 0), dias = Number.isFinite(c.diasRest) ? Math.max(1, Math.min(ctx.dias, hoje + c.diasRest)) : ctx.dias;
   const livre = Math.max(0, limite - (c.comprometido || 0)), dia = Math.min(dias, c.itauDia || ctx.diaHoje);

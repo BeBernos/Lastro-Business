@@ -83,7 +83,7 @@ function ajustar(h, chave, delta) {
 const soma = o => Object.values(o || {}).reduce((s, v) => s + (typeof v === 'number' ? v : 0), 0);
 
 // Refaz o que o gestor de carteira guarda somado: ouro (detalhe), composição e patrimônio do mês
-function recalcular(h) {
+export function recalcular(h) {
   const a = h.ativos;
   if (h.ativos_ouro_detalhe) a.ouro = centavos(soma(h.ativos_ouro_detalhe));
   const cls = { renda_fixa: soma(a.renda_fixa), etfs_fiis: soma(a.fiis) + soma(a.etfs), ouro: a.ouro || 0, dolar: a.dolar || 0, cripto: a.cripto || 0 };

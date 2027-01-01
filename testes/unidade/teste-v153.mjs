@@ -71,7 +71,7 @@ ok('a conta deixada em aberto continua uma só, em aberto', dados.despesasVariav
 ok('um mês fechado só, e nenhum dado quebrado', dados.mesesFechados.filter(m => m.periodo === VELHO).length === 1 && !errosNovos(outra, dados, 'caixa').length, JSON.stringify(errosNovos(outra, dados, 'caixa')));
 ok('a conta corrente não muda com compra no cartão', perto(dados.caixaInicial, outra.caixaInicial), `${outra.caixaInicial} → ${dados.caixaInicial}`);
 const mudaram = Object.keys({ ...outra, ...dados }).filter(k => JSON.stringify(outra[k]) !== JSON.stringify(dados[k]));
-ok('o resto fica como o outro aparelho deixou', mudaram.every(k => ['mesesFechados', 'historicoItau', 'obrigacoesCaixa', 'atualizacoes', 'descricoesApp'].includes(k)), mudaram.join());
+ok('o resto fica como o outro aparelho deixou', mudaram.every(k => ['mesesFechados', 'historicoItau', 'obrigacoesCaixa', 'atualizacoes', 'descricoesApp', 'antesDeFechar'].includes(k)), mudaram.join());
 // o contrário: aqui o mês virou sozinho com a compra dentro, e o outro aparelho ainda publicou em dezembro
 const aqui = virarMes(local, demo.cart, dia('01'), foram).cf, dezembro = compra(base, 15, `${VELHO}-30`, `${VELHO}-30`);
 const j2 = noMesmoMes([base, aqui, dezembro]);

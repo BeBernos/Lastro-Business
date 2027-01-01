@@ -7,7 +7,7 @@ import { emTransito } from './liquidez.js';
 import { contexto } from './resumo.js';
 import { livreDeVerdade, metaDoCartao } from './indicadores.js';
 import { cartaoDoMes } from './cartao.js';
-import { caixaHoje, hojeBrasil } from './lancamentos.js';
+import { caixaHoje, diaReal, hojeBrasil } from './lancamentos.js';
 import { planoSalario } from './v12.js';
 
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -38,7 +38,8 @@ export function numerosDoTopo(aba, m, dados, cart, agora = new Date()) {
   const hoje = hojeBrasil(agora);
   const c = m?.c || {};
   const resta = `${MESES[ctx.mes - 1]}, ${ctx.mesPassou ? 'falta fechar' : (n => (n > 1 ? `faltam ${n} dias` : n ? 'falta 1 dia' : 'último dia'))(ctx.dias - ctx.diaHoje)}`;
-  const base = { titulo: 'Hoje', sub: `${SEMANA[new Date(`${hoje}T12:00:00Z`).getUTCDay()]}, ${Number(hoje.slice(8))} de ${MESES[Number(hoje.slice(5, 7)) - 1]}`, eyebrow: '', valor: null, nota: '' };
+  const dia = diaReal(agora); // v15.5: com o mês fechado no último dia, a data é a de verdade e a linha diz que o outro já abriu
+  const base = { titulo: 'Hoje', sub: `${SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()]}, ${Number(dia.slice(8))} de ${MESES[Number(dia.slice(5, 7)) - 1]}${dia === hoje ? '' : `, com ${MESES[ctx.mes - 1]} já aberto`}`, eyebrow: '', valor: null, nota: '' };
   if (aba === 'inicio') {
     if (ctx.mesPassou) return { ...base, eyebrow: `Falta fechar ${MESES[ctx.mes - 1]}` };
     // v11.0: o "Livre de verdade" — a sobra do mês já tem dono (os aportes do plano); livre é o que cabe no cartão

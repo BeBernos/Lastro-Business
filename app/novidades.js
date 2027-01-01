@@ -2,6 +2,12 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.5.0': [
+    ['Fechar o mês no último dia', 'No último dia do mês, o Hoje mostra "Fechar janeiro agora". O app confere o que ficou aberto, fecha o mês e já abre o seguinte, para você ajustar, ver a projeção e pedir a revisão ao Claude. Quem não fecha não precisa fazer nada: o mês vira sozinho no dia 1.', 'nova'],
+    ['Gasto depois de fechar', 'Saiu um Pix de noite? Lance com a data do dia. Ele entra no mês que fechou e o app acerta sozinho o saldo do começo do mês novo. Vale até o dia 5.', 'nova'],
+    ['Reabrir o mês', 'Até a meia-noite dá para reabrir, de qualquer aparelho que lança. Os gastos do mês e as análises do Claude ficam. O que você já tinha mudado no mês novo sai, e o app diz o que é antes.', 'nova'],
+    ['Dividendos iguais à carteira', 'Quando o Claude deixava a carteira e o caixa prontos juntos, o valor e o dia de alguns dividendos ficavam antigos no caixa. Agora o caixa acompanha, e os que ficaram para trás se acertam sozinhos.', 'correcao'],
+  ],
   '15.4.0': [
     ['Menos avisos de "Lastro atualizado"', 'Quem lança não recebe mais aviso das próprias mudanças, em nenhum dos seus aparelhos. Quem só consulta recebe um aviso só para tudo o que foi lançado, no máximo um a cada 3 horas, das 8h às 22h, e nenhum se já abriu o app e viu.', 'correcao'],
     ['Investimento não gera aviso', 'A carteira se atualiza sozinha todo dia. O aviso agora é só do caixa, que muda quanto dá para gastar.', 'melhoria'],

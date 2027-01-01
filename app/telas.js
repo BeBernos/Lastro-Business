@@ -15,7 +15,7 @@ import { posicao, reserva } from './carteira.js';
 import { saudeCarteira } from './v10.js';
 import { categoriaDoItem } from './categorias.js';
 import { listaAtivos, nomeAtivo, planoDoMes, resultadoDoMes, valorPorFonte } from './investimentos.js';
-import { CATEGORIAS_RECEITA, hojeBrasil, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
+import { CATEGORIAS_RECEITA, fechadoAntes, hojeBrasil, somaMeses, LISTAS_CAIXA, tickerDividendo } from './lancamentos.js';
 import { cobrancasEmDobro, resumoSemana, textoDobro } from './extrato.js';
 import { alocacaoVsAlvo } from './estrategia.js';
 import { conferirNumeros } from './conferencia.js';
@@ -25,7 +25,7 @@ import { aLiquidar } from './liquidez.js';
 import { cartaoCv as cartaoDoMesCv, faturasDoCartao, mesesEntre, resumoDoCartaoCv } from './telaCartao.js';
 import { ABAS_DETALHES, assuntosDetalhes, htmlDetalhesDaAba } from './detalhes.js';
 
-import { pendentesDaVirada } from './virada.js';
+import { mesQueAceita, pendentesDaVirada } from './virada.js';
 import { paraFazer } from './fazer.js';
 import { limiteDoCartao } from './cartao.js';
 import { rentabilidadeVsCdi, agendaClaude, aportePlanejado, comeCotas, descasamento, livreDeVerdade, mesCurto, mesARevisar, orcamentoDoMes, progressoMetas, rendaPassiva, resumoMeses, revisaoDoMes, sobraComDestino } from './indicadores.js';
@@ -417,6 +417,13 @@ export function resumoSemanaHtml(m, dados, cart, ctx, opcoes = {}) {
   </section>`;
 }
 
+// v15.5: no último dia do mês, fechar agora; já fechado, reabrir → [título, linha de baixo, atributo, botão] ou null
+function linhaUltimoDia(dados) {
+  const nome = ym => MESES[Number(ym.slice(5)) - 1];
+  if (fechadoAntes(somaMeses(dados.periodo, 1))) return [`Fechar ${nome(dados.periodo)} agora`, 'se não fechar, ele vira sozinho amanhã', 'data-virar-mes', 'Fechar'];
+  const velho = mesQueAceita(dados);
+  return velho && fechadoAntes(dados.periodo) ? [`Reabrir ${nome(velho)}`, 'dá para desfazer até a meia-noite', 'data-reabrir-mes', 'Reabrir'] : null;
+}
 // O Hoje: as linhas de sempre (linhasDoHoje) mais o fechamento pronto, o mês novo para abrir e o resumo da semana (domingo)
 function hojeV10(m, dados, cart, ctx, opcoes) {
   const extras = [];
@@ -438,7 +445,7 @@ function hojeV10(m, dados, cart, ctx, opcoes) {
     try { salario = ctx.mesPassou ? null : planoSalario(m, dados); } catch { /* sem motor */ }
     try { const rm = resumoDoMes(m, dados, cart, ctx); resumoMes = mostrarResumoNoHoje(rm, dados, ctx) ? rm : null; } catch { /* sem meses fechados */ }
     const noCartao = o => { try { return resumoDoCartaoCv(m, dados, o); } catch { return ''; } }; // v15.2: só no computador, onde há lugar
-    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: limiteDoCartao(dados), ctx, github: !!opcoes.github, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes }) + (opcoes.largura >= COMPUTADOR ? noCartao(opcoes) : '');
+    return htmlHojeV11({ r, l: livreDeVerdade(m, dados, cart, ctx), c: m.c, limite: limiteDoCartao(dados), ctx, github: !!opcoes.github, desde: opcoes.desde || null, padroes: padroesDoMes(dados, ctx), salario, resumoMes, ultimo: opcoes.github ? linhaUltimoDia(dados) : null }) + (opcoes.largura >= COMPUTADOR ? noCartao(opcoes) : '');
   } catch (e) {
     console.warn('Hoje indisponível:', e);
     return blocoCv('<p class="cv-nota">Não deu para montar o Hoje com estes dados. O Mês, o Patrimônio e o Plano continuam abertos.</p>');
@@ -681,7 +688,7 @@ function planoCv(m, dados, ctx, o) {
     return linhaCv({ marca: gh && acao ? { attr: acao[1], rotulo: acao[0] } : null, titulo: x.titulo, sub: urg ? `<span class="cai">${sub}</span>` : sub, attr: det ? `data-detalhe="${det}"` : '' });
   }))}` : '');
   // v14.0: abrir o mês novo, ou levar para a revisão o que o app fechou
-  const rever = mesARevisar(dados), fechar = !gh ? null : ctx.mesPassou ? [`Abrir ${MESES[ctx.mes % 12]}`, 'o mês já acabou', 'data-virar-mes', 'Abrir'] : rever ? [`Revisar ${MESES[Number(rever.periodo.slice(5)) - 1]} com o Claude`, 'o app já fechou o mês', 'data-levar-claude', 'Levar'] : null;
+  const rever = mesARevisar(dados), fechar = !gh ? null : ctx.mesPassou ? [`Abrir ${MESES[ctx.mes % 12]}`, 'o mês já acabou', 'data-virar-mes', 'Abrir'] : rever ? [`Revisar ${MESES[Number(rever.periodo.slice(5)) - 1]} com o Claude`, 'o app já fechou o mês', 'data-levar-claude', 'Levar'] : linhaUltimoDia(dados);
   const feitos = passos.filter(p => /conclu/i.test(p.status || '')).length, totalP = passos.filter(p => !/cancel/i.test(p.status || '')).length;
   if (itens.length || fechar) {
     const vivos = itens.filter(x => !x.feito), semana = vivos.filter(x => x.quando && x.quando <= lim), depois = vivos.filter(x => !semana.includes(x));

@@ -5,12 +5,13 @@
 // e a nova já nasce com as parcelas e as recorrentes. O mês que abre é o que a projeção já mostrava (teste-v140 confere).
 // O Claude revisa depois (`fechadoApp` no mês fechado): análises, ajustes e a 360 da carteira.
 import { acharItem, anotar, caixaHoje, conhecidosNaProjecao, conhecidosQueValem, concluirPassosPagos, LISTAS_CAIXA, mediaDasContas, seRepete, somaMeses, tickerDividendo } from './lancamentos.js';
-import { copiarPatrimonio, mesAberto, resultadoDoMes, sincronizar } from './investimentos.js';
+import { copiarPatrimonio, mesAberto, recalcular, resultadoDoMes, sincronizar } from './investimentos.js';
 import { entradasDoMes, faturaCartao, irDoMes } from './motor.js';
-import { diaPagamento } from './conciliar.js';
+import { conciliar, diaPagamento } from './conciliar.js';
 import { brlTexto as brl } from './formato.js';
 import { acertarCaixa, deOutros, metasDoCartao, totalDeOutros } from './cartao.js';
 import { itensDaFatura, refazerFatura } from './fatura.js';
+import { juntarTres } from './parcial.js';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const centavos = v => Math.round(v * 100) / 100;
@@ -101,6 +102,7 @@ function faturaNova(d, ym) {
 
 // Vira um mês. `foram` = os pendentes que aconteceram ("lista|id"); os outros passam para o mês novo como estão: a pagar.
 function virarUm(dados, carteira, hoje, foram) {
+  dados = semCampos(dados, ['antesDeFechar']);
   const antes = structuredClone(dados), old = acertarCaixa(structuredClone(dados)), ym = somaMeses(old.periodo, 1), nomeAntigo = nomeDo(old.periodo);
   const atrasados = [];
   for (const p of pendentesDaVirada(old)) {
@@ -157,6 +159,7 @@ function virarUm(dados, carteira, hoje, foram) {
   for (const it of cf.despesasFixas) if (it.valorBaseFuturo !== undefined && conhecido('despesasFixas', it.id) === undefined && !it.puladoApp) it.valor = it.valorBaseFuturo;
   const sobrou = mes.resultado.saldo;
   anotar(cf, hoje, `[app] ${nomeAntigo[0].toUpperCase()}${nomeAntigo.slice(1)} fechado e ${nomeDo(ym)} aberto pelo app: ${sobrou < 0 ? `faltaram ${brl(-sobrou)}` : `sobraram ${brl(sobrou)}`} no mês, ${brl(mes.caixaFinal)} na conta${atrasados.length ? `, ${atrasados.length} a acertar de ${nomeAntigo}` : ''}.`);
+  cf.antesDeFechar = guardarAntes(antes, cf, [...foram]);
   return { cf, cart: cart && virarCarteira(cart, old.periodo, hoje) };
 }
 const semFeito = o => { delete o.feitoEm; return o; };
@@ -192,6 +195,66 @@ export function noMesmoMes(versoes) {
   const tem = (listas, id) => listas.some(l => Array.isArray(l) && l.some(x => x?.id === id));
   const foi = p => !tem(Object.values(ref), `${p.id}-de-${velho}`) && (tem(Object.values(fechado), p.id) || p.foi);
   return versoes.map(v => (v.periodo === ym ? v : virarMes(v, null, fechado.fechadoApp, pendentesDaVirada(v).filter(foi).map(p => `${p.lista}|${p.id}`)).cf));
+}
+
+// ---------- v15.5: fechar no último dia, reabrir, e lançar no mês que já fechou ----------
+// O caixa leva junto o mês como estava antes de fechar (`antesDeFechar`: só os campos que a virada muda). Com ele dá para
+// reabrir em qualquer aparelho, e um Pix de dezembro lançado depois entra em dezembro: o app lança no mês reaberto, vira de
+// novo do mesmo jeito e leva só a diferença para o mês novo. Nenhum total é acertado à mão.
+const DIAS_PARA_LANCAR = 5; // do mês novo; depois a cópia sai, e mês fechado se corrige pelo total (editarMesFechado)
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// o que é do mês vai sempre, mesmo igual no dia de fechar (os ajustes de dezembro e os de janeiro podem nascer vazios)
+const DO_MES = [...LISTAS_CAIXA, 'caixaInicial', 'caixaInicialNota', 'patrimonio', 'entradasFuturasApp', 'parcelamentosExternos', 'valoresConhecidos', 'faturaProximoCiclo'];
+const guardarAntes = (antes, cf, foram) => ({ periodo: antes.periodo, foram,
+  dados: Object.fromEntries(Object.entries(antes).filter(([k, v]) => !['antesDeFechar', 'mesesFechados', 'atualizacoes'].includes(k) && (DO_MES.includes(k) || !igual(v, cf[k])))) });
+// O mês que fechou e ainda aceita lançamento ('' = nenhum)
+export const mesQueAceita = cf => (cf?.antesDeFechar?.periodo === somaMeses(cf?.periodo || '2000-01', -1) ? cf.antesDeFechar.periodo : '');
+export function soltarAntes(cf, hoje) { if (cf.antesDeFechar && (!mesQueAceita(cf) || hoje > `${cf.periodo}-${pad(DIAS_PARA_LANCAR)}`)) delete cf.antesDeFechar; return cf; }
+
+// O caixa e a carteira com o último mês aberto de novo. O que a virada não muda (análises, plano, orçamento) fica como está hoje.
+export function mesReaberto(cf, cart) {
+  const velho = mesQueAceita(cf);
+  if (!velho) throw new Error('Esse mês já não dá para reabrir.');
+  const d = structuredClone({ ...semCampos(cf, ['antesDeFechar', ...DO_MES]), ...cf.antesDeFechar.dados, mesesFechados: (cf.mesesFechados || []).filter(m => m.periodo < velho), atualizacoes: [] });
+  if (!cart?.historico_mensal?.[velho] || !cart.historico_mensal[cf.periodo]) return { cf: d, cart };
+  const c = structuredClone(cart);
+  delete c.historico_mensal[cf.periodo];
+  Object.assign(c.historico_mensal[velho], { status: 'em_andamento', resultado_mercado: null });
+  delete c.historico_mensal[velho].fechado_app;
+  return { cf: d, cart: c };
+}
+
+// Lança no mês que fechou. `lancar(cf, cart)` → { cf, cart } é o lançamento de sempre, feito no mês reaberto.
+export function lancarNoFechado(cf, cart, lancar) {
+  const em = cf.mesesFechados.at(-1).fechadoApp, { foram } = cf.antesDeFechar, aberto = mesReaberto(cf, cart);
+  const com = lancar(structuredClone(aberto.cf), structuredClone(aberto.cart));
+  const [A, B] = [virarMes(aberto.cf, aberto.cart, em, foram), virarMes(com.cf, com.cart, em, foram)];
+  const juntar = (a, b, c, arq) => juntarTres(a, b, c, arq, () => 'outra', { somar: true }).dados;
+  const novo = juntar(semCampos(A.cf, ['antesDeFechar']), semCampos(B.cf, ['antesDeFechar']), semCampos(cf, ['antesDeFechar']), 'caixa');
+  // o que já foi pago ou recebido no mês novo fica com o valor de verdade
+  for (const k of LISTAS_CAIXA) novo[k] = (novo[k] || []).map(x => (cf[k] || []).find(y => y.id === x.id && confirmado(y)) || x);
+  // o histórico na ordem: a linha da virada com os números novos, e o lançamento no fim
+  const linha = A.cf.atualizacoes.at(-1).acao;
+  novo.atualizacoes = [...(cf.atualizacoes || []).map(a => (a.acao === linha ? { ...a, acao: B.cf.atualizacoes.at(-1).acao } : a)), ...(com.cf.atualizacoes || [])];
+  novo.antesDeFechar = guardarAntes(com.cf, novo, foram);
+  if (!cart || igual(A.cart, B.cart)) return { cf: novo, cart };
+  const c = juntar(A.cart, B.cart, cart, 'carteira');
+  for (const [k, h] of Object.entries(c.historico_mensal)) if (k >= aberto.cf.periodo) recalcular(h);
+  // comprado nos dois meses: o preço médio é o custo de tudo dividido pelas cotas, não a soma das diferenças
+  for (const [t, cm] of Object.entries(c.custo_medio?.ativos || {})) for (const k of ['pm', 'pm_prov']) {
+    const [a, b, x] = [A.cart, B.cart, cart].map(z => z.custo_medio.ativos[t] || {});
+    if (a[k] !== b[k] && a[k] !== x[k] && b[k] !== x[k] && cm.qtd > 0) cm[k] = centavos(((x[k] || 0) * (x.qtd || 0) + (b[k] || 0) * (b.qtd || 0) - (a[k] || 0) * (a.qtd || 0)) / cm.qtd);
+  }
+  return { cf: novo, cart: c };
+}
+
+// O que se perde ao reabrir: o que entrou ou mudou no mês novo depois de fechar (os dividendos previstos o app refaz)
+export function mudouDepois(cf, cart) {
+  const a = mesReaberto(cf, cart), v = virarMes(a.cf, a.cart, cf.mesesFechados.at(-1).fechadoApp, cf.antesDeFechar.foram), A = conciliar(v.cf, v.cart);
+  const novos = (era, e, chave) => (e || []).filter(x => !(era || []).some(y => chave(y) === chave(x))).map(x => x.descricao || `${x.tipo} de ${x.ativo}`);
+  const conta = x => JSON.stringify([x.id, x.valor, x.dia, x.status, x.descricao]), compra = x => JSON.stringify([x.data, x.descricao, x.valor, x.ativo]), futuro = x => JSON.stringify([x.descricao, x.valor, x.primeiraParcela || x.mes]);
+  return [...new Set([...LISTAS_CAIXA.flatMap(k => novos(A.cf[k], (cf[k] || []).filter(x => x.id !== 'var-itau' && x.origem !== 'conciliacao'), conta)),
+    ...['parcelamentosExternos', 'entradasFuturasApp'].flatMap(k => novos(A.cf[k], cf[k], futuro)), ...novos(cartao(A.cf)?.lancamentosApp, cartao(cf)?.lancamentosApp, compra), ...novos([], cart?.historico_mensal?.[cf.periodo]?.fluxos, compra)])];
 }
 
 // Vira um mês. Se passou mais de um, cada um tem a sua vez, porque cada um pode ter ficado com contas a conferir.
