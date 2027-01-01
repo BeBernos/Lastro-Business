@@ -22,6 +22,7 @@ export function parcelasItau(valor, n) {
   return { parcela, primeira: centavos(valor - parcela * (n - 1)) };
 }
 import { brlTexto as brl } from './formato.js';
+import { fundoDoImovel, gastosDoImovel } from './imovel.js';
 import { faturaCartao } from './motor.js';
 import { espelharDeOutros } from './cartao.js';
 import { cartaoDo, cobradaNoMes, compraDaParcela, compraDaRecorrente, refazerFatura, restoDaFatura, valorNoMes, valorParcela } from './fatura.js';
@@ -820,9 +821,11 @@ export function concluirPassosPagos(antes, depois, cart, hoje) {
 
 // v12.9: o que uma meta vai tirar da conta (o apê: ITBI e mudança no prazo, parcela dali em diante). A meta mora na carteira;
 // a cópia no caixa (gastosGrandes) é o que a projeção lê. Devolve o mesmo caixa se nada mudou.
+// v15.6: e o que a compra do imóvel muda na conta (imovel.js), pelo mesmo caminho
 export function espelharGastos(dados, cart) {
   if (!cart) return dados;
   const g = (cart.metas || []).filter(m => m.prazo && (m.saiDaConta > 0 || m.mensal > 0)).map(m => ({ id: m.id, nome: m.nome, mes: m.prazo, ...(m.saiDaConta > 0 ? { valor: centavos(m.saiDaConta) } : {}), ...(m.mensal > 0 ? { mensal: centavos(m.mensal) } : {}) }));
+  g.push(...gastosDoImovel(dados.imovel, { hoje: `${dados.periodo}-01`, fundo: fundoDoImovel(dados.imovel, cart) }));
   if (JSON.stringify(g) === JSON.stringify(dados.gastosGrandes || [])) return dados;
   const { gastosGrandes: _, ...resto } = dados;
   return g.length ? { ...resto, gastosGrandes: g } : resto;
@@ -830,8 +833,11 @@ export function espelharGastos(dados, cart) {
 // como parcelas de fora do cartão, que a projeção do painel já sabe somar (dia 1: o lado seguro)
 const gastosNaProjecao = dados => (dados.gastosGrandes || []).flatMap(g => [
   g.valor > 0 && g.mes > dados.periodo && { descricao: g.nome, valor: g.valor, dia: 1, primeiraParcela: g.mes, ultimaParcela: g.mes },
-  g.mensal > 0 && { descricao: `${g.nome} (por mês)`, valor: g.mensal, dia: 1, primeiraParcela: g.mes > dados.periodo ? g.mes : somaMeses(dados.periodo, 1), ultimaParcela: '2099-12' },
+  g.mensal > 0 && { descricao: `${g.nome} (por mês)`, valor: g.mensal, dia: 1, primeiraParcela: g.mes > dados.periodo ? g.mes : somaMeses(dados.periodo, 1), ultimaParcela: g.ate || '2099-12' },
 ].filter(Boolean));
+// v15.6: a conta fixa que para num mês à frente (o aluguel depois da mudança) → o mês em que ela já não existe, ou ''
+export const paraEm = (dados, id) => (dados.gastosGrandes || []).filter(g => g.deixa?.includes(id)).map(g => g.mes).sort()[0] || '';
+const MESES_PROJETADOS = 61;
 
 // Caixa de hoje como o painel calcula (calc().caixa): confirmados com dia até hoje
 export function caixaHoje(d, hoje) {
@@ -1084,11 +1090,15 @@ export function conhecidosNaProjecao(dados) {
   const outroDia = (it, k) => seRepete(k, it) && (it.diaProximos ?? it.diaBase ?? it.dia) !== it.dia;
   const depois = it => it.comecaEm > somaMeses(dados.periodo, 1);
   const fecha = dados.cartaoFechaDia === undefined ? diaQueFecha(dados) : null; // o motor lê cartaoFechaDia
-  const grandes = gastosNaProjecao(dados);
-  if (!l.length && !fecha && !grandes.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(it => futuro(it, k) || outroDia(it, k) || depois(it)))) return dados;
+  const grandes = gastosNaProjecao(dados), para = (dados.despesasFixas || []).filter(x => paraEm(dados, x.id));
+  if (!l.length && !fecha && !grandes.length && !para.length && !LISTAS_PROJECAO.some(k => (dados[k] || []).some(it => futuro(it, k) || outroDia(it, k) || depois(it)))) return dados;
   const d = structuredClone(dados);
   if (fecha) d.cartaoFechaDia = fecha;
   if (grandes.length) d.parcelamentosExternos = [...(d.parcelamentosExternos || []), ...grandes];
+  for (const { id } of para) {
+    const it = d.despesasFixas.find(x => x.id === id), de = paraEm(dados, id) > d.periodo ? paraEm(dados, id) : somaMeses(d.periodo, 1);
+    it.pularMeses = [...(it.pularMeses || []), ...Array.from({ length: MESES_PROJETADOS }, (_, i) => somaMeses(de, i))];
+  }
   for (const k of LISTAS_PROJECAO) for (const it of d[k] || []) {
     if (outroDia(it, k)) it.diaBaseFuturo = it.diaProximos ?? it.diaBase;
     if (depois(it)) for (let m = somaMeses(d.periodo, 1); m < it.comecaEm; m = somaMeses(m, 1)) (it.pularMeses ||= []).push(m);

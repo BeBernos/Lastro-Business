@@ -2,6 +2,13 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.6.0': [
+    ['A compra do apartamento', 'No Mais, toque em Apartamento. O número é quanto financiar. Embaixo: quanto deve à construtora nas chaves, FGTS, ITBI, registro, obra e quanto ainda falta juntar.', 'nova'],
+    ['Os bancos lado a lado', 'Cadastre a taxa de cada banco e o app compara a parcela, quanto cada um financia e a entrada que falta, já com a TR e os seguros.', 'nova'],
+    ['Morar lá, por mês', 'A parcela, o condomínio e o IPTU contra o aluguel e o condomínio de hoje. Com os números confirmados, um toque leva tudo para a projeção, e o aluguel sai dela depois da mudança.', 'nova'],
+    ['E se amortizar?', 'Quanto tempo e quantos juros o FGTS a cada 2 anos, ou um valor a mais por mês, tira do financiamento. É simulação: não muda os dados.', 'nova'],
+    ['O que já foi pago', 'Registre a entrada, os boletos, o ITBI e a obra, com a data e se tem o comprovante. O app soma por ano, como o Imposto de Renda pede.', 'nova'],
+  ],
   '15.5.0': [
     ['Fechar o mês no último dia', 'No último dia do mês, o Hoje mostra "Fechar janeiro agora". O app confere o que ficou aberto, fecha o mês e já abre o seguinte, para você ajustar, ver a projeção e pedir a revisão ao Claude. Quem não fecha não precisa fazer nada: o mês vira sozinho no dia 1.', 'nova'],
     ['Gasto depois de fechar', 'Saiu um Pix de noite? Lance com a data do dia. Ele entra no mês que fechou e o app acerta sozinho o saldo do começo do mês novo. Vale até o dia 5.', 'nova'],

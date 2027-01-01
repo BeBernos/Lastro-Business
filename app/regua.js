@@ -34,7 +34,7 @@ function regua(n, rotulos, hoje, partes, meio, marcada = -1) {
     if (dentro && i === hoje) continue; // ali passa a agulha
     t += `<i class="${grande ? 'g' : dentro ? '' : 'f'}" style="left:${p1(ini + k * passo)}%"></i>`;
   }
-  const r = Object.entries(rotulos).map(([i, x]) => `<small class="${Number(i) === hoje ? 'hoje' : Number(i) === marcada ? 'on' : ''}${X(Number(i)) > 97 && String(x).length > 3 ? ' fim' : ''}" style="left:${p1(X(Number(i)))}%">${esc(x)}</small>`).join('');
+  const r = Object.entries(rotulos).map(([i, x]) => `<small class="${Number(i) === hoje ? 'hoje' : Number(i) === marcada ? 'on' : ''}${X(Number(i)) > 97 && String(x).length > 3 ? ' fim' : X(Number(i)) < 3 && String(x).length > 3 ? ' ini' : ''}" style="left:${p1(X(Number(i)))}%">${esc(x)}</small>`).join('');
   return { X, html: `<div class="rg-eixo" aria-hidden="true">${t}${r}</div>` };
 }
 const texto = (x, y, t, lado = 'meio', cls = '') => `<span class="rg-txt ${lado}${cls ? ` ${cls}` : ''}" style="left:${p1(x)}%;top:${p1(y)}%">${t}</span>`;

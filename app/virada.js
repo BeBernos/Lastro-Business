@@ -4,7 +4,7 @@
 // o que se repete volta ao valor e ao dia de sempre, o que não se repete não passa, a fatura que fechou vira conta a pagar
 // e a nova já nasce com as parcelas e as recorrentes. O mês que abre é o que a projeção já mostrava (teste-v140 confere).
 // O Claude revisa depois (`fechadoApp` no mês fechado): análises, ajustes e a 360 da carteira.
-import { acharItem, anotar, caixaHoje, conhecidosNaProjecao, conhecidosQueValem, concluirPassosPagos, LISTAS_CAIXA, mediaDasContas, seRepete, somaMeses, tickerDividendo } from './lancamentos.js';
+import { acharItem, anotar, caixaHoje, conhecidosNaProjecao, conhecidosQueValem, concluirPassosPagos, LISTAS_CAIXA, mediaDasContas, paraEm, seRepete, somaMeses, tickerDividendo } from './lancamentos.js';
 import { copiarPatrimonio, mesAberto, recalcular, resultadoDoMes, sincronizar } from './investimentos.js';
 import { entradasDoMes, faturaCartao, irDoMes } from './motor.js';
 import { conciliar, diaPagamento } from './conciliar.js';
@@ -126,7 +126,7 @@ function virarUm(dados, carteira, hoje, foram) {
   entradasDoMes(old, ym).forEach((e, i) => d.receitas.push(novoItem(`rec-previsto-${ym}-${i}`, e.desc, /b[ôo]nus/i.test(e.desc) ? 'bonus' : 'extraordinaria', e.valor, e.dia, { nota: 'Estimado: confirme o valor quando cair.' })));
 
   // contas: as fixas; Pix e boletos parcelados, contas agendadas e gastos grandes de uma meta; IR; a fatura que fechou
-  d.despesasFixas = (old.despesasFixas || []).map(x => repetir(x, ym, conhecido('despesasFixas', x.id))).filter(Boolean);
+  d.despesasFixas = (old.despesasFixas || []).filter(x => !paraEm(old, x.id) || paraEm(old, x.id) > ym).map(x => repetir(x, ym, conhecido('despesasFixas', x.id))).filter(Boolean);
   d.despesasVariaveis = cartao(old) ? [faturaNova(old, ym)] : [];
   const doMes = e => e.primeiraParcela <= ym && ym <= e.ultimaParcela;
   (proj.parcelamentosExternos || []).filter(doMes).forEach((e, i) => {
