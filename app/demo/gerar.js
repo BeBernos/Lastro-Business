@@ -117,7 +117,7 @@ export function gerarDemo(hoje = new Date().toISOString().slice(0, 10)) {
     pendencias: ['Confirmar o valor da nota fiscal do projeto residencial do Batel (Marina).'],
     atualizacoes: [{ data: `${periodo}-01`, acao: `Abertura de ${MESES[mesN - 1]} depois do fechamento de ${MESES[Number(anterior.slice(5)) - 1]}.` }],
     parcelamentosExternos: [], valoresConhecidos: [], reconciliacoes: [],
-    imovel: gerarImovel(hoje),
+    imovel: gerarImovel(hoje), ir: gerarIR(hoje),
     orcamentos: [{ cat: 'Supermarket', limite: 1400 }, { cat: 'Food Delivery', limite: 300 }, { cat: 'Restaurant', limite: 350 }, { cat: 'Transportation', limite: 600 }, { cat: 'Clothing', limite: 250 }],
     capacidadeAporte: { calculadoEm: hoje, meses: Array.from({ length: 12 }, (_, i) => ({ mes: somaMes(periodo, i), sobraSegura: [1850, 1200, 2100, 1650, 1900, 2300, 1400, 2000, 2150, 1700, 2250, 2400][i] })), nota: 'Quanto dá para investir por mês sem deixar a conta abaixo da reserva.' },
     analises: [
@@ -139,6 +139,19 @@ function gerarImovel(hoje) {
     itbi: { pct: 2.7 }, custos: [{ id: 'registro', nome: 'Registro', valor: 4300 }], condominio: 690, iptu: 1680, saem: ['fix-aluguel', 'fix-condominio'], fundo: ['cdb_banco_inter'],
     obra: [{ id: 'ob-demo-1', nome: 'Piso e pintura', valor: 14500, antes: true }, { id: 'ob-demo-2', nome: 'Cozinha planejada', valor: 21000, antes: true }, { id: 'ob-demo-3', nome: 'Armários dos quartos', valor: 18500, antes: false, mes: somaMes(periodo, 12) }],
     pagamentos: [pago(12, 48000, 'entrada'), ...Array.from({ length: 11 }, (_, i) => pago(11 - i, 1500, 'obra', i < 9))],
+  };
+}
+
+// v15.7: o Imposto de Renda do Rafael: um mês sem holerite, um recibo por achar e o dependente
+function gerarIR(hoje) {
+  const a = Number(hoje.slice(0, 4)), mes = hoje.slice(0, 7), mensal = m => ({ id: `ho-demo-${m}`, mes: m, tipo: 'mensal', bruto: 6800, inss: 908.86, irrf: 663.19 });
+  const meses = [a - 1, a].flatMap(x => Array.from({ length: 12 }, (_, i) => `${x}-${pad(i + 1)}`)).filter(m => m < mes && m !== `${a - 1}-04`);
+  const consulta = (i, x) => ({ id: `pg-ir-demo-${i}`, data: `${somaMes(mes, -i)}-11`, codigo: '12', nome: 'Dra. Paula Nunes', quem: 'dp-demo', valor: 280, comprovante: true, ...x });
+  return {
+    empresa: { nome: 'Estaleiro Horizonte', cnpj: '00.000.000/0001-00' }, dependentes: [{ id: 'dp-demo', nome: 'Theo', codigo: '21', nascimento: '2017-08-14' }],
+    holerites: [...meses.map(mensal), { id: 'ho-demo-13', mes: `${a - 1}-12`, tipo: '13', bruto: 6800, inss: 908.86, irrf: 663.19 }],
+    pagamentos: [consulta(5, { reembolso: 120 }), consulta(3, { reembolso: 120 }), consulta(2, { comprovante: false }), { id: 'pg-ir-demo-escola', data: `${somaMes(mes, -4)}-05`, codigo: '01', nome: 'Escola do Theo', quem: 'dp-demo', valor: 1450, comprovante: true }],
+    bens: [{ id: 'bem-demo-conta', grupo: '06', codigo: '01', nome: 'Conta-corrente', texto: 'Conta-corrente no banco.', valores: { [a - 2]: 9800, [a - 1]: 12400 } }],
   };
 }
 

@@ -1,13 +1,12 @@
 // Ferramentas do menu (saíram do app.js na v12.3.2): orçamento por categoria, metas, revisão das assinaturas,
-// pacote do Imposto de Renda e vários SMS de uma vez (v8.7–v8.8).
+// vários SMS de uma vez (v8.7–v8.8).
 // Não importa nada do app.js: o que precisa de lá chega por configurarFerramentas, chamado uma vez pelo app.js.
 import { $, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, fecharFolha, motivo } from './ui.js';
-import { definirOrcamentos, excluirMeta, gastoNaCategoria, pacoteIR, registrarAssinaturas, revisarAssinaturas, salvarMeta, sugestaoOrcamento } from './indicadores.js';
+import { definirOrcamentos, excluirMeta, gastoNaCategoria, registrarAssinaturas, revisarAssinaturas, salvarMeta, sugestaoOrcamento } from './indicadores.js';
 import { adivinharCategoria, iconeCategoria, nomeCategoria } from './categorias.js';
 import { categoriasCartao, dataQueFecha, definirFechamento, diaQueFecha, hojeBrasil, lancarCartao, lerValor, pareceLancado } from './lancamentos.js';
 import { banco } from './banco.js';
 import { listaAtivos } from './investimentos.js';
-import { TIPO_XLSX, gerarXlsx } from './xlsx.js';
 import { chaveLoja, marcaSms, separarSms } from './sms.js';
 import { abrirCategorias } from './telaCategorias.js';
 
@@ -108,7 +107,7 @@ export function abrirRevisarAssinaturas() {
       return `<li>
       <div class="rev11-topo">${iconeCategoria(a.cat || adivinharCategoria(a.nome) || 'Others', 'peq')}<div class="rev11-txt"><b>${esc(a.nome)}</b>
         <small>${esc(brlTexto(a.valor))} por mês · ${esc(brlTexto(a.porAno))} por ano${a.dia ? ` · dia ${esc(a.dia)}` : ''}</small>
-        ${a.subiu ? `<small class="rev11-subiu">${IC_ATENCAO}subiu ${esc(brlTexto(a.subiu.diferenca))} desde ${esc(mesCurtoIR(a.subiu.mes))}</small>` : ''}
+        ${a.subiu ? `<small class="rev11-subiu">${IC_ATENCAO}subiu ${esc(brlTexto(a.subiu.diferenca))} desde ${esc(`${MESES_LONGOS[Number(a.subiu.mes.slice(5)) - 1]}/${a.subiu.mes.slice(0, 4)}`)}</small>` : ''}
         <small>${a.revisada ? `revisada em ${esc(dataCurta(a.revisada))}` : 'nunca revisada'}</small></div></div>
       <div class="rev11-acoes">
         <button type="button" class="rev11-bt${recente ? ' on' : ''}" data-rev-uso="${esc(a.chave)}" aria-pressed="${recente ? 'true' : 'false'}">${recente ? '✓ Usamos' : 'Usamos'}</button>
@@ -126,61 +125,6 @@ export function abrirRevisarAssinaturas() {
     };
   });
   folha.querySelectorAll('[data-rev-cancelar]').forEach(b => { b.onclick = () => abrirAssinatura(Number(b.dataset.revCancelar)); });
-}
-
-// ---------- v8.8: pacote do Imposto de Renda ----------
-export function abrirPacoteIR(ano) {
-  if (!estado.cart.dados) return aviso('O pacote do IR usa a carteira: importe o painel da carteira primeiro.', { erro: true });
-  const hoje = hojeBrasil();
-  const anoPadrao = Number(hoje.slice(5, 7)) <= 5 ? Number(hoje.slice(0, 4)) - 1 : Number(hoje.slice(0, 4)); // de jan a mai, o ano da declaração
-  ano ||= anoPadrao;
-  const anos = [...new Set(Object.keys(estado.cart.dados.historico_mensal || {}).map(m => Number(m.slice(0, 4))))].sort();
-  const p = pacoteIR(estado.cart.dados, ano);
-  const texto = [
-    `MODO PLANO — Imposto de Renda, ano-calendário ${ano}, pelo Lastro.`, '',
-    'Anexei o arquivo com o que o app registrou da carteira no ano. Monte comigo o que entra na declaração (bens e direitos, rendimentos isentos, tributação exclusiva), aponte o que preciso conferir nos informes dos bancos e corretoras, e me diga se há imposto a pagar por algum resgate ou venda.', '',
-    `Dividendos e rendimentos recebidos: ${brlTexto(p.totalDiv)} (${Object.keys(p.dividendos).length} ativos).`,
-    `Aportes no ano: ${brlTexto(p.aportes)} · resgates: ${brlTexto(p.resgates)}.`,
-    p.mesFim ? `Posição de ${mesCurtoIR(p.mesFim)}: ${brlTexto(p.posicaoFim.reduce((s, a) => s + a.valor, 0))}.` : '',
-  ].filter(x => x !== null).join('\n');
-  const folha = abrirFolha(`
-    <h2>Imposto de Renda ${ano}</h2>
-    ${anos.length > 1 ? `<div class="cat-rapidas">${anos.map(a => `<button type="button" class="cat-rapida${a === ano ? ' on' : ''}" data-ir-ano="${a}">${a}</button>`).join('')}</div>` : ''}
-    <p class="meta">Rascunho com o que o app registrou (${p.meses.length} ${p.meses.length === 1 ? 'mês' : 'meses'} de ${ano}). Os informes dos bancos e corretoras continuam sendo a fonte oficial.</p>
-    <ul class="linhas">
-      <li><span>Dividendos e rendimentos</span><b>${esc(brlTexto(p.totalDiv))}</b></li>
-      ${Object.entries(p.dividendos).sort((a, b) => b[1] - a[1]).map(([t, v]) => `<li class="sub"><span>${esc(t.toUpperCase())}</span><b>${esc(brlTexto(v))}</b></li>`).join('')}
-      <li><span>Aportes no ano</span><b>${esc(brlTexto(p.aportes))}</b></li>
-      <li><span>Resgates no ano</span><b>${esc(brlTexto(p.resgates))}</b></li>
-      ${p.mesFim ? `<li><span>Posição de ${esc(mesCurtoIR(p.mesFim))}</span><b>${esc(brlTexto(p.posicaoFim.reduce((s, a) => s + a.valor, 0)))}</b></li>` : ''}
-    </ul>
-    <button type="button" class="btn prim" id="irArquivo">Compartilhar a planilha (Excel)</button>
-    <button type="button" class="btn" id="irTexto">Copiar o texto para o Claude</button>`);
-  folha.querySelectorAll('[data-ir-ano]').forEach(b => { b.onclick = () => abrirPacoteIR(Number(b.dataset.irAno)); });
-  folha.querySelector('#irArquivo').onclick = () => compartilharArquivo(p.nome, gerarXlsx(p.abas), TIPO_XLSX);
-  folha.querySelector('#irTexto').onclick = async () => {
-    try { await navigator.clipboard.writeText(texto); aviso('Texto copiado. Cole numa conversa nova do Projeto, com o arquivo anexado.', { tom: 'ok' }); } catch { aviso('Não deu para copiar.', { erro: true }); }
-  };
-}
-const mesCurtoIR = ym => { const [a, m] = String(ym).split('-'); return `${MESES_LONGOS[Number(m) - 1]}/${a}`; };
-
-// Compartilhar (Android) ou baixar um arquivo de texto
-async function compartilharArquivo(nome, texto, tipo) {
-  const arquivo = new File([texto], nome, { type: tipo });
-  if (navigator.canShare?.({ files: [arquivo] })) {
-    try {
-      await navigator.share({ files: [arquivo], title: nome });
-      return;
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-    }
-  }
-  const el = document.createElement('a');
-  el.href = URL.createObjectURL(arquivo);
-  el.download = nome;
-  el.click();
-  setTimeout(() => URL.revokeObjectURL(el.href), 5000);
-  aviso({ titulo: 'Arquivo baixado', detalhe: nome }, { tom: 'ok' });
 }
 
 // ---------- v8.7: vários SMS de uma vez ----------

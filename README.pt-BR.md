@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="versão" src="https://img.shields.io/badge/vers%C3%A3o-15.4-FFB08A?style=flat-square">
+  <img alt="versão" src="https://img.shields.io/badge/vers%C3%A3o-15.7-FFB08A?style=flat-square">
   <img alt="testes" src="https://img.shields.io/badge/testes-400%2B%20regress%C3%A3o%20%2B%2068%20ponta%20a%20ponta-FFB08A?style=flat-square">
   <img alt="dependências" src="https://img.shields.io/badge/depend%C3%AAncias-0-FFB08A?style=flat-square">
   <img alt="criptografia" src="https://img.shields.io/badge/criptografia-AES--256--GCM-FFB08A?style=flat-square">
@@ -69,7 +69,8 @@ o app fecha as contas sozinho, e a IA revisa, confere o plano de investimentos e
 - **Mais** — as ferramentas para agir: a meta para o salário pagar o mês sozinho (com onde cortar), onde pôr a sobra
   pela estratégia (ou de onde resgatar), um "e se" que refaz a projeção na hora (trocar de emprego, sem bônus, aportar a
   mais), o resumo do mês que acabou com uma ação só, a retrospectiva do ano e a meta do cartão, que desce um degrau por mês
-  da sua média até o limite saudável — o ＋ mostra antes de cada compra.
+  da sua média até o limite saudável — o ＋ mostra antes de cada compra. Também a compra do imóvel, do contrato ao
+  financiamento, e o Imposto de Renda do ano: o que falta juntar, quanto vai dar e as fichas prontas para copiar.
 - **Lançar** — dois toques no ＋, ou cole um ou vários SMS do banco de uma vez (parcelado, estorno e repetido são
   reconhecidos). O que se repete pergunta *de quando vale* a mudança; tudo tem desfazer.
 - **Dois celulares, uma verdade** — quem cuida publica; o celular da família recebe um aviso vazio ("3 lançamentos novos") e

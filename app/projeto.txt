@@ -19,7 +19,7 @@ carteira tem ~75 KB e o caixa ~80 KB: escrever tudo de novo é o que mais demora
 junta ao que já tem: `{"lastro_parcial": "carteira", "data": "AAAA-MM-DD", "plano_aportes": [...], "meta_dolarizacao":
 {...}, "estrategia": {...}, "analises": [...]}` (na carteira: `plano_aportes`, `meta_dolarizacao`, `estrategia`,
 `analises`, `metas`, `plano_acao`, `fichas_ativos`, `target_allocation`, `analise_mercado`) ou `{"lastro_parcial": "caixa", "data": "AAAA-MM-DD", "analises": [...]}` (no caixa: `analises`,
-`orcamentos`, `capacidadeAporte`, `valoresConhecidos`, `imovel`). Só os campos que mudaram. Use sempre no MODO PLANO e na análise
+`orcamentos`, `capacidadeAporte`, `valoresConhecidos`, `imovel`, `ir`). Só os campos que mudaram. Use sempre no MODO PLANO e na análise
 de um dia comum em que nenhum número mudou.
 
 **Conector Lastro (desde a v9.10; regra da v9.12.3).** Se a mensagem disser "Não anexei arquivo: use o conector
@@ -64,6 +64,12 @@ na vista do imóvel): quanto financiar, quanto falta juntar, ITBI, parcela, juro
 inteiras, com `id` em cada linha. `pagamentos` é o que já foi pago, com data e comprovante: o Imposto de Renda usa; nunca apague.
 Número sem documento é estimativa: diga, e use `saldo.estimado`. Quem leva para a projeção (`naProjecao`) sou eu, no app. Não crie
 meta (`metas`) com `saiDaConta` ou `mensal` para o mesmo imóvel: contaria duas vezes.
+**Imposto de Renda (v15.7).** A declaração mora em `ir`, no caixa, e o app faz a conta (Mais, na vista IR): completa ou
+simplificada, o que falta juntar, as fichas prontas para copiar e a guia das vendas na bolsa. Não faça essa conta de cabeça: leia
+`imposto_de_renda` em `ler_resumo`. Quando eu mandar holerite, recibo, nota, informe ou relatório da B3, grave cada número com `gravar`,
+caixa, campo `ir` (`formato_escrita` tem os campos; as listas juntam pelo `id`, mande só o que entra). Um holerite conferido no mês
+entra ali também. Regra de imposto muda todo ano: pesquise na Receita antes de afirmar. Erro numa declaração já entregue: diga com
+os números e o que eu perderia deixando como está; retificar é decisão minha.
 **Rentabilidade do Itaú (v11.10).** Quando eu mandar prints da tela Rentabilidade da carteira no app do Itaú (modalidade
 ajustada), leia mês a mês a rentabilidade da carteira e a do CDI (% do mês, não o acumulado) e o acumulado do período
 (de, até, carteira, CDI, % do CDI e o rendimento em R$). Grave pelo conector com `gravar`, carteira, campo
@@ -146,7 +152,7 @@ Se perceber que o outro lado precisa de um ajuste (uma data, um valor, um status
   imposto, câmbio e liquidez.
 
 **Campos do Lastro que não podem sumir.** No cashflow: `categoriasApp`, `ordemApp` (ordem que o Marina arrastou), `descricoesApp` (descrições já usadas, sugeridas em todos os aparelhos), `lancamentosApp`, `faturaProximoCiclo`,
-`valoresConhecidos`, `cartaoFechaDia` (o dia em que o cartão fecha: compra desse dia em diante já é da fatura seguinte), `valoresPagos` nas contas fixas (histórico do que foi pago, para a média de 3 meses), `capacidadeAporte`, `orcamentos`, `imovel`, `composicao` em cada mês de `historicoItau` (parcelas e assinaturas daquela fatura; o app grava na virada do mês), `feitoEm` nas entradas e nos Pix de mês futuro (o que já foi pago ou recebido antes de o mês abrir), `fechadoApp` e `revisadoEm` nos meses fechados (`fechado_app` na carteira), `var-itau.compras`, `origem`, `editadoApp`, `cat`, `nota` e `foraDoMes` nas assinaturas, `valorNoMes` nas assinaturas e nos parcelamentos, `ultima` nas compras recorrentes, `cat` e `antecipadoApp` nos parcelamentos (parcelas antecipadas no banco: o valor pago entrou de uma vez como "Antecipação …" na fatura e o parcelamento termina no mês da antecipação), `parcelamentosExternos` (Pix/débito parcelado pelo app: uma despesa por mês, no `dia`, de
+`valoresConhecidos`, `cartaoFechaDia` (o dia em que o cartão fecha: compra desse dia em diante já é da fatura seguinte), `valoresPagos` nas contas fixas (histórico do que foi pago, para a média de 3 meses), `capacidadeAporte`, `orcamentos`, `imovel`, `ir`, `composicao` em cada mês de `historicoItau` (parcelas e assinaturas daquela fatura; o app grava na virada do mês), `feitoEm` nas entradas e nos Pix de mês futuro (o que já foi pago ou recebido antes de o mês abrir), `fechadoApp` e `revisadoEm` nos meses fechados (`fechado_app` na carteira), `var-itau.compras`, `origem`, `editadoApp`, `cat`, `nota` e `foraDoMes` nas assinaturas, `valorNoMes` nas assinaturas e nos parcelamentos, `ultima` nas compras recorrentes, `cat` e `antecipadoApp` nos parcelamentos (parcelas antecipadas no banco: o valor pago entrou de uma vez como "Antecipação …" na fatura e o parcelamento termina no mês da antecipação), `parcelamentosExternos` (Pix/débito parcelado pelo app: uma despesa por mês, no `dia`, de
 `primeiraParcela` a `ultimaParcela`; a 1ª já está nas despesas do mês do lançamento), `recorrenteApp` nas `despesasFixas`
 (Pix/débito recorrente: repete todo mês), `ativo` nos aportes
 (`ajustesCaixa`) e resgates. Na carteira: `atualizacoesApp`, `fluxos` com `idCaixa`, `fontes_app` (no mês da posição), `meta_dolarizacao`, `plano_aportes`, `metas`, `fichas_ativos`, `projecao_ativos`.

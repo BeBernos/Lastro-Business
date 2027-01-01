@@ -8,7 +8,8 @@ import { aportePlanejado, resumoMeses, ritmoLivre } from './indicadores.js';
 import { resultadoDoMes } from './investimentos.js';
 import { colunasRegua, emMil, linhaRegua, semCifra, valorCv } from './regua.js';
 import { contexto, mesDeHoje } from './resumo.js';
-import { cabecaDoImovel, nomeDaVista } from './telaImovel.js';
+import { cabecaDoImovel } from './telaImovel.js';
+import { cabecaDoIR } from './telaIR.js';
 import { hojeBrasil } from './lancamentos.js';
 import { cabecaDoCartao, faturasDoCartao, itensDe } from './telaCartao.js';
 import { mesesDoSeletor } from './telas.js';
@@ -157,11 +158,11 @@ function noMais(m, dados, ctx) {
   };
 }
 
-// Tudo o que o alto da tela mostra. vista: 'resumo' | 'cartao' | 'detalhes'; mesVer: o mês escolhido no Mês (null = o aberto)
+// Tudo o que o alto da tela mostra. vista: 'resumo' | 'cartao' | 'detalhes' | 'ir'; mesVer: o mês escolhido no Mês (null = o aberto)
 export function cabecaDaTela(aba, m, dados, cart, agora = new Date(), { vista = 'resumo', mesVer = null, github = false, temDetalhes = false, cartaoSel = {} } = {}) {
   const ctx = contexto(dados, agora), cartao = aba === 'mes' && vista === 'cartao';
   let info = numerosDoTopo(cartao ? 'cartao' : aba, m, dados, cart, agora);
-  const nomes = aba === 'mes' ? [['resumo', 'Conta'], ['cartao', 'Cartão']] : aba === 'mais' ? (dados.imovel ? [['resumo', 'Mais'], ['detalhes', nomeDaVista(dados.imovel)]] : []) : temDetalhes ? [['resumo', info.titulo], ['detalhes', 'Detalhes']] : [];
+  const nomes = aba === 'mes' ? [['resumo', 'Conta'], ['cartao', 'Cartão']] : aba === 'mais' ? [['resumo', 'Mais'], ...(dados.imovel ? [['detalhes', 'Imóvel']] : []), ['ir', 'IR']] : temDetalhes ? [['resumo', info.titulo], ['detalhes', 'Detalhes']] : [];
   info = { ...info, id: aba, vista, vistas: nomes, fatos: [] };
   if (!m?.c || (aba === 'carteira' && !cart)) return info;
   if (aba === 'mes') {
@@ -176,7 +177,7 @@ export function cabecaDaTela(aba, m, dados, cart, agora = new Date(), { vista = 
         : aba === 'mes' && mesVer ? outroMes(mesVer, m, dados)
           : aba === 'mes' || virou ? naConta(m, dados, ctx, info)
             : aba === 'carteira' ? noPatrimonio(m, dados, cart, ctx, info)
-              : aba === 'analises' ? noPlano(m, dados, cart, info) : aba === 'mais' ? (vista === 'detalhes' && dados.imovel ? cabecaDoImovel(dados.imovel, cart, dados, hojeBrasil(agora)) : noMais(m, dados, ctx)) : {};
+              : aba === 'analises' ? noPlano(m, dados, cart, info) : aba === 'mais' ? (vista === 'ir' ? cabecaDoIR(dados, cart, hojeBrasil(agora)) : vista === 'detalhes' && dados.imovel ? cabecaDoImovel(dados.imovel, cart, dados, hojeBrasil(agora)) : noMais(m, dados, ctx)) : {};
     return { ...info, ...x };
   } catch (e) { console.warn('Cabeça da tela:', e); return info; }
 }

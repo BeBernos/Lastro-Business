@@ -1,5 +1,5 @@
 // v8.8 — Acompanhamento: orçamento por categoria, renda passiva × custo de vida, % em dólar mês a mês, assinaturas
-// que sobem ou esquecidas, metas e o pacote do Imposto de Renda. Funções puras sobre os JSONs (caixa e carteira);
+// que sobem ou esquecidas, e metas. Funções puras sobre os JSONs (caixa e carteira);
 // as telas ficam em telas.js/app.js. Nada aqui recalcula o caixa: os totais do mês vêm do motor do painel (calc).
 //
 // Campos novos no contrato (o Claude mantém; o app guarda cópia no aparelho se um painel chegar sem eles):
@@ -164,45 +164,6 @@ export function excluirMeta(cart, id) {
   c.metas = (c.metas || []).filter(m => m.id !== id);
   if (!c.metas.length) delete c.metas;
   return c;
-}
-
-// ---------- pacote do Imposto de Renda ----------
-// Do que o app sabe (carteira): dividendos por ativo no ano, aportes e resgates, posição no fim do ano (ou a mais
-// recente). É um rascunho para levar ao Claude ou ao contador: os informes dos bancos continuam sendo a fonte oficial.
-export function pacoteIR(cart, ano) {
-  const hm = cart?.historico_mensal || {};
-  const meses = Object.keys(hm).filter(m => m.startsWith(`${ano}-`)).sort();
-  const dividendos = {};
-  let aportes = 0, resgates = 0;
-  const fluxos = [];
-  for (const m of meses) {
-    const h = hm[m];
-    for (const [t, v] of Object.entries(h.dividendos_detalhe || {})) if (Number.isFinite(v)) dividendos[t] = centavos((dividendos[t] || 0) + v);
-    if (Array.isArray(h.fluxos) && h.fluxos.length) {
-      for (const f of h.fluxos) {
-        if (f.tipo === 'aporte') aportes += f.valor || 0;
-        if (f.tipo === 'resgate') resgates += f.valor || 0;
-        fluxos.push({ mes: m, tipo: f.tipo, ativo: nomeAtivo(f.ativo || ''), valor: f.valor || 0, data: f.data || '' });
-      }
-    } else {
-      aportes += Number(h.aportes) || 0;
-      resgates += Number(h.resgates) || 0;
-    }
-  }
-  const fim = meses.filter(m => hm[m].ativos).at(-1);
-  const posicaoFim = fim ? listaAtivos(cart, hm[fim]).filter(a => a.valor) : [];
-  const totalDiv = centavos(Object.values(dividendos).reduce((s, v) => s + v, 0));
-  // v9.9.11: Excel (.xlsx, xlsx.js) com uma aba por assunto, uma linha por item — antes era um CSV com tudo junto
-  const v = c => ({ titulo: c, tipo: 'valor', largura: 16 }), t = (c, l = 24) => ({ titulo: c, tipo: 'texto', largura: l });
-  const abas = [
-    { nome: 'Resumo', colunas: [t('Item', 30), v('Valor (R$)')], linhas: [['Dividendos e rendimentos recebidos', totalDiv], ['Aportes no ano', centavos(aportes)], ['Resgates no ano', centavos(resgates)]] },
-    { nome: 'Dividendos', total: 'Total', colunas: [t('Ativo', 14), v('Recebido no ano (R$)'), t('Observação', 50)],
-      linhas: Object.entries(dividendos).sort().map(([k, x]) => [k.toUpperCase(), x, 'FIIs: rendimento isento (pessoa física); conferir no informe']) },
-    { nome: 'Aportes e resgates', colunas: [{ titulo: 'Data', tipo: 'data', largura: 12 }, t('Mês', 10), t('Tipo', 10), t('Ativo'), v('Valor (R$)')],
-      linhas: fluxos.map(f => [f.data || '', mesCurto(f.mes), f.tipo, f.ativo, f.valor]) },
-    { nome: `Posição ${fim ? mesCurto(fim).replace('/', '-') : ''}`.trim(), total: 'Total', colunas: [t('Ativo'), t('Classe', 16), v('Valor (R$)')], linhas: posicaoFim.map(a => [a.nome, a.rotulo, a.valor]) },
-  ];
-  return { ano, meses, dividendos, totalDiv, aportes: centavos(aportes), resgates: centavos(resgates), fluxos, posicaoFim, mesFim: fim || null, abas, nome: `lastro_imposto_de_renda_${ano}.xlsx` };
 }
 
 // ---------- dia do aporte planejado (v8.9) ----------
