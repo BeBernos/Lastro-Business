@@ -192,7 +192,7 @@ function aplicar(cart, h, mes, id, e, sinal) {
   }
   h.fluxos ||= [];
   if (sinal < 0) h.fluxos = h.fluxos.filter(f => f.idCaixa !== id);
-  else h.fluxos.push({ tipo: e.tipo, ativo: e.ativo, valor: centavos(e.valor), data: `${mes}-${String(e.dia ?? 1).padStart(2, '0')}`, ...(e.tipo === 'aporte' ? { origem: 'caixa' } : { motivo: e.motivo || 'necessidade_caixa' }), ...(e.cotas ? { cotas: e.cotas } : {}), idCaixa: id });
+  else h.fluxos.push({ tipo: e.tipo, ativo: e.ativo, valor: centavos(e.valor), data: `${mes}-${String(e.dia ?? 1).padStart(2, '0')}`, ...(e.tipo === 'aporte' ? { origem: 'caixa' } : { motivo: e.motivo || 'necessidade_caixa' }), ...(e.cotas ? { cotas: e.cotas } : {}), ...(e.tipo === 'resgate' && e.cotas && cotasDe(cart, e.ativo) ? { custo: centavos(e.cotas * cotasDe(cart, e.ativo).pm) } : {}), idCaixa: id }); // custo (v15.7): o que as cotas vendidas custaram, para o lucro no Imposto de Renda
 }
 
 // Dividendo: o da carteira passa a ser o que está recebido no caixa (um pagamento por FII/ETF no mês).

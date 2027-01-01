@@ -3,6 +3,7 @@
 // o Plano, tudo. Funções puras.
 import { contaDoPasso, LISTAS_PAGAVEIS, registrar } from './lancamentos.js';
 import { norm } from './categorias.js';
+import { darfsAbertos } from './ir.js';
 
 const aberto = p => !/conclu|decidid|cancel/i.test(p.status || '');
 const FRACAS = new Set(['conta', 'pagar', 'pago', 'parcela', 'valor', 'lancar', 'conferir', 'receber', 'para', 'pelo', 'pela', 'com', 'que', 'dos', 'das', 'mes', 'pix', 'ate', 'novo', 'nova']);
@@ -26,7 +27,7 @@ export function lerPendencia(texto, hoje) {
   return { titulo: titulo[0]?.toUpperCase() + titulo.slice(1), nota: nota && nota[0].toUpperCase() + nota.slice(1), quando };
 }
 
-// → [{ tipo: 'conta' | 'passo' | 'pendencia', titulo, nota, quando, valor, ref ("lista|id"), n (passo), indice (pendência), feito }]
+// → [{ tipo: 'conta' | 'passo' | 'pendencia' | 'imposto', titulo, nota, quando, valor, ref ("lista|id"), n (passo), indice (pendência), feito }]
 // Em ordem de data; sem data vem depois e o que parece feito, por último. vencidas = as contas a pagar que já passaram do dia.
 export function paraFazer(dados, cart, hoje, { vencidas = [] } = {}) {
   const itens = vencidas.filter(v => v.valor < 0).map(v => ({ tipo: 'conta', titulo: `Pagar ${v.desc}`, nota: '', quando: v.data, valor: -v.valor, ref: `${v.lista}|${v.item}` }));
@@ -36,6 +37,10 @@ export function paraFazer(dados, cart, hoje, { vencidas = [] } = {}) {
     if (ja) Object.assign(ja, { n: p.n });
     else itens.push({ tipo: 'passo', titulo: p.titulo || '', nota: '', quando: /^\d{4}-\d{2}-\d{2}/.test(p.quando || '') ? p.quando.slice(0, 10) : '', valor: Number(p.valor) || 0, n: p.n, ref });
   }
+  // v15.7: a guia de uma venda na bolsa, que vence sozinha, e a declaração, de março a maio
+  for (const b of darfsAbertos(dados, cart, hoje)) itens.push({ tipo: 'imposto', titulo: 'Pagar o imposto da venda na bolsa', nota: '', quando: b.vence, valor: b.darf, folha: `darf:${b.mes}` });
+  const anoIR = Number(hoje.slice(0, 4)) - 1;
+  if (dados?.ir && ['03', '04', '05'].includes(hoje.slice(5, 7)) && !dados.ir.entregues?.[anoIR]) itens.push({ tipo: 'imposto', titulo: `Entregar a declaração de ${anoIR}: o prazo costuma ser o fim de maio`, nota: '', quando: '', valor: 0, folha: 'ir:mais/ir' });
   const contas = LISTAS_PAGAVEIS.flatMap(lista => (dados?.[lista] || []).filter(x => x.id && x.id !== 'var-itau').map(x => ({ lista, x })));
   const pessoas = new Set((dados?.entradasFuturasApp || []).filter(e => e.faturaDe).map(e => norm(e.quemPaga)));
   (dados?.pendencias || []).forEach((bruto, indice) => {

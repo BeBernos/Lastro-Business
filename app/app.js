@@ -48,9 +48,10 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirImovel, configurarImovel, ligarImovel } from './folhasImovel.js';
 import { limparAmortizar } from './telaImovel.js';
-import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
+import { abrirImposto, configurarIR, verAnoIR } from './folhasIR.js';
+import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '15.6.0';
+const VERSAO_APP = '15.7.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -510,6 +511,10 @@ function abrirAportePlano() {
 function verMes(vista) {
   estado.abertos[vista === 'cartao' ? 'add' : 'delete']('cartao-mes');
 }
+// v15.7: as vistas do Mais: 'resumo', 'detalhes' (o imóvel) ou 'ir' (o Imposto de Renda)
+function verMais(vista) {
+  for (const [v, k] of [['detalhes', 'detalhes-mais'], ['ir', 'ir-mais']]) estado.abertos[v === vista ? 'add' : 'delete'](k);
+}
 function renderizarApp(aba, { remendo = false } = {}) {
   const anterior = estado.aba;
   estado.aba = ['inicio', 'mes', 'cartao', 'carteira', 'analises', 'mais'].includes(aba) ? aba : 'inicio';
@@ -521,7 +526,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
     if (pedido) estado.cartaoSel = { ...estado.cartaoSel, ...pedido };
     if (pedido || anterior !== 'mes') estado.mesVer = null;
   } else if (estado.aba === 'mes' && /^mes-/.test(estado.irSecao || '')) { verMes('resumo'); estado.mesVer = null; } // as âncoras são do Resumo do mês aberto
-  else if (estado.aba === 'mais' && estado.irSecao) estado.abertos[/^mais-imovel/.test(estado.irSecao) ? 'add' : 'delete']('detalhes-mais'); // v15.6: a vista do imóvel
+  else if (estado.aba === 'mais' && estado.irSecao) verMais(/^mais-imovel/.test(estado.irSecao) ? 'detalhes' : /^mais-ir\b/.test(estado.irSecao) ? 'ir' : 'resumo');
   const sub = estado.sub[estado.aba] || subPadrao(estado.aba);
   const r = $('resumo');
   // v9.11: seletor de mês em Caixa e Cartão; fora do mês atual a tela é a do mês escolhido (fechado ou projeção)
@@ -530,7 +535,7 @@ function renderizarApp(aba, { remendo = false } = {}) {
   const outroMes = comMes && estado.mesVer;
   const temDetalhes = estado.aba === 'mais' ? !!estado.dados?.imovel : estado.aba !== 'mes' && ABAS_DETALHES.includes(estado.aba) && assuntosDetalhes(estado.motor, estado.dados, estado.cart.dados).some(a => a.aba === estado.aba);
   const cabeca = htmlTopoCarvao(cabecaDaTela(estado.aba, estado.motor, estado.dados, estado.cart.dados, new Date(), {
-    vista: noCartao ? 'cartao' : temDetalhes && estado.abertos.has(`detalhes-${estado.aba}`) ? 'detalhes' : 'resumo', mesVer: outroMes || null, github: !!estado.github, temDetalhes, cartaoSel: estado.cartaoSel,
+    vista: noCartao ? 'cartao' : estado.aba === 'mais' && estado.abertos.has('ir-mais') ? 'ir' : temDetalhes && estado.abertos.has(`detalhes-${estado.aba}`) ? 'detalhes' : 'resumo', mesVer: outroMes || null, github: !!estado.github, temDetalhes, cartaoSel: estado.cartaoSel,
   }), { esconder: valoresEscondidos() });
   const html = `<div class="app-conteudo v10">${cabeca}<section class="folha-v10">
     <main class="app-aba">${htmlAba(estado.aba, estado.motor, estado.dados, {
@@ -639,6 +644,7 @@ function ligarApp(r) {
     if (/^det-(mes|carteira|analises|mais)$/.test(n)) { // as vistas da aba, que são o título dela (v10.js)
       estado.irSecao = null;
       if (n === 'det-mes') { verMes(e.target.value); estado.faixa = null; }
+      else if (n === 'det-mais') verMais(e.target.value);
       else estado.abertos[e.target.value === 'detalhes' ? 'add' : 'delete'](`detalhes-${n.slice(4)}`);
       renderizarApp(estado.aba, { remendo: true });
     }
@@ -671,7 +677,8 @@ function ligarApp(r) {
     if (el.dataset.meta) return abrirMeta(el.dataset.meta);
     if (el.dataset.imovel) return abrirImovel(el.dataset.imovel);
     if (el.hasAttribute('data-revisar-assinaturas')) return abrirRevisarAssinaturas();
-    if (el.hasAttribute('data-pacote-ir')) return abrirPacoteIR();
+    if (el.dataset.imposto) return abrirImposto(el.dataset.imposto);
+    if (el.dataset.irAno) return verAnoIR(el.dataset.irAno);
     if (el.hasAttribute('data-extrato-abrir')) return abrirExtrato();
     if (el.id === 'appLancar') return abrirDiscar();
     if (el.dataset.pagar) return abrirPagar(el.dataset.pagar);
@@ -1537,7 +1544,7 @@ function menuHtml() {
     ${itemMenu('semana', 'resumo', 'Resumo da semana', 'Quanto saiu nos últimos 7 dias e o que vem aí (aparece sozinho aos domingos)')}
     ${gh ? itemMenu('orcamento', 'lista', 'Orçamento por categoria', 'Limite por mês; o app avisa em 80% e quando passar') : ''}
     ${gh && estado.cart.dados ? itemMenu('metas', 'ordem', 'Metas', 'Reserva, viagem, apê: quanto e até quando') : ''}
-    ${estado.cart.dados ? itemMenu('ir', 'documento', 'Imposto de Renda', 'Dividendos, aportes, resgates e posição do ano') : ''}
+    ${itemMenu('ir', 'documento', 'Imposto de Renda', 'Quanto vai pagar ou receber, o que falta juntar e as fichas para copiar')}
     ${itemChave('olho', 'olho', 'Esconder os valores', 'Troca os R$ por ••• neste celular', valoresEscondidos())}` : ''}
     ${gh ? `<p class="grupo">Com o Claude</p>
     ${DEMO ? '' : itemMenu('conector', 'enviar', 'Claude direto', (() => { try { return localStorage.getItem('lastro-conector') === '1' ? 'Ligado — o Claude lê e grava no Lastro' : 'Desligado — ligue para não mandar arquivo'; } catch { return 'O Claude lê e grava no Lastro'; } })())}
@@ -1594,7 +1601,7 @@ function ligarMenu(folha) {
     feedback: () => abrirFeedback(),
     extrato: () => abrirExtrato(),
     semana: () => abrirResumoSemana(),
-    ir: () => abrirPacoteIR(),
+    ir: () => irDaFolha('mais/ir'),
     tour: () => abrirTour(),
     olho: () => { fecharFolha(); alternarOlho(); },
     config: () => abrirConfiguracoes(),
@@ -3383,7 +3390,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '15.6.0';
+const VERSAO_PROJETO = '15.7.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
@@ -4149,6 +4156,7 @@ configurarAparelho({ erroGithub, enviarGithubJuntos, estado, lerGithub, gravarGi
 configurarAjuda({ estado, irDaFolha, abrirExtrato, abrirItemExtrato, abrirConfigGithub, VERSAO_APP }); // app/ajuda.js: o que ele usa do app.js
 configurarFerramentas({ podeLancar, estado, virgula, ligarFormLanc, aplicarLancamento, IC_ATENCAO, renderizarApp, abrirAssinatura, MESES_LONGOS, trazerMaisNova, esperarPainel, ultimoDiaDe, mesAnterior }); // app/ferramentas.js: o que ele usa do app.js
 configurarImovel({ podeLancar, estado, ligarFormLanc, aplicarLancamento }); // app/folhasImovel.js
+configurarIR({ podeLancar, estado, irDaFolha, renderizarApp }); // app/folhasIR.js
 configurarLancar({ ultimoDiaDe, estado, virgula, podeLancar, aplicarLancamento, ligarFormLanc, maxPlano, notaAgendamento, MESES_LONGOS, abrirLancar, abrirCategorias, diaSemana, creditoDe, colarSms }); // app/lancar.js: o que ele usa do app.js
 configurarClaude({ estado, escolherArquivo, MESES_LONGOS, abrirLancar, alertasDoPlano, desfazerUltimo, aplicarLancamento }); // app/claude.js: o que ele usa do app.js
 ligarEscolhas();

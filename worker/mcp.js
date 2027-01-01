@@ -12,6 +12,7 @@
 
 import { b64, cifrar, decifrar, importarChave, salDo } from '../app/cofre.js';
 import { aConfirmar, contaDaCompra, financiado } from '../app/imovel.js';
+import { anoDoIR, contaDoIR, faltasDoIR } from '../app/ir.js';
 import { CAMPOS_PARCIAIS, NOME_CAMPO, aplicarMudancas, conferirFechamento, juntarParcial, conferirGravacaoCarteira, errosNovos, textoRecusa } from '../app/parcial.js';
 import { anotar } from '../app/lancamentos.js';
 import { acertarCaixa, deOutros, metasDoCartao } from '../app/cartao.js';
@@ -20,7 +21,7 @@ import { aplicarDados, extrairDados } from '../app/painel.js';
 import { aplicarCarteira, extrairCarteira } from '../app/carteira.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
-const VERSAO = '15.6.0'; // a do app: sobe junto (o rodar.mjs confere)
+const VERSAO = '15.7.0'; // a do app: sobe junto (o rodar.mjs confere)
 const TITULO_COMMIT = 'Lastro: dados atualizados pelo conector'; // neutro: o título não é cifrado (v13.0)
 const ARQ = { caixa: { ler: html => acertarCaixa(extrairDados(html)), gravar: (_, d) => aplicarDados(d) }, carteira: { ler: extrairCarteira, gravar: aplicarCarteira } };
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -267,7 +268,7 @@ const FERRAMENTAS = [
 const tamanho = v => { const n = JSON.stringify(v ?? null).length; return n > 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`; };
 const soma = l => Math.round((l || []).reduce((s, x) => s + (Number(x?.valor) || 0), 0) * 100) / 100;
 
-function resumoCaixa(d) {
+function resumoCaixa(d, cart) {
   const linha = x => ({ descricao: x.descricao, valor: x.valor, dia: x.dia, status: x.status });
   const itau = (d.despesasVariaveis || []).find(x => x.id === 'var-itau');
   return {
@@ -277,8 +278,14 @@ function resumoCaixa(d) {
     obrigacoesCaixa: (d.obrigacoesCaixa || []).map(linha), resgates: (d.resgates || []).map(linha), ajustesCaixa: (d.ajustesCaixa || []).map(linha),
     cartao: itau && { total: itau.valor, total_e_a_soma_de: 'lançamentos, parcelas e recorrentes (mude a lista; o total acompanha)', meta_do_mes: metasDoCartao(d)[0], de_outras_pessoas: deOutros(d).map(x => `${x.pessoa}: ${x.descricao} R$ ${x.valor}`), composicao: itau.composicao, categorias: itau.categorias, parcelamentos: (itau.parcelamentos || []).map(p => `${p.item} (${p.atual})`), recorrentes: (itau.assinaturas || []).map(a => `${a.nome} R$ ${a.valor} dia ${a.dia}${a.valorNoMes ? ` (R$ ${a.valorNoMes.valor} em ${a.valorNoMes.mes})` : ''}${a.foraDoMes ? ' (fora deste mês)' : ''}`) },
     totais: { receitas: soma(d.receitas), despesasFixas: soma(d.despesasFixas) },
-    patrimonio: d.patrimonio, pendencias: d.pendencias, orcamentos: d.orcamentos, valoresConhecidos: d.valoresConhecidos, cartaoFechaDia: d.cartaoFechaDia, ...(d.imovel ? { imovel: resumoImovel(d.imovel) } : {}),
+    patrimonio: d.patrimonio, pendencias: d.pendencias, orcamentos: d.orcamentos, valoresConhecidos: d.valoresConhecidos, cartaoFechaDia: d.cartaoFechaDia, ...(d.imovel ? { imovel: resumoImovel(d.imovel) } : {}), imposto_de_renda: resumoIR(d, cart),
   };
+}
+// v15.7: a conta do Imposto de Renda, feita pelo app (ir.js)
+function resumoIR(d, cart) {
+  const hoje = hojeBR(), c = contaDoIR(d, cart, anoDoIR(hoje), hoje);
+  return { ano_do_dinheiro: c.ano, resultado: c.resultado, resultado_quer_dizer: 'positivo = a pagar; negativo = a receber', melhor: c.melhor, renda: c.renda, deducoes: c.deducoes, imposto: c.devido, ja_descontado: c.retido, meses_sem_holerite: c.meses.filter(m => m.origem !== 'holerite').length, entregue: c.entregue,
+    falta: faltasDoIR(c, d, cart, hoje).map(f => `${f.titulo}: ${f.porque}`) };
 }
 // v15.6: a conta da compra do imóvel, feita pelo app (imovel.js). O já guardado mora na carteira e fica de fora daqui
 function resumoImovel(im) {
@@ -300,7 +307,8 @@ function resumoCarteira(c) {
 }
 
 const REGRAS = {
-  imovel: 'Objeto da compra do imóvel: mande só os campos que mudam (os outros ficam; null tira um campo). Listas (bancos, custos, obra, pagamentos) são trocadas inteiras: leia antes e mande todas as linhas, cada uma com id. Dinheiro em R$, taxas em % ao ano, meses AAAA-MM, dias AAAA-MM-DD. nome, tipo, preco, avaliacao, compradoEm, chaves, mudanca; saldo {valor, em, estimado} = o que deve à construtora; indice {nome, aoAno}; parcelaObra {valor, ate, daConta}; fgts {valor, em}; renda (bruta por mês), comprometer (% da renda na parcela); bancos [{id, nome, taxa, sistema "sac"|"price", prazo em meses, cota em %, maximo}] e banco = o id do que está na conta; tr; seguros {mip e dfi em % ao mês, tarifa}; itbi {pct, reduzido e teto, ou valor da guia}; custos [{id, nome, valor}] (registro com id "registro"); obra [{id, nome, valor, antes, mes}]; condominio por mês, iptu por ano; saem = ids das despesasFixas que param depois da mudança; fundo = chaves dos ativos da carteira guardados para isto; pagamentos [{id, data, valor, tipo, juros, comprovante, nota}] com tipo entrada, obra, fgts, banco, amortizacao, itbi, registro, corretagem, reforma ou outro; financiamento {banco, valor, taxa, sistema, prazo, primeira, saldo {valor, em}} só depois de assinado. naProjecao é do Bruno: não mande. Número sem fonte é estimativa: diga isso a ele e use saldo.estimado.',
+  imovel: 'Objeto da compra do imóvel: mande só os campos que mudam (os outros ficam; null tira um campo). Listas (bancos, custos, obra, pagamentos) são trocadas inteiras: leia antes e mande todas as linhas, cada uma com id. Dinheiro em R$, taxas em % ao ano, meses AAAA-MM, dias AAAA-MM-DD. nome, tipo, preco, avaliacao, compradoEm, chaves, mudanca; saldo {valor, em, estimado} = o que deve à construtora; indice {nome, aoAno}; parcelaObra {valor, ate, daConta}; fgts {valor, em}; renda (bruta por mês), comprometer (% da renda na parcela); bancos [{id, nome, taxa, sistema "sac"|"price", prazo em meses, cota em %, maximo}] e banco = o id do que está na conta; tr; seguros {mip e dfi em % ao mês, tarifa}; itbi {pct, reduzido e teto, ou valor da guia}; custos [{id, nome, valor}] (registro com id "registro"); obra [{id, nome, valor, antes, mes}]; condominio por mês, iptu por ano; saem = ids das despesasFixas que param depois da mudança; fundo = chaves dos ativos da carteira guardados para isto; pagamentos [{id, data, valor, tipo, juros, comprovante, nota}] com tipo entrada, obra, fgts, banco, amortizacao, itbi, registro, corretagem, reforma ou outro; financiamento {banco, valor, taxa, sistema, prazo, primeira, saldo {valor, em}} só depois de assinado. naProjecao é do Bruno: não mande. Número sem fonte é estimativa: diga isso a ele e use saldo.estimado. Em pagamentos, quemPaga = o nome de quem pagou no lugar do Bruno (vira doação no Imposto de Renda).',
+  ir: 'Objeto do Imposto de Renda: mande só o que entra ou muda. As listas juntam pelo id (mande só as linhas novas ou mudadas, inteiras; {id, tirar: true} tira uma); nos objetos, null tira o campo. O ano é sempre o do dinheiro, não o da entrega. Valores em R$, meses AAAA-MM, dias AAAA-MM-DD, códigos em texto ("07"). empresa {nome, cnpj}; dependentes [{id, nome, codigo ("11" cônjuge ou companheiro(a), "21" filho, "22" universitário, "31" pais, "99" outro), nascimento}]; holerites [{id, mes em que caiu na conta, tipo "mensal"|"ferias"|"13"|"ppr", bruto, inss, irrf}]: no "13" e na "ppr", o total do ano; no mensal, sem a PPR e o 13º; pagamentos [{id, data, codigo da ficha Pagamentos ("21" clínica, "10" médico, "11" dentista, "12" psicólogo, "13" fisioterapeuta, "14" terapeuta, "09" fonoaudiólogo, "26" plano de saúde, "01" escola, "36" PGBL, "70" aluguel, "72" corretor, "99" outro), nome, doc (CPF ou CNPJ), quem (id do dependente; sem ele, o titular), valor, reembolso, comprovante}]; informes {"2026": {renda, inss, irrf, decimo, ppr}} = o informe da empresa, que vale mais que os holerites (decimo e ppr já líquidos); bens [{id, grupo, codigo, nome, cnpj, texto, valores {"2025": x, "2026": y} em 31/12, ignorar}]: para um ativo da carteira use a chave dele como id (ex.: "hglg11") e para o imóvel "imovel"; rendimentos [{id, ano, ficha "isento"|"exclusivo"|"tributavel"|"exterior", codigo, nome, cnpj, descricao, valor, imposto, de}]: de = "div-<ativo>" troca os dividendos que o app somou pelo total do informe; vendas [{id, data, ativo, tipo "etf"|"fii"|"acao", valor, custo, irrf, de}]; darfs {"2026-05": "dia em que pagou"}; entregues {"2026": "dia"} só se o Bruno disser que entregou. Só grave número que está num papel (holerite, informe, recibo): nunca estime aqui, o app já estima o que falta. Nunca grave CPF da família.',
   rentabilidade_banco: 'Objeto {modalidade:"ajustada", fonte, atualizado_em:"AAAA-MM-DD", meses:[{mes:"AAAA-MM", carteira_pct, cdi_pct}], acumulado:{de, ate, carteira_pct, cdi_pct, pct_do_cdi, rendimento}}. Dos prints da tela Rentabilidade do app do Itaú (modalidade ajustada). Os % são do MÊS (não acumulados), em pontos (3,89% = 3.89). Mês novo soma, mês repetido troca: dá para mandar o histórico em partes.',
   analises: 'Lista [{data:"AAAA-MM-DD", tipo, titulo, texto, acao}]. Soma às que já existem; mesmo título troca a antiga. O app mostra só as da data mais nova: conselho que caiu, regrave com o mesmo título e resolvida:true.',
   plano_acao: 'Objeto {atualizado_em, concluidos, total, passos:[{n, titulo, status:"pendente"|"CONCLUIDO"|"CANCELADO", quando:"AAAA-MM-DD", valor, valor_ref, nota}], anteriores}. Troca o plano inteiro; mantenha os passos que o Bruno já marcou como feitos ou descartados. valor_ref = chave do ativo; ativo novo = nome em minúsculas com _ (ex.: tesouro_prefixado_2029, vwra11), que é a chave que o app cria em "+ Investimento novo". Passo que é pagar uma conta do caixa leva conta:"lista|id" (ex.: "despesasVariaveis|var-ir-78"): marcar um marca o outro. Quando os aportes dependem da fatura, grave contou_com:{mes:"AAAA-MM", fatura} com a fatura usada na conta; o app avisa se o ritmo fugir dela.',
@@ -390,7 +398,7 @@ async function chamar(cfg, nome, args = {}, armazem = null) {
   if (nome === 'instrucoes') return instrucoes(cfg);
   if (nome === 'ler_resumo') {
     const [cx, ct] = await Promise.all([abrir(cfg, 'caixa'), carteiraAtual(cfg, armazem).catch(() => null)]);
-    return { hoje: hojeBR(), caixa: resumoCaixa(cx.dados), carteira: ct ? resumoCarteira(ct.dados) : null, ...(ct?.rascunho ? { rascunho_do_fechamento: AVISO_RASCUNHO } : {}), campos_do_caixa: Object.keys(cx.dados), campos_da_carteira: ct ? Object.keys(ct.dados) : [] };
+    return { hoje: hojeBR(), caixa: resumoCaixa(cx.dados, ct?.dados), carteira: ct ? resumoCarteira(ct.dados) : null, ...(ct?.rascunho ? { rascunho_do_fechamento: AVISO_RASCUNHO } : {}), campos_do_caixa: Object.keys(cx.dados), campos_da_carteira: ct ? Object.keys(ct.dados) : [] };
   }
   if (nome === 'ler_dados') {
     if (args.arquivo === 'historico') { // v13.0: mês → o que mudou nele (app/arquivo.js)

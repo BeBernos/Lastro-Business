@@ -7,6 +7,7 @@ import { contexto, mesDeHoje, proximasContas } from './resumo.js';
 import { automaticosParados, htmlHojeV11, resumoHoje } from './hoje.js';
 import { linhasDoPadrao, padroesDoMes } from './padroes.js';
 import { imovelCv, semImovelCv } from './telaImovel.js';
+import { irCv, toqueIR } from './telaIR.js';
 import { maisCv, mostrarResumoNoHoje, ondeAplicar, planoSalario, resumoDoMes } from './v12.js';
 import { acoesCv, barrasAlvoCv, blocoCv, CHECK, diaCv, linhaCv, linkCv, listaCv, secaoCv } from './carvao.js';
 import { colunasRegua, fatosCv, linhaRegua } from './regua.js';
@@ -493,6 +494,7 @@ export function linhasDoHoje(m, dados, cart, ctx, opcoes) {
 // opcoes: { carteira (JSON), estimativa (cotacoes.js), abertos (Set), github, agora, tudo }
 export function htmlAba(aba, m, dados, opcoes = {}) {
   const ctx = contexto(dados, opcoes.agora || new Date());
+  if (aba === 'mais' && opcoes.abertos?.has('ir-mais')) return irCv(dados, opcoes.carteira, opcoes.hoje || hojeBrasil(opcoes.agora), opcoes); // v15.7
   if (aba === 'mais') return dados.imovel && opcoes.abertos?.has('detalhes-mais') ? imovelCv(dados.imovel, dados, opcoes.carteira, opcoes.hoje || hojeBrasil(opcoes.agora), opcoes) : maisCv(m, dados, ctx, opcoes) + (dados.imovel ? '' : semImovelCv(opcoes.github)); // v12.0; v15.6: a vista do imóvel
   if (!TELAS_CV[aba]) return hojeV10(m, dados, opcoes.carteira, ctx, opcoes);
   // as vistas da aba são o título dela (v10.js). Com outro mês escolhido (opcoes.mesVer), a Conta e o Cartão mostram aquele mês
@@ -684,9 +686,9 @@ function planoCv(m, dados, ctx, o) {
   const grupo = (titulo, lista, urg) => (lista.length ? `<h3 class="grupo-cv">${titulo}</h3>${listaCv(lista.map((x, i) => {
     const det = x.nota ? `det-fazer-${titulo.length}-${i}` : '', q = x.quando;
     if (det) modelos.push(detalheCv(det, x.titulo, `<p class="cv-texto">${esc(x.nota)}</p><p class="cv-nota">Anotação do Claude${q ? ` · ${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(0, 4)}` : ''}` : ''}</p>`));
-    const sub = [x.feito || (q ? `${q < hoje ? 'era ' : ''}${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(2, 4)}` : ''}` : ''), x.valor ? brl(x.valor) : '', x.tipo === 'pendencia' && !x.feito ? 'do Claude' : ''].filter(Boolean).map(esc).join(' · ');
-    const acao = x.tipo === 'conta' ? ['Paguei', `data-pagar="${esc(x.ref)}"`] : x.tipo === 'passo' ? (x.n != null ? ['Feito', `data-passo="${esc(x.n)}"`] : null) : [x.feito ? 'Tirar' : 'Feito', `data-pendencia="${x.indice}"`];
-    return linhaCv({ marca: gh && acao ? { attr: acao[1], rotulo: acao[0] } : null, titulo: x.titulo, sub: urg ? `<span class="cai">${sub}</span>` : sub, attr: det ? `data-detalhe="${det}"` : '' });
+    const sub = [x.feito || (q ? `${q < hoje ? 'era ' : ''}${ddmmIso(q)}${q.slice(0, 4) !== hoje.slice(0, 4) ? `/${q.slice(2, 4)}` : ''}` : ''), x.valor ? brl(x.valor) : '', x.tipo === 'pendencia' && !x.feito ? 'do Claude' : x.tipo === 'imposto' ? 'Imposto de Renda' : ''].filter(Boolean).map(esc).join(' · ');
+    const acao = x.tipo === 'imposto' ? null : x.tipo === 'conta' ? ['Paguei', `data-pagar="${esc(x.ref)}"`] : x.tipo === 'passo' ? (x.n != null ? ['Feito', `data-passo="${esc(x.n)}"`] : null) : [x.feito ? 'Tirar' : 'Feito', `data-pendencia="${x.indice}"`];
+    return linhaCv({ marca: gh && acao ? { attr: acao[1], rotulo: acao[0] } : null, titulo: x.titulo, sub: urg ? `<span class="cai">${sub}</span>` : sub, attr: x.folha && (gh || x.folha.startsWith('ir:')) ? toqueIR(x.folha) : det ? `data-detalhe="${det}"` : '' });
   }))}` : '');
   // v14.0: abrir o mês novo, ou levar para a revisão o que o app fechou
   const rever = mesARevisar(dados), fechar = !gh ? null : ctx.mesPassou ? [`Abrir ${MESES[ctx.mes % 12]}`, 'o mês já acabou', 'data-virar-mes', 'Abrir'] : rever ? [`Revisar ${MESES[Number(rever.periodo.slice(5)) - 1]} com o Claude`, 'o app já fechou o mês', 'data-levar-claude', 'Levar'] : linhaUltimoDia(dados);

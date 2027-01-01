@@ -31,7 +31,8 @@ const ler = (folha, campos) => Object.fromEntries(campos.map(([id, rotulo, tipo]
   return [id, v];
 }));
 // titulo, blocos de campos [[rótulo do grupo, campos]], gravar(valores lidos, folha) → [alterar, rótulo]; tirar: o item que dá para excluir
-function folhaDe(titulo, grupos, gravar, { extra = '', tirar = null, texto = '' } = {}) {
+// (do imóvel: { lista, item, nome }; de outro lugar: { nome, alterar }). O Imposto de Renda usa a mesma (folhasIR.js).
+export function folhaDe(titulo, grupos, gravar, { extra = '', tirar = null, texto = '' } = {}) {
   const todos = grupos.flatMap(([, c]) => c);
   const folha = abrirFolha(`<h2>${esc(titulo)}</h2>${texto ? `<p class="meta">${esc(texto)}</p>` : ''}<form id="formLanc">
     ${grupos.map(([g, c]) => `${g ? `<p class="rotulo espaco">${esc(g)}</p>` : ''}${c.map(umCampo).join('')}`).join('')}${extra}
@@ -39,11 +40,11 @@ function folhaDe(titulo, grupos, gravar, { extra = '', tirar = null, texto = '' 
   ligarFormLanc(folha, () => { const r = gravar(ler(folha, todos), folha); return [...r, () => fecharFolha()]; }, { fechado: () => false });
   folha.querySelector('#iTirar')?.addEventListener('click', async () => {
     if (!(await confirmar({ titulo: `Excluir ${tirar.nome}?`, texto: 'Dá para desfazer.', sim: 'Excluir', perigo: true }))) return;
-    lancar(d => mudarItemImovel(d, tirar.lista, tirar.item, { tirar: true }, `${d.imovel?.nome || 'Imóvel'}: ${tirar.nome} saiu.`, hojeBrasil()), `Excluído: ${tirar.nome}`);
+    lancar(tirar.alterar || (d => mudarItemImovel(d, tirar.lista, tirar.item, { tirar: true }, `${d.imovel?.nome || 'Imóvel'}: ${tirar.nome} saiu.`, hojeBrasil())), `Excluído: ${tirar.nome}`);
   });
   return folha;
 }
-const lancar = (alterar, rotulo) => aplicarLancamento(alterar, rotulo).catch(e => aviso(motivo(e), { erro: true, fixo: true }));
+export const lancar = (alterar, rotulo) => aplicarLancamento(alterar, rotulo).catch(e => aviso(motivo(e), { erro: true, fixo: true }));
 const salvar = (campos, rotulo) => [d => salvarImovel(d, campos, `${campos.nome || d.imovel?.nome || 'Imóvel'}: ${rotulo}.`, hojeBrasil()), rotulo.replace(/^./, c => c.toUpperCase())];
 const SISTEMAS = [['sac', 'SAC (a parcela cai)'], ['price', 'Price (parcela igual)']];
 const marcas = (titulo, nome, itens, ligados) => (itens.length ? `<p class="rotulo espaco">${esc(titulo)}</p><div class="meta-ativos">${itens.map(([v, t, s]) => `<label class="marcar"><input type="checkbox" name="${nome}" value="${esc(v)}"${ligados?.includes(v) ? ' checked' : ''}><span>${esc(t)}<small>${esc(s)}</small></span></label>`).join('')}</div>` : '');
@@ -103,9 +104,9 @@ const FOLHAS = {
   pagamento(im, id) {
     const x = (im.pagamentos || []).find(y => y.id === id) || {};
     folhaDe(x.id ? 'Pagamento' : 'Registrar pagamento', [['', [['tipo', 'O que foi', Object.entries(TIPOS_PAGAMENTO), x.tipo || 'obra'], ['valor', 'Valor (R$)', 'valor', x.valor], ['data', 'Data', 'dia', x.data || hojeBrasil()], ...(x.id ? [] : [['vezes', 'Repetir o mesmo valor por quantos meses', 'inteiro', '', 'para registrar boletos seguidos já pagos']]), ['juros', 'Quanto disto foi juros (R$)', 'valor', x.juros, 'só na parcela do banco'], ['comprovante', 'Tenho o comprovante guardado', 'marca', x.comprovante],
-      ['nota', 'Observação', 'texto', x.nota, 'ex.: quem pagou'], ...(x.id ? [] : [['conta', 'Saiu da conta do Lastro: lançar lá também', 'marca', false, 'só para pagamento deste mês que ainda não está no Mês']])]]], v => {
+      ['quemPaga', 'Quem pagou, se não foi você', 'texto', x.quemPaga, 'vira doação no Imposto de Renda'], ['nota', 'Observação', 'texto', x.nota], ...(x.id ? [] : [['conta', 'Saiu da conta do Lastro: lançar lá também', 'marca', false, 'só para pagamento deste mês que ainda não está no Mês']])]]], v => {
       if (!v.valor) throw new Error('Escreva o valor.');
-      const vezes = v.vezes || 1, p = { ...(x.id ? { id: x.id } : {}), data: v.data, valor: v.valor, tipo: v.tipo, comprovante: v.comprovante, ...(v.juros ? { juros: v.juros } : {}), ...(v.nota ? { nota: v.nota } : {}) };
+      const vezes = v.vezes || 1, p = { ...(x.id ? { id: x.id } : {}), data: v.data, valor: v.valor, tipo: v.tipo, comprovante: v.comprovante, ...(v.juros ? { juros: v.juros } : {}), ...(v.nota ? { nota: v.nota } : {}), ...(v.quemPaga ? { quemPaga: v.quemPaga } : {}) };
       if (v.conta && (vezes > 1 || v.data?.slice(0, 7) !== estado.dados.periodo)) throw new Error('Para lançar na conta, registre um pagamento só, com data deste mês.');
       return [d => { const y = registrarPagamento(d, p, hojeBrasil(), { vezes }); return v.conta ? novoItem(y, { tipo: 'despesa', descricao: `${y.imovel.nome || 'Imóvel'}: ${TIPOS_PAGAMENTO[p.tipo]}`, valor: p.valor, data: p.data, pago: true, categoria: acharCategoria('apartamento')?.nome || 'Home', metodo: 'pix' }, hojeBrasil()) : y; }, `${TIPOS_PAGAMENTO[v.tipo]}: ${brlTexto(v.valor)}${vezes > 1 ? `, ${vezes} meses` : ''}`];
     }, { tirar: x.id ? { lista: 'pagamentos', item: x, nome: `o pagamento de ${brlTexto(x.valor)}` } : null });

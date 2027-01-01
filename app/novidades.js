@@ -2,8 +2,16 @@
 // (mostrarNovidades, app.js) e ficam em menu → Novidades e histórico. Escrever para o Bruno e o Rafael, em linguagem simples.
 // Cada item: [título, texto, tipo?] — tipo = nova | melhoria | correcao. **A cada versão, a entrada nova vai no topo.**
 export const NOVIDADES = {
+  '15.7.0': [
+    ['O Imposto de Renda do ano inteiro', 'No Mais, toque em IR. O número é quanto vai pagar ou receber, já comparando a declaração completa com a simplificada. Embaixo, tudo o que ainda falta juntar.', 'nova'],
+    ['Fichas prontas para copiar', 'Dependentes, rendimentos, pagamentos e cada bem com o grupo, o código e o texto, com os mesmos nomes do programa da Receita. Toque num campo para copiar.', 'nova'],
+    ['Holerites, recibos e reembolsos', 'Registre cada holerite e cada consulta com o que o plano devolveu. Mês sem holerite entra com uma estimativa, até você registrar.', 'nova'],
+    ['Venda na bolsa com lucro', 'O app calcula o imposto de ETF, fundo imobiliário e ação, compensa prejuízo e avisa no Para fazer o dia em que a guia vence.', 'nova'],
+    ['Conferir com o informe', 'Quando o informe da empresa chegar, digite os números: o app mostra onde os holerites não batem e passa a usar os dele.', 'nova'],
+    ['Quem pagou a parcela', 'No pagamento do apartamento dá para dizer quem pagou, se não foi você. No Imposto de Renda isso vira uma doação recebida.', 'melhoria'],
+  ],
   '15.6.0': [
-    ['A compra do apartamento', 'No Mais, toque em Apartamento. O número é quanto financiar. Embaixo: quanto deve à construtora nas chaves, FGTS, ITBI, registro, obra e quanto ainda falta juntar.', 'nova'],
+    ['A compra do apartamento', 'No Mais, toque em Imóvel. O número é quanto financiar. Embaixo: quanto deve à construtora nas chaves, FGTS, ITBI, registro, obra e quanto ainda falta juntar.', 'nova'],
     ['Os bancos lado a lado', 'Cadastre a taxa de cada banco e o app compara a parcela, quanto cada um financia e a entrada que falta, já com a TR e os seguros.', 'nova'],
     ['Morar lá, por mês', 'A parcela, o condomínio e o IPTU contra o aluguel e o condomínio de hoje. Com os números confirmados, um toque leva tudo para a projeção, e o aluguel sai dela depois da mudança.', 'nova'],
     ['E se amortizar?', 'Quanto tempo e quantos juros o FGTS a cada 2 anos, ou um valor a mais por mês, tira do financiamento. É simulação: não muda os dados.', 'nova'],

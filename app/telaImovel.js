@@ -11,7 +11,6 @@ const ddmmaa = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const pct = v => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 const tempo = n => { const a = Math.floor(n / 12), m = n % 12; return [a && `${a} ${a === 1 ? 'ano' : 'anos'}`, m && `${m} ${m === 1 ? 'mês' : 'meses'}`].filter(Boolean).join(' e ') || '0 meses'; };
 const limite = { cota: b => `o ${b.nome} financia até ${pct(b.cota || 80)} do preço`, renda: () => 'é até onde a sua renda deixa', linha: b => `é o máximo desta linha do ${b.nome}`, escolha: () => 'é o valor que você escolheu' };
-export const nomeDaVista = im => im.tipo || 'Imóvel';
 const pessoal = (im, cart, dados, hoje) => contaDaCompra(im, { hoje, fundo: fundoDoImovel(im, cart), dados });
 
 // O alto da tela (cabeca.js): antes de assinar, quanto financiar; depois, quanto falta pagar ao banco
@@ -96,7 +95,7 @@ export function imovelCv(im, dados, cart, hoje, o = {}) {
 
   const pgs = [...(im.pagamentos || [])].reverse(), aberto = o.abertos?.has('imovel-pagos'), anos = pagoPorAno(im);
   if (pgs.length || gh) p(secaoCv('Já pago', { id: 'v10-mais-imovel-pagos', contagem: pgs.length || null, link: mudar('pagamento:novo', 'Registrar') }), pgs.length ? listaCv(anos.map(a => linhaCv({ titulo: `Em ${a.ano}`, sub: esc(`${brl(a.acumulado)} até 31/12/${a.ano}${a.semComprovante ? ` · ${a.semComprovante} sem comprovante` : ''}`), valor: esc(brl(a.valor)) }))) : nota('Registre o que você já pagou, com a data: é o que o Imposto de Renda pede.'),
-    pgs.length ? (aberto ? `${listaCv(pgs.map(x => linhaCv({ titulo: TIPOS_PAGAMENTO[x.tipo], sub: esc([ddmmaa(x.data), x.comprovante ? 'com comprovante' : 'sem comprovante', x.nota].filter(Boolean).join(' · ')), valor: esc(brl(x.valor)), attr: toca(`pagamento:${x.id}`) })))}${linkCv('Ver menos', 'data-fechar="imovel-pagos"')}` : linkCv(`Ver os ${pgs.length}`, 'data-abrir="imovel-pagos"')) : '');
+    pgs.length ? (aberto ? `${listaCv(pgs.map(x => linhaCv({ titulo: TIPOS_PAGAMENTO[x.tipo], sub: esc([ddmmaa(x.data), x.comprovante ? 'com comprovante' : 'sem comprovante', x.quemPaga && `pago por ${x.quemPaga}`, x.nota].filter(Boolean).join(' · ')), valor: esc(brl(x.valor)), attr: toca(`pagamento:${x.id}`) })))}${linkCv('Ver menos', 'data-fechar="imovel-pagos"')}` : linkCv(`Ver os ${pgs.length}`, 'data-abrir="imovel-pagos"')) : '');
   return partes.join('');
 }
 

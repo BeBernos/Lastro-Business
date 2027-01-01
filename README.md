@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-15.4-FFB08A?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-15.7-FFB08A?style=flat-square">
   <img alt="tests" src="https://img.shields.io/badge/tests-400%2B%20regression%20%2B%2068%20e2e-FFB08A?style=flat-square">
   <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-FFB08A?style=flat-square">
   <img alt="encryption" src="https://img.shields.io/badge/encryption-AES--256--GCM-FFB08A?style=flat-square">
@@ -68,7 +68,8 @@ the app closes the books on its own, and the AI reviews them, checks the investm
 - **More** — tools to act: a target so the salary alone pays the month (and where to cut), where to put the surplus
   according to the strategy (or where to redeem from), a "what if" that redoes the projection instantly (new job, no bonus,
   invest more), last month's recap with a single action, the year in review, and a card goal that steps down month by month from your
-  real average to the healthy limit — the ＋ shows it before each purchase.
+  real average to the healthy limit — the ＋ shows it before each purchase. It also follows a home purchase from contract to
+  mortgage, and the yearly income tax: what is missing, what is due, and every form ready to copy.
 - **Logging** — two taps from the ＋, or paste one or several bank SMS at once (installments, refunds and duplicates are
   recognised). Anything that repeats asks *from when* the change applies; everything can be undone.
 - **Two phones, one truth** — the owner publishes; the family phone gets an empty push ("3 new entries") and decrypts locally.

@@ -8,6 +8,7 @@ import { alocacaoVsAlvo } from './estrategia.js';
 import { livreDeVerdade, piorAFrente } from './indicadores.js';
 import { ondeAplicar } from './v12.js';
 import { contaDaCompra, financiado } from './imovel.js';
+import { anoDoIR, contaDoIR } from './ir.js';
 import { hojeBrasil } from './lancamentos.js';
 
 const soma = l => l.reduce((t, v) => t + (Number(v) || 0), 0);
@@ -55,6 +56,12 @@ export function conferirNumeros(m, dados, cart, ctx) {
     if (sim && sim.saldos.at(-1) > 1) return `No fim do prazo ainda sobrariam ${brl(sim.saldos.at(-1))} a pagar ao banco.`;
     const g = im.naProjecao && (dados.gastosGrandes || []).find(x => x.id === 'imovel-parcela'), ult = m?.p12?.meses?.at(-1);
     return g && ult && g.mes <= `${ult.ano}-${String(ult.mes).padStart(2, '0')}` && !(ult.evs || []).some(e => e.desc.includes(g.nome)) ? 'A parcela do banco não está na projeção.' : '';
+  });
+
+  // v15.7: o Imposto de Renda: resultado = imposto − retido, e a declaração escolhida é mesmo a mais barata
+  if (dados.ir) tenta('ir', 'A conta do Imposto de Renda não fecha', () => {
+    const hoje = hojeBrasil(), c = contaDoIR(dados, cart, anoDoIR(hoje), hoje), menor = Math.min(c.completa.imposto, c.simplificada.imposto) + c.exterior;
+    return Math.abs(c.devido - menor) > 0.02 || Math.abs(c.devido - c.retido - c.resultado) > 0.02 ? `O imposto seria ${brl(menor)} e a tela mostra ${brl(c.devido)}.` : '';
   });
 
   if (!cart) return out;
