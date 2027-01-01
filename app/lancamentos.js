@@ -29,7 +29,13 @@ const ddmm = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 // Data de hoje no Brasil, AAAA-MM-DD
-export const hojeBrasil = (agora = new Date()) => agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+export const diaReal = (agora = new Date()) => agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+// v15.5: com o mês fechado no último dia (virada.js), o app já trabalha no dia 1 do mês novo até o relógio chegar lá. Vale em
+// todo lugar que pergunta "que dia é hoje"; quem precisa do dia do relógio usa diaReal. Mais de um dia de diferença é relógio errado.
+let mesAberto = '';
+export const avisarMes = periodo => { mesAberto = periodo || ''; };
+export const fechadoAntes = (periodo, agora = new Date()) => { const h = diaReal(agora), dia1 = `${periodo}-01`; return h < dia1 && new Date(Date.parse(`${h}T12:00:00Z`) + 864e5).toISOString().slice(0, 10) === dia1; };
+export const hojeBrasil = (agora = new Date()) => (mesAberto && fechadoAntes(mesAberto, agora) ? `${mesAberto}-01` : diaReal(agora));
 
 // "1.234,56", "R$ 50", "50,9" ou "50.90" -> número (NaN se não der)
 export function lerValor(texto) {

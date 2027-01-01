@@ -172,6 +172,8 @@ export function errosDosDados(dados, arquivo) {
         if (it.status != null && !STATUS_CONHECIDOS.includes(it.status)) erros.push(`${nome}: status "${it.status}" não existe (use ${STATUS_CONHECIDOS.join(', ')})`);
       }
     }
+    const g = dados.antesDeFechar; // v15.5: o mês que fechou, como estava (virada.js)
+    if (g != null && !(/^\d{4}-\d{2}$/.test(g.periodo || '') && g.periodo < dados.periodo && Array.isArray(g.foram) && g.dados && typeof g.dados === 'object')) erros.push('antesDeFechar é do app: não mude');
     // v13.0: as contas são do app: dado que o motor não consegue calcular deixaria a família sem tela
     for (const h of dados.historicoItau || []) if (h?.composicao && !(numero(h.composicao.parcelas) && numero(h.composicao.agendado))) erros.push(`historicoItau ${h.mes}: composicao precisa de parcelas e agendado em número`);
     if (!erros.length) try { // dado de forma errada também aparece como conta sem número (v14.3)
@@ -279,10 +281,14 @@ export function aplicarMudancas(base, { dados, mudancas, acrescentar } = {}) {
 // a outra nos campos que só o Claude grava (CAMPOS_PARCIAIS) e o aparelho no resto. Devolve { dados, conflitos }.
 const igualJ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // chave de cada item de lista: o id; sem id, o número e o título (os passos do plano de ação: mesmo passo = mesmo n e título)
-const chaveItem = x => (x?.id != null ? `id:${x.id}` : x?.n != null && x?.titulo != null ? `n:${x.n}|${x.titulo}` : null);
-const comId = l => Array.isArray(l) && l.length > 0 && l.every(x => x && typeof x === 'object' && !Array.isArray(x) && chaveItem(x));
+// v15.5: o valor conhecido é da conta e do mês (a mesma conta aparece em vários meses); mês fechado, pelo mês; fatura do histórico,
+// pelo nome do mês; linha do histórico de mudanças, por ela mesma. Chave repetida na lista = não dá para juntar item a item.
+const chaveItem = x => (x?.id != null ? `id:${x.lista && x.mes ? `${x.lista}|${x.mes}|` : ''}${x.id}` : x?.n != null && x?.titulo != null ? `n:${x.n}|${x.titulo}` : x?.periodo ? `p:${x.periodo}` : x?.acao ? `a:${x.data}|${x.acao}` : x?.mes && x.status && x.categorias ? `m:${x.mes}` : null);
+const comId = l => Array.isArray(l) && l.length > 0 && l.every(x => x && typeof x === 'object' && !Array.isArray(x) && chaveItem(x)) && new Set(l.map(chaveItem)).size === l.length;
 const ehObj = v => v && typeof v === 'object' && !Array.isArray(v);
-export function juntarTres(base, local, outra, arquivo, quem) {
+// somar (v15.5): o que mudou dos dois lados recebe as duas mudanças. Número soma a diferença (o saldo de janeiro com um Pix a mais em
+// dezembro); lista sem id (compras, parcelamentos) ganha o que entrou aqui e perde o que saiu aqui; categorias da fatura, por nome
+export function juntarTres(base, local, outra, arquivo, quem, { somar = false } = {}) {
   const doClaude = CAMPOS_PARCIAIS[arquivo] || {};
   const vence = quem || (caminho => (caminho[0] in doClaude ? 'outra' : 'local'));
   const conflitos = [];
@@ -305,6 +311,12 @@ export function juntarTres(base, local, outra, arquivo, quem) {
       const r = [];
       for (const id of ordem) { const v = junta(B.get(id), L.get(id), O.get(id), [...caminho, id]); if (v !== undefined) r.push(v); }
       return r;
+    }
+    if (somar && [b, l, o].every(Number.isFinite)) return Math.round((o + l - b) * 100) / 100;
+    if (somar && [b, l, o].every(Array.isArray)) {
+      if ([b, l, o].every(x => x.every(i => i?.cat && Number.isFinite(i.valor) && Object.keys(i).length === 2))) return [...new Set([...o, ...l].map(i => i.cat))].map(cat => { const v = x => x.find(i => i.cat === cat)?.valor || 0; return { cat, valor: Math.round((v(o) + v(l) - v(b)) * 100) / 100 }; });
+      const sem = (x, y) => { const fora = y.map(i => JSON.stringify(i)); return x.filter(i => { const k = fora.indexOf(JSON.stringify(i)); if (k >= 0) fora.splice(k, 1); return k < 0; }); };
+      return [...sem(o, sem(b, l)), ...sem(l, b)];
     }
     conflitos.push(caminho.join('/'));
     return vence(caminho) === 'outra' ? o : l;

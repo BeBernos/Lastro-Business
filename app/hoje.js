@@ -119,7 +119,7 @@ export function resumoHoje(m, dados, cart, ctx, { linhas = [], extras = [], hoje
 // O número (o "Livre de verdade", livreDeVerdade em indicadores.js), o ritmo e os 3 fatos ficam no alto (cabeca.js); aqui, as
 // listas: o que fazer, os próximos dias e o que mudou. Tocar num dia ou no número de cima abre a gaveta com o porquê.
 const tpl = (id, titulo, linhas, nota) => `<template id="${id}"><h2 class="detalhe-titulo">${esc(titulo)}</h2>${listaCv(linhas.filter(Boolean).map(([n, v, cls = '']) => linhaCv({ titulo: n, valor: `<span class="${cls}">${esc(v)}</span>` })))}${nota ? `<p class="cv-nota">${esc(nota)}</p>` : ''}</template>`;
-export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, desde = null, padroes = [], salario = null, resumoMes = null }) {
+export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, desde = null, padroes = [], salario = null, resumoMes = null, ultimo = null }) {
   const p = [];
   // até 3 coisas para hoje; se os aportes do plano passam do caixa do mês que vem, isso entra em segundo
   // v11.6.2: com o mês que vem negativo, "investir o aporte, hoje já dá" contradizia o "rever" — fica só o "rever"
@@ -131,8 +131,10 @@ export function htmlHojeV11({ r, l, c = {}, limite = 0, ctx, github = false, des
   const tres = fazer.map((f, i) => ({ f, i })).sort((a, b) => peso(a.f) - peso(b.f) || a.i - b.i).slice(0, 3).map(x => x.f);
   // v11.30 (pedido do Bruno): o que o app notou comparando com o histórico, junto do que há para fazer (v15.0): até completar 4 linhas
   const notou = padroes.filter(x => !x.fixo).slice(0, Math.max(1, 4 - tres.length));
-  if (tres.length || notou.length) p.push(secaoCv('Para fazer', { link: r.total ? linkCv(r.total > tres.length ? `Ver todas (${r.total})` : 'Ver todas', 'data-ir-aba="analises/decisoes"') : '' }), listaCv([
+  // v15.5: no último dia, fechar (ou reabrir) o mês: sempre à vista, além das 3
+  if (tres.length || notou.length || ultimo) p.push(secaoCv('Para fazer', { link: r.total ? linkCv(r.total > tres.length ? `Ver todas (${r.total})` : 'Ver todas', 'data-ir-aba="analises/decisoes"') : '' }), listaCv([
     ...tres.map(f => linhaCv({ marca: f.passo != null && github ? { attr: `data-passo="${esc(f.passo)}"`, rotulo: 'Marcar como feito' } : null, titulo: f.titulo, sub: esc(f.sub || ''), attr: f.attr || '', classe: `tom-${f.tom}` })),
+    ...(ultimo ? [linhaCv({ titulo: ultimo[0], sub: esc(ultimo[1]), attr: ultimo[2] })] : []),
     ...notou.map((x, i) => linhaCv({ titulo: x.titulo, sub: `o app notou: ${esc(x.texto)}`, attr: `data-detalhe="det-padh-${i}"`, classe: `tom-${esc(x.tom)}` }))]),
     ...notou.map((x, i) => tpl(`det-padh-${i}`, x.titulo, linhasDoPadrao(x).map(([n, v, nota]) => [nota ? `${n} · ${nota}` : n, v]), '')));
   // v12.0: do dia 1 ao 7, o resumo do mês que acabou, com a ação do mês (o resto em Mais)

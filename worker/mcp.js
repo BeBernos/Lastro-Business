@@ -19,7 +19,7 @@ import { aplicarDados, extrairDados } from '../app/painel.js';
 import { aplicarCarteira, extrairCarteira } from '../app/carteira.js';
 import { CABECALHO_FEEDBACK, CAMINHO_FEEDBACK, linhaFeedback, nomePrint } from '../app/feedback.js';
 
-const VERSAO = '15.4.0'; // a do app: sobe junto (o rodar.mjs confere)
+const VERSAO = '15.5.0'; // a do app: sobe junto (o rodar.mjs confere)
 const TITULO_COMMIT = 'Lastro: dados atualizados pelo conector'; // neutro: o título não é cifrado (v13.0)
 const ARQ = { caixa: { ler: html => acertarCaixa(extrairDados(html)), gravar: (_, d) => aplicarDados(d) }, carteira: { ler: extrairCarteira, gravar: aplicarCarteira } };
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -206,7 +206,7 @@ Use-o no lugar dos arquivos anexados: nos modos PLANO, PESQUISA e na análise do
 1. ler_resumo dá o mês, as contas, a fatura, o patrimônio e o plano; ler_dados traz campos inteiros (caixa ou carteira).
 2. formato_escrita diz o que dá para gravar e como.
 3. gravar com so_validar=true; mostre ao Bruno o que vai mudar e só grave (so_validar=false) depois do "pode gravar" dele.
-4. O mês quem fecha e abre é o app, no dia 1: você só revisa o último mês fechado quando ele pedir. Todo ajuste que gravar não aceita (valor, data ou status de uma conta, conta nova ou tirada, posição de um ativo, correção de um mês fechado) vai pela ferramenta fechamento, com mudancas só no que muda: fica como rascunho até o Bruno tocar em Aplicar no app. Nunca peça para ele mudar à mão no app o que você pode deixar pronto assim.
+4. O mês quem fecha e abre é o app, no dia 1 (ou no último dia do mês, se o Bruno tocar em Fechar no Hoje): você só revisa o último mês fechado quando ele pedir. Todo ajuste que gravar não aceita (valor, data ou status de uma conta, conta nova ou tirada, posição de um ativo, correção de um mês fechado) vai pela ferramenta fechamento, com mudancas só no que muda: fica como rascunho até o Bruno tocar em Aplicar no app. Nunca peça para ele mudar à mão no app o que você pode deixar pronto assim.
 5. O Bruno não precisa dizer o modo (CAIXA, CARTEIRA, PLANO, PESQUISA): descubra pelo que ele pede e siga as regras daquele modo.
 6. Toda análise da carteira é 360 (regra do Bruno): cenário do dia pesquisado na internet (Copom/Selic, Fed, fiscal, IPCA, dólar, juros futuros, Ibovespa, IFIX, bolsas lá fora, ouro, cripto), como a carteira foi, cada ativo linha por linha (foi bem ou mal e por quê), o efeito no plano, o que fazer (sempre com onde pôr a sobra do mês, ou de onde resgatar, olhando o caixa do ler_resumo) e o veredito final (promissor, cautela ou ruim: a carteira está indo bem ou não). Vai no campo analise_mercado (formato_escrita mostra o formato); faltou algo, gravar e fechamento recusam e dizem o que falta.`;
 

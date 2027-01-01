@@ -121,4 +121,4 @@ export function unificarCategorias(cf) {
 export { CAMPOS_PARCIAIS, lerParcial, juntarParcial } from './parcial.js';
 
 // Para lembrar o que já foi conciliado (e não refazer o que o Bruno desfez)
-export const assinatura = (periodo, mudancas) => `${periodo}|${mudancas.map(m => `${m.tipo}:${m.ativo}:${m.valor}`).sort().join(',')}`;
+export const assinatura = (periodo, mudancas) => `${periodo}|${mudancas.map(m => m.texto).sort().join(',')}`;

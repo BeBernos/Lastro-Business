@@ -1,7 +1,8 @@
 // O "+" de lançar (saiu do app.js em 14/11/2026): as opções em cartões (v8.5), as abas do "+" (cartão, Pix/débito,
 // entrada, investir), contas do Caixa, valores futuros, investir e atualizar valores. O que precisa do app.js chega por
 // configurarLancar, chamado no fim do app.js.
-import { CATEGORIAS_RECEITA, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
+import { mesQueAceita } from './virada.js';
+import { CATEGORIAS_RECEITA, diaReal, LISTAS_CONHECIDAS, editarItem, gravarOrdem, excluirItem, hojeBrasil, lerValor, novoAporte, novoDividendo, novoItem, novoResgate, registrar, seRepete, sinalDe, tickerDividendo, validar, valorConhecido } from './lancamentos.js';
 import { ALCANCES_EDITAR, ALCANCES_PARCELA, abrirFolha, aviso, brlTexto, confirmar, dataCurta, erroNaFolha, esc, escolherAlcance, fecharFolha, motivo } from './ui.js';
 import { categoriaDoItem, iconeCategoria, nomeCategoria } from './categorias.js';
 import { atualizarValores, cotasDe, listaAtivos, mesAberto, nomeAtivo, ordemItau, podeTirar, tirarZerados } from './investimentos.js';
@@ -116,9 +117,9 @@ const seletorReceita = atual => {
   return `<select class="campo" id="cCat">${ops.map(([k, n]) => `<option value="${esc(k)}"${k === (atual || 'extraordinaria') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
 };
 export const botaoCategoria = cat => `<button type="button" class="campo campo-cat" id="lCatBtn">${cat ? `${iconeCategoria(cat)}<span>${esc(nomeCategoria(cat))}</span>` : '<span class="ph">Escolha a categoria</span>'}</button>`;
-function campoDia(d, valor, { max } = {}) {
+function campoDia(d, valor, { max, min = `${d.periodo}-01` } = {}) {
   return `<label for="lData">Data</label>
-    <input class="campo" id="lData" type="date" value="${esc(valor)}" min="${d.periodo}-01" max="${max || ultimoDiaDe(d.periodo)}" required>`;
+    <input class="campo" id="lData" type="date" value="${esc(valor)}" min="${min}" max="${max || ultimoDiaDe(d.periodo)}" required>`;
 }
 
 // Editar uma conta do mês (Caixa › Contas): nome, valor, data, pago/a pagar, categoria, observação ou excluir
@@ -267,7 +268,7 @@ export function abrirNovaConta(tipo = 'receita', preenchido = {}) {
   const d = estado.dados;
   const hoje = hojeBrasil();
   const receita = tipo === 'receita';
-  const r = { desc: '', valor: '', data: hoje, pago: receita, cat: receita ? 'extraordinaria' : '', nota: '', ...preenchido };
+  const r = { desc: '', valor: '', data: diaReal(), pago: receita, cat: receita ? 'extraordinaria' : '', nota: '', ...preenchido };
   const [rotPago, rotAberto] = receita ? ['Já recebi', 'A receber'] : ['Já paguei', 'A pagar'];
   const folha = abrirFolha(`
     <h2>${receita ? 'Nova entrada' : 'Nova conta a pagar'}</h2>
@@ -277,7 +278,7 @@ export function abrirNovaConta(tipo = 'receita', preenchido = {}) {
       <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(r.valor)}" required>
       <label for="cDesc">Descrição</label>
       <input class="campo" id="cDesc" autocomplete="off" placeholder="${receita ? 'Ex.: reembolso do plano de saúde' : 'Ex.: IPTU'}" value="${esc(r.desc)}" required>
-      ${campoDia(d, r.data, { max: maxPlano() })}
+      ${campoDia(d, r.data, { max: maxPlano(), ...(mesQueAceita(d) ? { min: `${mesQueAceita(d)}-01` } : {}) })}
       <p class="nota" id="lAgendaNota" hidden></p>
       <div class="escolha pequena" role="radiogroup" aria-label="Situação">
         <button type="button" data-pago="1" class="${r.pago ? 'on' : ''}">${rotPago}</button>
@@ -330,7 +331,7 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
   }
   const todos = listaAtivos(cart);
   const ativos = tipo === 'dividendo' ? todos.filter(a => a.classe === 'fiis' || a.classe === 'etfs') : todos;
-  const r = { ativo: '', valor: '', data: mesVirou ? fimDoMes : hoje, motivo: 'necessidade_caixa', ...preenchido };
+  const r = { ativo: '', valor: '', data: mesVirou ? fimDoMes : diaReal(), motivo: 'necessidade_caixa', ...preenchido };
   // v9.13: o aporte abre no primeiro item da ordem de aportes da estratégia (sem os pausados)
   if (tipo === 'aporte' && !r.ativo) r.ativo = ordemAportes(cart.estrategia, todos).find(o => o.chaves.length === 1)?.chaves[0] || '';
   // v9.9.13: aporte num investimento que a carteira ainda não tem (o plano pede Tesouro, VWRA11…)
@@ -375,7 +376,7 @@ export function abrirInvestir(tipo = 'aporte', preenchido = {}) {
       <label for="lValor">Valor (R$)</label>
       <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(r.valor)}" required>
       <label for="lData">${tipo === 'resgate' ? 'Cai na conta em' : tipo === 'dividendo' ? 'Recebido em' : 'Data'}</label>
-      <input class="campo" id="lData" type="date" value="${esc(r.data)}" min="${d.periodo}-01" max="${fimDoMes}" required>
+      <input class="campo" id="lData" type="date" value="${esc(r.data)}" min="${mesQueAceita(d) || d.periodo}-01" max="${fimDoMes}" required>
       ${mesVirou ? `<p class="nota">O mês de ${MESES_LONGOS[Number(d.periodo.slice(5)) - 1]} ainda não foi fechado: aqui entra o que você investiu até ${fimDoMes.slice(8)}/${d.periodo.slice(5)}. O de ${MESES_LONGOS[Number(hoje.slice(5, 7)) - 1]} entra depois de abrir o mês novo (Hoje), porque a carteira anda mês a mês.</p>` : ''}
       <div id="iCotasBox" hidden>
         <label for="iCotas">Cotas ${tipo === 'resgate' ? 'vendidas' : 'compradas'}</label>

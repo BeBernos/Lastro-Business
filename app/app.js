@@ -20,9 +20,9 @@ import { conferirNumeros } from './conferencia.js';
 import { creditoResgate, emTransito, linhasFicha, prazoResgate, textoFichas } from './liquidez.js';
 import { cdiAnualDe, simularTroca } from './rendafixa.js';
 import { estimar, pedidoCotacoes, urlCotacoes } from './cotacoes.js';
-import { concluirPassosPagos, contaDoPasso, espelharGastos, dataQueFecha, diaQueFecha, feriasNoSalario, conhecidosNaProjecao, guardarComposicao, levarFeitos, mediaDasContas, editarMesFechado, excluirEntradaFutura, marcarQuemPaga, receberDeOutros, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, somaMeses, sugerirDescricoes, validar } from './lancamentos.js';
+import { anotar, avisarMes, diaReal, fechadoAntes, concluirPassosPagos, contaDoPasso, espelharGastos, dataQueFecha, diaQueFecha, feriasNoSalario, conhecidosNaProjecao, guardarComposicao, levarFeitos, mediaDasContas, editarMesFechado, excluirEntradaFutura, marcarQuemPaga, receberDeOutros, excluirExterno, acertarComBanco, acharItem, alternarPago, caixaHoje, anteciparParcelamento, comprasApp, descricoesConhecidas, excluirCompra, editarParcelaCompra, categoriasCartao, editarAssinatura, editarCompraFatura, editarParcelamento, excluirCompraFatura, excluirParcelamento, hojeBrasil, historicoApp, lancarCartao, LISTAS_CAIXA, lancarPix, lembrarDescricoes, lerValor, marcarPago, parcelasItau, pareceLancado, removerAssinatura, salvarCategoria, sinalDe, somaMeses, sugerirDescricoes, validar } from './lancamentos.js';
 import { copiarPatrimonio, listaAtivos, sincronizar } from './investimentos.js';
-import { noMesmoMes, pendentesDaVirada, virarMes } from './virada.js';
+import { lancarNoFechado, mesQueAceita, mesReaberto, mudouDepois, noMesmoMes, pendentesDaVirada, soltarAntes, virarMes } from './virada.js';
 import { chaveLoja, marcaSms, separarSms } from './sms.js';
 import { adivinharCategoria, definirCategorias, iconeCategoria, iconeDe, listaDoPainel, nomeCategoria, nomeLoja } from './categorias.js';
 import { digitalDisponivel, tipoDoAparelho } from './trava.js';
@@ -48,7 +48,7 @@ import { abrirLevarAparelho, abrirTrazerAparelho, abrirFeedback, configurarApare
 import { abrirBusca, abrirTour, avisarToken, abrirNovidades, mostrarNovidades, configurarAjuda } from './ajuda.js';
 import { abrirOrcamento, abrirMeta, lerAssinaturas, abrirRevisarAssinaturas, abrirPacoteIR, abrirLote, configurarFerramentas } from './ferramentas.js';
 
-const VERSAO_APP = '15.4.0';
+const VERSAO_APP = '15.5.0';
 const REMOTO = 'data/painel.enc';
 const REMOTO_CARTEIRA = 'data/carteira.enc';
 const GITHUB_PADRAO = { repo: 'usuario/repositorio', branch: 'main', caminho: 'app/data/painel.enc' };
@@ -445,6 +445,7 @@ async function abrirDiagnostico() {
 function montarResumo() {
   try {
     estado.dados = acertarCaixa(extrairDados(estado.conteudo.html));
+    avisarMes(estado.dados.periodo); // v15.5: mês fechado no último dia → o app já trabalha no dia 1
     // v11.6.5: o valor de um mês que vem informado no app entra na projeção (só no cálculo; os dados não mudam)
     estado.motor = feriasNoSalario(rodarMotor(conhecidosNaProjecao(estado.dados)), estado.dados);
     sincronizarCategorias();
@@ -693,6 +694,7 @@ function ligarApp(r) {
     if (el.dataset.investir) return el.dataset.investir === 'valores' ? abrirValores() : abrirInvestir(el.dataset.investir);
     if (el.hasAttribute('data-levar-claude')) return abrirLevarClaude();
     if (el.hasAttribute('data-virar-mes')) return abrirVirada();
+    if (el.hasAttribute('data-reabrir-mes')) return reabrirMes();
     if (el.hasAttribute('data-marcar-outros')) return abrirMarcarOutros();
     if (el.hasAttribute('data-meta-cartao')) return abrirMetaDoCartao();
     if (el.hasAttribute('data-fech-pronto')) return abrirFechamentoPronto();
@@ -2047,16 +2049,17 @@ function pendenciaFeita(indice) {
 
 // quieto (v11.26.1, a ordem arrastada): sem os avisos de "Salvando…/Salvo" e sem fechar a folha nem a tela em que se está
 // outra (v11.28): função que abre o formulário de novo, vazio — vira o botão "Lançar outra" no aviso de salvo
-function aplicarLancamento(alterar, rotulo, { quieto = false, outra = null } = {}) {
+// noFechado (v15.5): a data é do mês que acabou de fechar — entra nele, e o mês novo é refeito (virada.js)
+function aplicarLancamento(alterar, rotulo, { quieto = false, outra = null, noFechado = false } = {}) {
   // v15.0.1: quem lança não espera a rede: um envio ainda sem resposta depois de ESPERA_LANCAR é cortado e refeito depois
   envio.lancando++;
   const pressa = setTimeout(() => cortarEnvio(envio.corte), ESPERA_LANCAR);
-  const vez = filaLancamentos.then(() => { clearTimeout(pressa); envio.lancando--; return executarLancamento(alterar, rotulo, { quieto, outra }); });
+  const vez = filaLancamentos.then(() => { clearTimeout(pressa); envio.lancando--; return executarLancamento(alterar, rotulo, { quieto, outra, noFechado }); });
   filaLancamentos = vez.catch(() => {});
   return vez;
 }
 
-async function executarLancamento(alterar, rotulo, { quieto = false, outra = null } = {}) {
+async function executarLancamento(alterar, rotulo, { quieto = false, outra = null, noFechado = false } = {}) {
   if (!quieto) aviso({ titulo: rotulo, detalhe: 'Salvando…' }, { tom: 'carregando', barra: true });
   let sinc;
   try {
@@ -2070,13 +2073,22 @@ async function executarLancamento(alterar, rotulo, { quieto = false, outra = nul
     if (cart0 && !cart0.metas && estado.metasCopia?.length) cart0.metas = estado.metasCopia;
     if (cart0 && !cart0.fichas_ativos && estado.fichasCopia) cart0.fichas_ativos = estado.fichasCopia;
     acertarCaixa(dados0); // depois da lista de categorias, que diz o que é a mesma categoria
-    let r = alterar(dados0, cart0); // lança erro de validação sem mudar nada
-    if (!r?.cf) r = { cf: r, cart: cart0 };
-    // v12.9: conta paga conclui o passo dela no plano; o que as metas tiram da conta vai para a projeção do caixa
-    // v14.0: a virada do mês já faz os dois lados; comparar os aportes do mês velho com os do novo os desfaria
-    if (!r.virada) r = { ...r, cart: concluirPassosPagos(dados0, r.cf, r.cart, hoje) };
-    r.cf = acertarCaixa(espelharGastos(r.cf, r.cart)); // v14.1: e o que outra pessoa paga no cartão vira entrada a receber
-    sinc = r.virada ? { cart: r.cart } : sincronizar(dados0, r.cf, r.cart, hoje);
+    const lancar = (d0, c0) => {
+      let x = alterar(d0, c0); // lança erro de validação sem mudar nada
+      if (!x?.cf) x = { cf: x, cart: c0 };
+      // v12.9: conta paga conclui o passo dela no plano; o que as metas tiram da conta vai para a projeção do caixa
+      // v14.0: a virada do mês já faz os dois lados; comparar os aportes do mês velho com os do novo os desfaria
+      if (!x.virada) x = { ...x, cart: concluirPassosPagos(d0, x.cf, x.cart, hoje) };
+      x.cf = acertarCaixa(espelharGastos(x.cf, x.cart)); // v14.1: e o que outra pessoa paga no cartão vira entrada a receber
+      sinc = x.virada ? { cart: x.cart } : sincronizar(d0, x.cf, x.cart, hoje);
+      return { cf: x.cf, cart: sinc.cart };
+    };
+    const r = noFechado ? lancarNoFechado(dados0, cart0, lancar) : lancar(dados0, cart0);
+    if (noFechado) {
+      r.cf = acertarCaixa(espelharGastos(r.cf, r.cart));
+      sinc = { cart: r.cart, resumo: [`entrou em ${nomeDoMes(dados0.antesDeFechar.periodo)}`, r.cf.caixaInicial !== dados0.caixaInicial ? `${nomeDoMes(dados0.periodo)} começa com ${brlTexto(r.cf.caixaInicial)}` : '', sinc.resumo].filter(Boolean).join(' · ') };
+    }
+    soltarAntes(r.cf, diaReal());
     const cartNovo = sinc.cart;
     const cartMudou = !!cartNovo && cartNovo !== cart0;
     if (cartMudou) copiarPatrimonio(r.cf, cartNovo, hoje);
@@ -2191,7 +2203,7 @@ function ligarDescricoes(folha) {
 // v11.27 (ideia de 08/12): Hoje · Ontem · Anteontem acima do calendário, em todo campo de data dos lançamentos
 const menosDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
 function ligarDatasRapidas(folha) {
-  const hoje = hojeBrasil();
+  const hoje = diaReal();
   for (const el of folha.querySelectorAll('#formLanc input[type="date"]')) {
     const opcoes = [['Hoje', 0], ['Ontem', 1], ['Anteontem', 2]].map(([nome, n]) => [nome, menosDias(hoje, n)])
       .filter(([, d]) => (!el.min || d >= el.min) && (!el.max || d <= el.max));
@@ -2224,11 +2236,22 @@ async function lembrarFechamento(periodo, dia) {
   await banco.gravar('fechamentoCartao', estado.fechamentoCartao).catch(() => {});
 }
 
-function ligarFormLanc(folha, montar, { outra = null } = {}) {
+// fechado(data) (v15.5): este lançamento é do mês que já fechou? Quem não diz é pela data.
+function ligarFormLanc(folha, montar, { outra = null, fechado = () => true } = {}) {
   const erro = folha.querySelector('#lErro');
   const botao = folha.querySelector('#lOk');
   ligarDescricoes(folha);
   ligarDatasRapidas(folha);
+  const velho = mesQueAceita(estado.dados), campo = folha.querySelector('#lData');
+  const noFechado = () => !!velho && campo?.value.slice(0, 7) === velho && fechado(campo.value);
+  if (velho && campo) {
+    const nota = document.createElement('p');
+    nota.className = 'nota'; nota.id = 'lFechado';
+    nota.textContent = `Entra em ${nomeDoMes(velho)}, que já fechou: o app acerta o começo de ${nomeDoMes(estado.dados.periodo)} sozinho.`;
+    campo.after(nota);
+    const mostrar = () => { nota.hidden = !noFechado(); };
+    campo.addEventListener('change', mostrar); mostrar();
+  }
   folha.querySelector('#formLanc').onsubmit = async e => {
     e.preventDefault();
     erro.textContent = '';
@@ -2242,7 +2265,7 @@ function ligarFormLanc(folha, montar, { outra = null } = {}) {
       const desc = folha.querySelector('#lDesc, #cDesc')?.value, cat = folha.querySelector('#lCat, #cCat')?.value;
       // a descrição vai junto no mesmo envio (descricoesApp), para o outro aparelho sugerir também
       const lembrar = cf => lembrarDescricoes(cf, { texto: desc, cat, locais: estado.descricoes }, hojeBrasil());
-      await aplicarLancamento((cf, cart) => { const r = alterar(cf, cart); return r?.cf ? { ...r, cf: lembrar(r.cf) } : lembrar(r); }, rotulo, { outra });
+      await aplicarLancamento((cf, cart) => { const r = alterar(cf, cart); return r?.cf ? { ...r, cf: lembrar(r.cf) } : lembrar(r); }, rotulo, { outra, noFechado: noFechado() });
       await lembrarDescricao(desc, cat);
       await depois?.();
     } catch (err) {
@@ -2433,13 +2456,15 @@ function abrirPagar(ref) {
   if (!it) return aviso('Essa conta não está mais no painel — busque a atualização.', { erro: true });
   const receita = lista === 'receitas';
   const hoje = hojeBrasil();
+  // v15.5: a conta que ficou aberta no mês que fechou e foi paga ainda nele: o Paguei vale lá, na conta de origem
+  const velho = mesQueAceita(estado.dados), idVelho = velho && id.endsWith(`-de-${velho}`) ? id.slice(0, -`-de-${velho}`.length) : '';
   const folha = abrirFolha(`
     <h2>${receita ? 'Recebi' : 'Paguei'}</h2>
     <p class="meta">${esc(it.descricao)}</p>
     <form id="formLanc">
       <label for="lValor">Valor ${receita ? 'recebido' : 'pago'} (R$)</label>
       <input class="campo" id="lValor" inputmode="decimal" autocomplete="off" value="${esc(virgula(it.valor))}" required>
-      ${campoData(hoje, { max: ultimoDiaDe(estado.dados.periodo) })}
+      ${campoData(hoje, { max: ultimoDiaDe(estado.dados.periodo), ...(idVelho ? { valor: diaReal(), min: `${velho}-01` } : {}) })}
       <p class="erro" id="lErro"></p>
       <button class="btn prim" id="lOk">Confirmar e publicar</button>
     </form>`);
@@ -2447,7 +2472,7 @@ function abrirPagar(ref) {
     const valor = lerValor(folha.querySelector('#lValor').value);
     const data = folha.querySelector('#lData').value;
     const nome = it.descricao.replace(/\s*\(.*\)\s*$/, '');
-    return [d => marcarPago(d, { lista, id, valor, data }, hojeBrasil()), `${nome}: ${receita ? 'recebido' : 'pago'} ${brlTexto(valor)}`];
+    return [d => marcarPago(d, idVelho && data.startsWith(velho) ? { lista: LISTAS_CAIXA.find(k => (d[k] || []).some(x => x.id === idVelho)), id: idVelho, valor, data } : { lista, id, valor, data }, hojeBrasil()), `${nome}: ${receita ? 'recebido' : 'pago'} ${brlTexto(valor)}`];
   });
 }
 
@@ -2490,7 +2515,9 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
   const fechouEm = estado.fechamentoCartao?.[d.periodo] || (diaQueFecha(d) ? fechamento : null);
   const proxPadrao = data => (fechouEm && data >= fechouEm) || (data === fimDoMes && (sms?.hora ? sms.hora >= '18:00' : data === hoje && horaBrasil() >= 18));
   const ultimaSemana = data => data && data > `${d.periodo}-${String(Number(fimDoMes.slice(8)) - 7).padStart(2, '0')}` && data <= fimDoMes;
-  const dataIni = preenchido.data || hoje;
+  const dataIni = preenchido.data || diaReal();
+  const velho = mesQueAceita(d); // v15.5: o mês que fechou e ainda aceita lançamento
+  const fechouAntes = estado.fechamentoCartao?.[mesAnterior(d.periodo)] || dataQueFecha(d, mesAnterior(d.periodo));
   const repetido = sms && (sms.ja ? `Esse SMS já foi lançado em ${dataCurta(sms.ja)}.` : sms.parece ? `Parece que já está no painel: ${sms.parece}.` : '');
   const editar = preenchido.editar || null; // { indice, descricao, valor } da compra que está sendo corrigida
   const folha = abrirFolha(`
@@ -2517,7 +2544,7 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
         <button type="button" data-metodo="pix" class="${metodo === 'pix' ? 'on' : ''}">Pix</button>
         <button type="button" data-metodo="debito" class="${metodo === 'debito' ? 'on' : ''}">Débito</button>
       </div>` : ''}
-      ${campoData(hoje, { valor: dataIni, min: tipo === 'cartao' ? '' : undefined, max: tipo === 'cartao' ? ultimoDiaDe(somarMeses(d.periodo, 1)) : maxPlano() })}
+      ${campoData(hoje, { valor: dataIni, min: tipo === 'cartao' ? '' : velho ? `${velho}-01` : undefined, max: tipo === 'cartao' ? ultimoDiaDe(somarMeses(d.periodo, 1)) : maxPlano() })}
       ${tipo === 'pix' ? '<p class="nota" id="lAgendaNota" hidden></p>' : ''}
       ${tipo === 'cartao' ? `<p class="nota aviso-data" id="lAvisoData" hidden></p>
       <label class="marcar" id="lProxBox" hidden><input type="checkbox" id="lProx"> <span>Vai para a fatura de ${proxNome} <small>(marque se a fatura deste mês já fechou; o app lembra para as próximas compras)</small></span></label>` : ''}
@@ -2626,9 +2653,9 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
     proxBox.hidden = !ultimaSemana(dt);
     if (!proxBox.hidden && era) $f('#lProx').checked = preenchido.proxima ?? proxPadrao(dt);
     const aviso = $f('#lAvisoData');
-    const antesDoFechamento = !estorno && dt && dt < dataQueFecha(d, mesAnterior(d.periodo));
+    const antesDoFechamento = !estorno && dt && dt < fechouAntes;
     aviso.hidden = !antesDoFechamento;
-    if (antesDoFechamento) aviso.textContent = `Compra de antes do fechamento de ${MESES_LONGOS[(mesP + 10) % 12]}: normalmente já está na fatura passada. Confira antes de lançar.`;
+    if (antesDoFechamento) aviso.textContent = `Compra de antes do fechamento de ${MESES_LONGOS[(mesP + 10) % 12]}: normalmente já está na fatura passada. ${velho && !editar && dt.startsWith(velho) ? 'Se não estiver, lance: ela entra lá.' : 'Confira antes de lançar.'}`;
     atualizar();
   };
   valor.oninput = atualizar;
@@ -2690,7 +2717,8 @@ function abrirLancar(tipo = 'cartao', preenchido = {}) {
     const n = f.parcelas;
     return [x => lancarPix(comNova(x), { valor: v, descricao: desc, categoria, data: f.data, metodo: forma, nota: f.nota, parcelas: n, recorrente: f.recorrente }, hojeBrasil()),
       `${forma === 'pix' ? 'Pix' : 'Débito'}: ${nome} ${n > 1 ? `${n}x de ${brlTexto(Math.round((v / n) * 100) / 100)}` : brlTexto(v)}${f.recorrente ? ' · todo mês' : ''}`];
-  }, { outra: editar ? null : () => abrirLancar(estorno ? 'cartao' : tipo, { data: dataEl.value, metodo: forma }) });
+  // cartão: compra de antes do fechamento é da fatura que fechou; a de depois já é da fatura do mês novo
+  }, { fechado: data => tipo !== 'cartao' || (!editar && !estorno && data < fechouAntes), outra: editar ? null : () => abrirLancar(estorno ? 'cartao' : tipo, { data: dataEl.value, metodo: forma }) });
 }
 
 // ---------- v8.7: extrato do mês com busca ----------
@@ -2726,11 +2754,15 @@ async function virarSozinho() {
   if ((await banco.ler('viradaDesfeita').catch(() => null)) === d.periodo) return;
   await virar([]).catch(e => console.warn('Virada do mês:', e));
 }
+const nomeDoMes = ym => MESES_LONGOS[Number(ym.slice(5)) - 1];
 async function virar(foram) {
-  const hoje = hojeBrasil(), nome = ym => MESES_LONGOS[Number(ym.slice(5)) - 1], de = estado.dados.periodo;
+  const nome = nomeDoMes, de = estado.dados.periodo, real = diaReal(), dia1 = `${somaMeses(de, 1)}-01`;
+  // v15.5: fechar no último dia é a mesma virada, com a data do dia 1 (é nela que o app passa a trabalhar)
+  const hoje = real < dia1 && fechadoAntes(somaMeses(de, 1)) ? dia1 : real;
   await aplicarLancamento((cf, cart) => {
     if (cf.periodo !== de) throw new Error(`${maiuscula(nome(cf.periodo))} já está aberto: outro aparelho virou o mês.`);
     const r = virarMes(cf, cart, hoje, foram);
+    if (real < hoje) Object.assign(r.cf.mesesFechados.at(-1), { fechadoEm: real, notas: `Fechado no app em ${real.split('-').reverse().join('/')}, no último dia do mês.` });
     return { ...r, cf: conciliar(r.cf, r.cart).cf, virada: true }; // os dividendos previstos já entram, no mesmo Desfazer
   }, `${maiuscula(nome(de))} fechado, ${nome(somaMeses(de, 1))} aberto`);
 }
@@ -2739,15 +2771,18 @@ async function abrirVirada() {
   if (!podeLancar()) return;
   if (estado.rascunhos) { aviso('O Claude deixou mudanças prontas: aplique ou descarte antes de abrir o mês novo.'); return abrirFechamentoPronto(); }
   const d = estado.dados, hoje = hojeBrasil(), de = MESES_LONGOS[Number(d.periodo.slice(5)) - 1], para = MESES_LONGOS[Number(d.periodo.slice(5)) % 12];
-  if (!(hoje.slice(0, 7) > d.periodo)) return;
-  const itens = pendentesDaVirada(d), base = caixaHoje({ ...d, entradasFuturasApp: [], parcelamentosExternos: [] }, hoje);
+  const antes = fechadoAntes(somaMeses(d.periodo, 1)); // v15.5: ainda é o último dia
+  if (!antes && !(hoje.slice(0, 7) > d.periodo)) return;
+  // no último dia, o que vence hoje pode ainda não ter acontecido: só entra como feito se ele marcar
+  const itens = pendentesDaVirada(d).map(x => (antes && (x.dia ?? 99) >= Number(hoje.slice(8)) ? { ...x, foi: false } : x)), porEnviar = estado.origem === 'local' || estado.cart.origem === 'local', base = caixaHoje({ ...d, entradasFuturasApp: [], parcelamentosExternos: [] }, hoje);
   const folha = abrirFolha(`
-    <h2>Abrir ${esc(para)}</h2>
-    <p class="meta">${esc(maiuscula(de))} acabou${itens.length ? '. Falta conferir o que ainda estava aberto: o que ficar marcado conta como feito no dia; o que você desmarcar passa para o mês novo, ainda por acertar.' : ' e tudo já foi conferido.'}</p>
+    <h2>${antes ? `Fechar ${esc(de)} agora` : `Abrir ${esc(para)}`}</h2>
+    <p class="meta">${antes ? `Hoje é o último dia de ${esc(de)}` : `${esc(maiuscula(de))} acabou`}${itens.length ? '. Falta conferir o que ainda estava aberto: o que ficar marcado conta como feito no dia; o que você desmarcar passa para o mês novo, ainda por acertar.' : ' e tudo já foi conferido.'}</p>
     ${itens.length ? `<div class="meta-ativos">${itens.map((x, i) => `<label class="marcar"><input type="checkbox" data-virada="${i}"${x.foi ? ' checked' : ''}><span>${esc(x.descricao)}<small>${x.entra ? 'entra' : 'sai'} ${esc(brlTexto(x.valor))}${x.dia ? ` · dia ${x.dia}` : ''}</small></span></label>`).join('')}</div>` : ''}
     <p class="nota">Na conta no fim de ${esc(de)}: <b id="viradaSaldo"></b>. Confira com o banco.</p>
+    ${porEnviar ? '<p class="nota">Há lançamento esperando a internet para ir para a família. Ele já está nesta conta e vai junto.</p>' : ''}
     <button type="button" class="btn prim" id="viradaOk">Fechar ${esc(de)} e abrir ${esc(para)}</button>
-    <p class="nota">O app monta ${esc(para)} com o salário, as contas de sempre, as parcelas e a fatura a pagar. Dá para desfazer.</p>`);
+    <p class="nota">O app monta ${esc(para)} com o salário, as contas de sempre, as parcelas e a fatura a pagar.${antes ? ` O que é de ${esc(para)} fica previsto, não pago. Se ainda sair um gasto hoje, lance com a data de hoje: ele entra em ${esc(de)} e o app acerta o começo de ${esc(para)}. Até a meia-noite dá para reabrir no Hoje.` : ' Dá para desfazer.'}</p>`);
   const marcados = () => itens.filter((_, i) => folha.querySelector(`[data-virada="${i}"]`).checked);
   const saldo = () => { folha.querySelector('#viradaSaldo').textContent = brlTexto(marcados().reduce((s, x) => s + (x.entra ? x.valor : -x.valor), base)); };
   folha.querySelectorAll('[data-virada]').forEach(c => { c.onchange = saldo; });
@@ -2756,6 +2791,23 @@ async function abrirVirada() {
     e.currentTarget.disabled = true;
     try { await virar(marcados().map(x => `${x.lista}|${x.id}`)); fecharFolha(); } catch (err) { fecharFolha(); aviso(motivo(err), { erro: true, fixo: true }); }
   };
+}
+
+// v15.5: reabrir o mês fechado no último dia, em qualquer aparelho que lança, até a meia-noite
+async function reabrirMes() {
+  if (!podeLancar()) return;
+  if (estado.rascunhos) { aviso('O Claude deixou mudanças prontas: aplique ou descarte antes de reabrir o mês.'); return abrirFechamentoPronto(); }
+  const d = estado.dados, velho = mesQueAceita(d);
+  if (!velho || !fechadoAntes(d.periodo)) return aviso('Esse mês já não dá para reabrir.', { erro: true });
+  const de = nomeDoMes(velho), para = nomeDoMes(d.periodo), some = mudouDepois(d, estado.cart.dados);
+  const texto = `${maiuscula(de)} volta a ficar aberto, com tudo o que você lançou nele. As análises do Claude ficam.${some.length ? ` O que você mudou em ${para} depois de fechar sai: ${some.slice(0, 6).join(', ')}${some.length > 6 ? ` e mais ${some.length - 6}` : ''}. Lance de novo depois, se ainda valer.` : ''} Amanhã ele fecha sozinho, como sempre.`;
+  if (!(await confirmar({ titulo: `Reabrir ${de}?`, texto, sim: `Reabrir ${de}`, perigo: some.length > 0 }))) return;
+  await aplicarLancamento((cf, cart) => {
+    const r = mesReaberto(cf, cart), hoje = diaReal();
+    r.cf.atualizacoes = (cf.atualizacoes || []).filter(a => !/^\[app\] .* fechado e .* aberto pelo app/.test(a.acao || ''));
+    anotar(r.cf, hoje, `[app] ${maiuscula(de)} reaberto no último dia.`);
+    return { ...r, virada: true };
+  }, `${maiuscula(de)} reaberto`).catch(e => aviso(motivo(e), { erro: true, fixo: true }));
 }
 
 async function buscarRascunhos({ forcar = false } = {}) {
@@ -2791,10 +2843,13 @@ async function abrirFechamentoPronto() {
     const lancado = () => { const ja = new Set((base?.atualizacoes || []).map(a => JSON.stringify(a))); return (local?.atualizacoes || []).filter(a => !ja.has(JSON.stringify(a))).map(a => String(a.acao || '').replace(/^\[app\]\s*/, '')).filter(Boolean); };
     if (!depois || !base || !local || (k === 'caixa' && base.periodo !== dados.periodo)) { prep[k] = { dados, perde: depois ? (base && local ? lancado() : []) : null }; continue; }
     prep[k] = { dados: juntarTres(base, local, dados, k).dados, juntou: true };
+    if (k === 'caixa') prep[k].deMes = base.periodo;
   }
   // v14.0: o mês virou no app depois que o Claude preparou: aplicar voltaria o caixa para o mês que já fechou
-  if (prep.caixa && prep.caixa.dados.periodo < estado.dados.periodo) {
-    if (await confirmar({ titulo: 'Estas mudanças são do mês passado', texto: 'O Claude preparou antes de o mês virar no app, então aplicar desfaria o mês novo. Descarte e peça de novo a ele.', sim: 'Descartar', perigo: true })) {
+  // (v15.5) ou o contrário: preparou em janeiro, e dezembro foi reaberto
+  const passado = prep.caixa && prep.caixa.dados.periodo < estado.dados.periodo, reaberto = prep.caixa?.deMes > estado.dados.periodo;
+  if (passado || reaberto) {
+    if (await confirmar({ titulo: passado ? 'Estas mudanças são do mês passado' : 'Estas mudanças são do mês que você reabriu', texto: `O Claude preparou ${passado ? 'antes de o mês virar no app, então aplicar desfaria o mês novo' : 'com o mês novo aberto, e ele não está mais'}. Descarte e peça de novo a ele.`, sim: 'Descartar', perigo: true })) {
       for (const k of partes) await conectorPedido('rascunho', { acao: 'apagar', arquivo: k }).catch(() => {});
       await buscarRascunhos({ forcar: true });
     }
@@ -2832,6 +2887,9 @@ async function abrirFechamentoPronto() {
     await banco.gravar('antesDoFechamento', { em: new Date().toISOString(), envelope: env.caixa, carteiraEnvelope: env.carteira }).catch(() => {});
     fecharFolha();
     const feitos = [];
+    // v15.5: com a carteira já aplicada e o caixa ainda não, a conciliação acertava os dividendos num caixa que ia ser trocado
+    // em seguida, e não tentava de novo. Espera os dois.
+    estado.conciliando = true;
     for (const k of partes) {
       try {
         const arq = `fechamento-${k}-${Date.now()}.json`, texto = JSON.stringify(prep[k].dados);
@@ -2846,6 +2904,8 @@ async function abrirFechamentoPronto() {
         break;
       }
     }
+    estado.conciliando = false;
+    conciliarAgora();
     if (!feitos.length) await banco.apagar('antesDoFechamento').catch(() => {});
     await buscarRascunhos({ forcar: true });
     if (feitos.length) aviso({ titulo: 'Fechamento aplicado', detalhe: `${feitos.map(k => (k === 'caixa' ? 'Caixa' : 'Carteira')).join(' e ')} — enviado para a família.` }, { tom: 'ok', acao: { rotulo: 'Desfazer', fn: desfazerFechamento }, duracao: 12000 });
@@ -3317,7 +3377,7 @@ function abrirSimuladorTroca(r0 = {}) {
 
 // v9.7: as instruções do Projeto "Vida financeira" moram no app (projeto.txt, fonte única). Mudou o texto → subir
 // VERSAO_PROJETO; o menu avisa até o Bruno copiar de novo (localStorage 'lastro-projeto' = versão copiada).
-const VERSAO_PROJETO = '14.3.0';
+const VERSAO_PROJETO = '15.5.0';
 // v9.12.4: com o conector, o Projeto guarda só este texto curto e lê as instruções completas pela ferramenta
 // "instrucoes" (worker/mcp.js) — mudar as instruções não exige mais recolar ('lastro-projeto' = 'auto').
 const PROJETO_CURTO = 'Sou o Bruno. Neste Projeto, antes de responder qualquer mensagem, chame a ferramenta "instrucoes" do conector Lastro e siga o texto que ela devolver: são as instruções completas e sempre atualizadas (modos CAIXA, CARTEIRA, PLANO e PESQUISA). Se o conector Lastro não estiver entre as ferramentas, não continue: me peça para ligá-lo (no app: menu → Claude direto; na conversa: ligue o conector Lastro).';
@@ -3871,7 +3931,8 @@ async function desfazerUltimo() {
   } catch {
     return aviso('Não dá para desfazer: a senha da família mudou depois desse lançamento.', { erro: true, fixo: true });
   }
-  try { const p = extrairDados(conteudo.html).periodo; if (p < estado.dados.periodo) await banco.gravar('viradaDesfeita', p); } catch { /* sem dados */ }
+  // desfeito antes de o mês acabar (v15.5): no dia 1 ele vira sozinho, como sempre
+  try { const p = extrairDados(conteudo.html).periodo; if (p < estado.dados.periodo && diaReal().slice(0, 7) > p) await banco.gravar('viradaDesfeita', p); } catch { /* sem dados */ }
   fecharFolha();
   aviso({ titulo: `Desfazendo: ${reg.rotulo}`, detalhe: 'Salvando…' }, { tom: 'carregando', barra: true });
   if (conteudoCart) await guardarCarteira(conteudoCart);

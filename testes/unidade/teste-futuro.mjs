@@ -34,7 +34,7 @@ const { acertarCaixa, cartaoDoMes } = await import(R + 'cartao.js');
 const { tirarPendencia } = await import(R + 'fazer.js');
 const { lojaDaParcela } = await import(R + 'fatura.js');
 const { conferirNumeros } = await import(R + 'conferencia.js');
-const { virarMes } = await import(R + 'virada.js');
+const { lancarNoFechado, mesReaberto, virarMes } = await import(R + 'virada.js');
 const { conciliar, categorizar } = await import(R + 'conciliar.js');
 const { cobrancasEmDobro, planilhaFatura } = await import(R + 'extrato.js');
 const { agrupar, cartaoCv, faturasDoCartao, itensDe } = await import(R + 'telaCartao.js');
@@ -202,6 +202,21 @@ function virarEUsar(d, hoje, onde) {
   desenhar(r, hoje, `${onde}, virado pelo app`); usar(r, hoje, `${onde}, virado pelo app`);
 }
 
+// v15.5: fechado no último dia, o app trabalha no dia 1 do mês novo com o relógio ainda no mês velho; e um Pix da noite entra no que fechou
+function fecharNoUltimoDia(d, onde) {
+  const dia1 = `${L.somaMeses(d.cf.periodo, 1)}-01`, r = virarMes(d.cf, d.cart, dia1);
+  if (r.cart) r.cf = categorizar(conciliar(r.cf, r.cart).cf).cf;
+  L.avisarMes(r.cf.periodo);
+  try {
+    confere('fechado no último dia: o hoje do app é o dia 1', L.hojeBrasil() === dia1, `${onde}: ${L.hojeBrasil()}`);
+    desenhar(r, dia1, onde); usar(r, dia1, onde);
+    const fim = fimDe(d.cf.periodo), tarde = lancarNoFechado(r.cf, r.cart, (cf, cart) => ({ cf: L.lancarPix(cf, { valor: 50, descricao: 'Feira', categoria: 'Supermarket', data: fim }, dia1), cart }));
+    confere('Pix no mês que fechou: o saldo do mês novo desce', Math.abs(tarde.cf.caixaInicial - r.cf.caixaInicial + 50) < 0.005 && !errosNovos(r.cf, tarde.cf, 'caixa').length, `${onde}: ${r.cf.caixaInicial} → ${tarde.cf.caixaInicial} ${errosNovos(r.cf, tarde.cf, 'caixa')[0]}`);
+    faturaBate('Pix no mês que fechou', tarde.cf, onde); desenhar(tarde, dia1, `${onde}, com o Pix`);
+    const volta = mesReaberto(tarde.cf, tarde.cart); confere('reabrir: o saldo é o de antes com o Pix', Math.abs(L.caixaHoje(volta.cf, fim) - L.caixaHoje(d.cf, fim) + 50) < 0.005, onde); faturaBate('reabrir', volta.cf, onde);
+  } finally { L.avisarMes(''); }
+}
+
 // ---------- as datas: mês aberto (começo, meio, fim) e virado sem fechar ----------
 const casos = [];
 if (reais) {
@@ -215,7 +230,7 @@ for (const { dados, base, hoje } of casos.filter((_, i) => reais || i % 3 === pa
   const onde = `dados de ${base}, hoje ${hoje}, ${nome}`;
   irPara(base); const d = mudar(structuredClone(dados), base); acertarCaixa(d.cf); // como o app faz ao abrir
   irPara(hoje);
-  try { desenhar(d, hoje, onde); usar(d, hoje, onde); virarEUsar(d, hoje, onde); } catch (e) { confere('roda até o fim', false, `${onde}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
+  try { desenhar(d, hoje, onde); usar(d, hoje, onde); virarEUsar(d, hoje, onde); if (hoje === fimDe(d.cf.periodo)) fecharNoUltimoDia(d, `${onde}, fechado no último dia`); } catch (e) { confere('roda até o fim', false, `${onde}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
   if (nome === 'provisoria') confere('a cobrança provisória e a final são avisadas', cobrancasEmDobro(d.cf).some(x => x.pendente), onde);
 }
 
